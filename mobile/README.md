@@ -48,5 +48,8 @@ These choices come from the spike findings in the spec:
 - `MainActivity.onPause` flushes cookies. Otherwise a fresh login is lost when
   the app is closed within about 30 s.
 
-Dashboard pages do not get the Capacitor bridge. Native behaviour therefore
-lives in `MainActivity` or on the bundled shell pages.
+Dashboard pages do not get the `window.Capacitor` wrapper. They can still reach
+the raw `androidBridge` channel, so any page opened in the app can call native
+plugins. This is a spike setting: production builds must restrict navigation
+to the saved origin. See the security finding in the spec. Native behaviour
+otherwise lives in `MainActivity` or on the bundled shell pages.
