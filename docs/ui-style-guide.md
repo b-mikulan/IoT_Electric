@@ -258,10 +258,12 @@ Pravila:
 
 - **Polje:** visina 40 px, radijus 4 px, pozadina `--surface` i rub `--line-strong`. U fokusu rub je `--action` uz globalni prsten.
 - **Padajući izbornik** s vlastitom strelicom koristi `background-image: var(--select-arrow)`, ne SVG s upisanom bojom.
+- **Preklopnik Kartice / Pločice** prati visinu vidljivog obruba polja pretrage i vrste uređaja. U zajedničkom retku poravnat je s njihovim obrubom.
 - **Polje samo za čitanje:** pozadina `--surface-sunken`, tekst `--muted`.
 - **Oznaka** stoji iznad polja: `--fs-xs`, težina 600, boja `--muted`. Ne koristite placeholder umjesto oznake.
 - **Polja u dijalozima** dijele jedno pravilo (`.discovery-dialog :is(input, select)` u `styles.css`). Novi dijalog ga dobiva automatski, pa ne pišite vlastiti stil polja.
 - **Prekidači i potvrdni okviri** koriste plavu radnje kao `accent-color` (`--action` ili njegov alias `--brand`). Ručica prekidača i rub ručice slidera su `--control-thumb`.
+- **Vodoravni klizači na karticama uređaja** imaju stazu ispunjenu bojom radnje do zadane vrijednosti.
 
 ### Dijalozi
 
@@ -318,6 +320,9 @@ Ovo je minimum za svaku promjenu, ne dodatak:
 - **Kretanje.** Kretanje odgovara na korisnikovu radnju; nema animacija pri učitavanju stranice.
   - Gumbi i polja: prijelaz boje 120–160 ms.
   - Prekidači i kontrole na kartici: smiju koristiti `--dc-spring`, do oko 400 ms.
+  - Otvaranje i sklapanje uređaja ispod naslova prostorije animira kartice i pomak sadržaja ispod njih do 220 ms ako preglednik podržava prijelaze prikaza.
+  - Izbornik kata i prostorije otvara se i zatvara prijelazom izmjerene visine do 260 ms.
+  - Klik na kat ili prostoriju postupno prikazuje filtrirane uređaje do 180 ms. Pri promjeni kata visina izbornika prati novi popis prostorija.
   - Stalna animacija: samo indikator rada (vrtnja pri osvježavanju).
 - **Mobitel.** Na 375 px nema horizontalnog pomicanja stranice. Široke tablice pomiču se unutar vlastitog spremnika.
 - **Veličina kontrola.** Glavne kontrole visoke su najmanje 40 px. Mali gumb (34 px) i male poveznice koristite samo u gustim popisima i alatnim trakama.
