@@ -34,3 +34,19 @@ Start the dashboard in demo mode (`DASHBOARD_DEMO_MODE=true`). Then enter
 computer. Do not send commands to real equipment just to test the shell.
 
 Inspect the WebView from desktop Chrome at `chrome://inspect`.
+
+## Why the config and `MainActivity` look like this
+
+These choices come from the spike findings in the spec:
+
+- `server.allowNavigation: ["*"]` keeps a dashboard on any host inside the app.
+  Without it, Android opens the dashboard in the external browser.
+- `server.cleartext: true` is needed for HTTP installations on the LAN.
+- `server.errorPath: "offline.html"` is shown for network failures only.
+  `MainActivity` replaces the WebView client so that HTTP errors such as a
+  401 for a wrong password stay visible.
+- `MainActivity.onPause` flushes cookies. Otherwise a fresh login is lost when
+  the app is closed within about 30 s.
+
+Dashboard pages do not get the Capacitor bridge. Native behaviour therefore
+lives in `MainActivity` or on the bundled shell pages.

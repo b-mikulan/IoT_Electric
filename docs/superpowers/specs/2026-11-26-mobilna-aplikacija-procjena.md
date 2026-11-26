@@ -109,6 +109,40 @@ Mac i Apple račun. Push alarmi su dodatnih 3–6 tjedana u bilo kojoj opciji.
    - odluku o relayu
 4. Opciju 2 razmatramo samo ako ljuska tehnički ne može otvoriti adresu koju korisnik bira.
 
+## Nalazi spike-a (2026-11-26, Android)
+
+Uređaj je bio Samsung Galaxy A54 (SM-A546B) s Androidom 16 i WebViewom Chrome 158.
+Dashboard je radio u demo modu na laptopu, a telefon mu je pristupao preko lokalne
+Wi-Fi mreže (`http://192.168.1.60:3001`). Capacitor je bio 8.6.3.
+
+**Odluka: DA, uz uvjete.** Ljuska tehnički radi. Otvara dashboard s adrese koju
+upiše korisnik, a prijava, SSE vrijednosti i povratak iz pozadine rade. Za
+produkciju treba riješiti točke označene s "Treba" u tablici. **Push obavijesti
+pokazale su se većim poslom nego što se mislilo:** stranice dashboarda ne dobivaju
+Capacitor bridge, pa se nativni API-ji s njih ne mogu zvati.
+
+| # | Pokus | Ishod | Posljedica |
+| --- | --- | --- | --- |
+| 4a | `allowNavigation: []` | Dashboard se otvara u vanjskom pregledniku (Firefox). | Treba unos u `allowNavigation`. |
+| 4a | `allowNavigation: ["localhost"]`, `["*"]` | Dashboard se otvara u aplikaciji. `"*"` prihvaća bilo koji host. | Adresa koju bira korisnik radi. Opcije su službeno "not intended for production", ali rade. Rizik je promjena u budućim verzijama Capacitora. |
+| 4a | Capacitor bridge na `/login` i `/` | **Nema ga** (`typeof Capacitor === "undefined"`). Android ga ubacuje samo u stranice lokalnog servera. | Iz JS-a dashboarda nema push registracije, `App` ni `Preferences`. Sve nativno mora biti u Java/Kotlin kodu ili na stranici ljuske. |
+| 4b | HTTP na LAN adresu bez `cleartext` | Blokirano: "Cleartext HTTP traffic … not permitted". `localhost` je iznimka. | HTTP instalacije trebaju `server.cleartext: true` ili `network_security_config`. Preporuka je HTTPS. |
+| 4b | `cleartext: true` | Prijava, SSE (3 događaja u 8 s) i kartice rade. | — |
+| 4b | HTTPS instalacija | **Nije testirano**, u ovoj sesiji nije bilo HTTPS testne instance. | Treba testirati prije produkcije. |
+| 4c | Kolačić nakon zatvaranja aplikacije | WebView ga zapisuje na disk tek periodički (~30 s). Zatvaranje odmah nakon prijave ga briše. | **Riješeno u spike-u:** `CookieManager.flush()` u `MainActivity.onPause`. |
+| 4c | `SameSite=strict` pri pokretanju | S važećim kolačićem aplikacija ipak završi na `/login`. Jedna navigacija s istog origina (`location.replace('/')`) zatim otvara dashboard bez prijave. | **Treba:** mala ulazna stranica na serveru bez prijave (vanjska skripta koja radi `location.replace('/')`, zbog CSP-a), ili `SameSite=Lax` kao sigurnosna odluka. |
+| 4d | Restart servera dok je aplikacija otvorena | Sesije nestanu (401), a UI ostaje na starim vrijednostima s porukom "Pokušavam ponovno" i ne vodi na prijavu. | Postojeći problem i u pregledniku. **Treba:** na 401 iz `/api/config` ili zatvoren SSE preusmjeriti na `/login`. Uz trajne sesije bit će rjeđe. |
+| 4d | 130 s u pozadini, zatim povratak | Vrijednosti se nastavljaju osvježavati. | — |
+| 4d | Bez mreže, `server.errorPath` | Bez errorPatha se prikazuje sirova engleska Chromium greška. Capacitor errorPath otvara se i za **svaki HTTP ≥400**, pa kriva lozinka (401) prikaže "Server nije dostupan". | **Riješeno u spike-u:** vlastiti `BridgeWebViewClient` bez errorPatha za HTTP greške. Offline stranica ostaje samo za mrežne greške. |
+| 4e | Tipka natrag | S otvorenim dijalogom ne radi ništa (Escape ga zatvara). Na korijenu ne izlazi iz aplikacije. Povijest čuva i stranice ljuske i offline stranicu. | **Treba:** nativni `onBackPressed` (zatvori dijalog ili sheet preko `evaluateJavascript`, zatim `goBack`, zatim `moveTaskToBack`) i čišćenje povijesti pri ulasku na dashboard. |
+
+**Posljedica za push (faza 2):** stranice dashboarda nemaju bridge, pa se token
+uređaja ne može registrirati iz dashboarda. Moguće je:
+- registrirati token na stranici ljuske i serveru ga predati kodom za uparivanje
+- ili nativnim kodom koji koristi kolačić sesije iz `CookieManager`a
+
+Oboje je izvedivo, ali je to dodatni dizajn uz pozadinski nadzor alarma.
+
 ## Otvorena pitanja za šefa / tvrtku
 
 1. Jesu li instalacije dostupne s interneta (domena tvrtke, npr. `*.iot-electric.hr`,

@@ -7,5 +7,12 @@
     "CapacitorHttp": {
       "enabled": false
     }
+  },
+  "server": {
+    "allowNavigation": [
+      "*"
+    ],
+    "cleartext": true,
+    "errorPath": "offline.html"
   }
 }
