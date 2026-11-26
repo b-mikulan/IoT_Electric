@@ -145,7 +145,15 @@ nesigurno. Čišći putevi su:
 
 Sve je izvedivo, ali je to dodatni dizajn uz pozadinski nadzor alarma.
 
-## Otvorena pitanja za šefa / tvrtku
+## Odgovori (2026-11-26)
+
+- Instalacije će biti dostupne izvan zgrade preko reverse proxyja.
+- Push obavijesti za alarme ne trebaju u prvoj verziji.
+- Rad bez veze sa serverom ne treba.
+- iOS build: Mac se iznajmljuje ili rješava na sličan način.
+- Još otvoreno: plan za BLE i NFC, hoćemo li imati vlastite (centralne) servere i način distribucije.
+
+## Otvorena pitanja za šefa / tvrtku (izvorni popis)
 
 1. Jesu li instalacije dostupne s interneta (domena tvrtke, npr. `*.iot-electric.hr`,
    VPN) ili samo s lokalne mreže zgrade? Je li HTTPS obavezan za mobilnu aplikaciju?
