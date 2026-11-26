@@ -1,0 +1,36 @@
+# IoT Electric mobile shell (spike)
+
+Capacitor 8 Android app. It packages only a "connect to server" screen. After a
+successful `/health` check, the WebView opens the dashboard of the chosen
+installation, so the dashboard keeps serving its own UI, sessions and SSE.
+
+Status: **spike**. See `docs/superpowers/specs/2026-11-26-mobilna-aplikacija-procjena.md`
+for the assessment and the spike findings.
+
+## Requirements
+
+- Node.js 24+ and npm
+- Android Studio 2025.2.1+ with Android SDK API 36 and an emulator (AVD).
+  Android Studio's bundled JDK, or JDK 21, is enough for Gradle.
+- iOS is not set up. It needs macOS with Xcode 26+ and an Apple Developer account.
+
+## Commands (from `mobile/`)
+
+| Command | Purpose |
+| --- | --- |
+| `npm ci` | Install Capacitor packages. |
+| `npm test` | Unit tests for the shell code (`node --test test/`). |
+| `npm run sync` | Copy `www/` and plugin config into `android/`. |
+| `npm run android` | Build and run on a connected device or emulator. |
+| `cd android && ./gradlew assembleDebug` | Build `app/build/outputs/apk/debug/app-debug.apk`. |
+
+`android/local.properties` is ignored. Create it with `sdk.dir=C:/Users/<you>/AppData/Local/Android/Sdk`
+(forward slashes) if Gradle cannot find the SDK.
+
+## Trying it against a local dashboard
+
+Start the dashboard in demo mode (`DASHBOARD_DEMO_MODE=true`). Then enter
+`http://10.0.2.2:3001` in the app. That is the emulator's address for the host
+computer. Do not send commands to real equipment just to test the shell.
+
+Inspect the WebView from desktop Chrome at `chrome://inspect`.

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="hr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>IoT Electric</title>
+  </head>
+  <body>
+    <pre id="smoke">…</pre>
+    <script>
+      const plugins = globalThis.Capacitor?.Plugins || {};
+      document.getElementById("smoke").textContent =
+        `native=${globalThis.Capacitor?.isNativePlatform?.()}\n` +
+        `Preferences=${typeof plugins.Preferences}\n` +
+        `CapacitorHttp=${typeof plugins.CapacitorHttp}\n` +
+        `App=${typeof plugins.App}`;
+    </script>
+  </body>
+</html>

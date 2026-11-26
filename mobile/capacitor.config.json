@@ -1,0 +1,11 @@
+{
+  "appId": "hr.iotelectric.dashboard",
+  "appName": "IoT Electric",
+  "webDir": "www",
+  "appendUserAgent": "IoTElectricApp/0.1",
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": false
+    }
+  }
+}
