@@ -2,18 +2,25 @@
 <html lang="hr">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>IoT Electric</title>
+    <link rel="stylesheet" href="connect.css">
   </head>
   <body>
-    <pre id="smoke">…</pre>
-    <script>
-      const plugins = globalThis.Capacitor?.Plugins || {};
-      document.getElementById("smoke").textContent =
-        `native=${globalThis.Capacitor?.isNativePlatform?.()}\n` +
-        `Preferences=${typeof plugins.Preferences}\n` +
-        `CapacitorHttp=${typeof plugins.CapacitorHttp}\n` +
-        `App=${typeof plugins.App}`;
-    </script>
+    <main class="connect-panel">
+      <p class="eyebrow">IoT Electric</p>
+      <h1>Spoji se na server</h1>
+      <p>Upiši adresu dashboarda svoje instalacije, npr. <code>bms.firma.hr</code> ili <code>192.168.1.20:3001</code>.</p>
+      <form id="connect-form" novalidate>
+        <label for="server-address">Adresa servera</label>
+        <input id="server-address" name="server" type="url" inputmode="url" autocomplete="url"
+          autocapitalize="off" spellcheck="false" required>
+        <p id="insecure-warning" class="connect-warning" hidden>Veza nije šifrirana (HTTP). Koristi samo unutar lokalne mreže.</p>
+        <p id="connect-message" class="connect-error" role="alert" hidden></p>
+        <button id="connect-button" type="submit">Spoji se</button>
+      </form>
+    </main>
+    <script src="serverAddress.js"></script>
+    <script src="connect.js"></script>
   </body>
 </html>

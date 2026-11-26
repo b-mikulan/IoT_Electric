@@ -1,0 +1,110 @@
+/* Values mirror dashboard/public/shared/styles.css tokens (sign-in panel). */
+:root {
+  color-scheme: light dark;
+  --canvas: #E9ECEB;
+  --surface: #FFFFFF;
+  --ink: #23292D;
+  --ink-2: #3E474C;
+  --muted: #5A646A;
+  --line: #CBD1CF;
+  --anthracite: #2A3136;
+  --action: #1C5D99;
+  --action-strong: #154A7B;
+  --on-action: #FFFFFF;
+  --focus-ring: rgba(28, 93, 153, .25);
+  --warn-ink: #7A4E00;
+  --warn-tint: #FCF0D6;
+  --alarm-ink: #9E2A22;
+  --alarm-tint: #FBE5E3;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #15191C;
+    --surface: #1F2528;
+    --ink: #E6EAEB;
+    --ink-2: #C9D0D2;
+    --muted: #9AA4A8;
+    --line: #3A4347;
+    --anthracite: #0E1113;
+    --action: #6FA8DC;
+    --action-strong: #8DBBE4;
+    --on-action: #0E1113;
+    --focus-ring: rgba(111, 168, 220, .35);
+    --warn-ink: #F0C46A;
+    --warn-tint: #3A2E14;
+    --alarm-ink: #F2A39B;
+    --alarm-tint: #3D1F1C;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: calc(24px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px));
+  border-top: 4px solid var(--anthracite);
+  background: var(--canvas);
+  color: var(--ink);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.connect-panel {
+  width: min(100%, 400px);
+  padding: 32px 24px 24px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+h1 { margin: 0 0 8px; font-size: 24px; }
+
+.connect-panel > p:not(.eyebrow) { margin: 0; color: var(--muted); }
+
+code { font-size: .9em; }
+
+form { display: grid; gap: 8px; margin-top: 24px; }
+
+label { color: var(--ink-2); font-size: 14px; font-weight: 600; }
+
+input, button {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 6px;
+  font: inherit;
+}
+
+input {
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+input:focus { outline: none; border-color: var(--action); box-shadow: 0 0 0 3px var(--focus-ring); }
+
+button {
+  margin-top: 8px;
+  border: 0;
+  background: var(--action);
+  color: var(--on-action);
+  font-weight: 600;
+}
+
+button:disabled { opacity: .6; }
+
+.connect-warning, .connect-error { margin: 0; padding: 8px 12px; border-radius: 6px; font-size: 14px; }
+.connect-warning { background: var(--warn-tint); color: var(--warn-ink); }
+.connect-error { background: var(--alarm-tint); color: var(--alarm-ink); }
