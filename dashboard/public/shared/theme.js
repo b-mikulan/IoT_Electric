@@ -111,10 +111,12 @@
   }
 
   // Every page with the shared header gets the switch at the end of its
-  // actions; the sign-in pages get it under the panel.
+  // actions (inside the mobile app: in its menu, where the page has one);
+  // the sign-in pages get it under the panel.
   function mount() {
     if (document.querySelector(".theme-switch")) return;
-    const actions = document.querySelector(".page-header-actions");
+    const menu = root.dataset.app === "mobile" ? document.querySelector(".app-menu-panel") : null;
+    const actions = menu || document.querySelector(".page-header-actions");
     if (actions) actions.append(createSwitch());
     else if (document.querySelector(".dashboard-auth-panel")) document.body.append(createSwitch());
     syncSwitches();

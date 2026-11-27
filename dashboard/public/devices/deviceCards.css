@@ -422,5 +422,14 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
 .dc-preset:focus-visible { outline: 2px solid var(--action, #1C5D99); outline-offset: 2px; }
 .device-cards-section.dc-view-tiles .dc-card.dc-sheet-open > .dc-card-body > :is(.dc-control-brightnessSet, .dc-control-positionSet) .dc-range::-webkit-slider-thumb { margin: 0; }
 
+/* Search button: only the mobile app folds search and type filter behind it. */
+.dc-search-toggle { display: none; }
+:root[data-app="mobile"] .dc-search-toggle { display: inline-grid; place-items: center; width: var(--control-h, 40px); height: var(--control-h, 40px); padding: 0; border: 1px solid var(--line-strong, #858F92); border-radius: var(--r-sm, 4px); background: transparent; color: var(--dc-ink); cursor: pointer; }
+:root[data-app="mobile"] .dc-search-toggle svg { width: 20px; height: 20px; }
+:root[data-app="mobile"] .dc-search-toggle[aria-expanded="true"] { border-color: var(--action, #1C5D99); background: var(--action-tint, #E3EDF7); color: var(--action, #1C5D99); }
+:root[data-app="mobile"] .device-cards-section:not(.dc-search-open) :is(.dc-search-field, .dc-type-field) { display: none; }
+:root[data-app="mobile"] .device-cards-section .dc-summary { display: none; }
+:root[data-app="mobile"] .device-cards-section .dc-card .dc-type-label { display: none; }
+
 /* The mobile app shows a simpler card: no function details (theme.js sets data-app). Kept last so no later rule reopens them. */
 :root[data-app="mobile"] .device-cards-section .dc-card .dc-details { display: none; }

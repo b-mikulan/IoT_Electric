@@ -49,7 +49,10 @@ function setup(t, initialDevices, onWrite, demo = false, initialReadAt, options 
   const previousModel = globalThis.IoTDeviceModel;
   let devices = initialDevices;
   let readAt = initialReadAt;
-  globalThis.document = { createElement: (tag) => new Element(tag), createElementNS: (_, tag) => new Element(tag), activeElement: null };
+  globalThis.document = {
+    createElement: (tag) => new Element(tag), createElementNS: (_, tag) => new Element(tag), activeElement: null,
+    documentElement: { dataset: options.app ? { app: "mobile" } : {} },
+  };
   // Devices are supplied ready-made; which card sits inside which is the real rule.
   globalThis.IoTDeviceModel = options.model || { buildDevices: () => devices, deviceMembership, sortDevicesForDisplay };
   const container = new Element("section");
@@ -1450,6 +1453,46 @@ test("an open sheet keeps its tile's place in the grid until it has closed", (t)
   assert.equal(placeholder.textContent, "Klima");
   container.listeners.get("keydown")({ key: "Escape" });
   assert.deepEqual(order(), before, "closing restores the tile into its own slot");
+});
+
+test("in the mobile app tiles are the default view, and a stored choice still wins", (t) => {
+  const sensor = { ...device("sensor", { temperature: point("temperature", 21.4, { unit: "°C", control: null }) }), key: "ES/sensor", label: "Senzor sobe" };
+  stubStorage(t);
+  const app = setup(t, [sensor], async () => {}, false, undefined, { app: true });
+  assert.equal(hasClass(app.container, "dc-view-tiles"), true);
+  const web = setup(t, [sensor], async () => {});
+  assert.equal(hasClass(web.container, "dc-view-tiles"), false, "the web dashboard keeps cards as its default");
+  byClass(app.container, "dc-view-option")[0].dispatch("click");
+  const again = setup(t, [sensor], async () => {}, false, undefined, { app: true });
+  assert.equal(hasClass(again.container, "dc-view-tiles"), false, "the app remembers that cards were chosen");
+});
+
+test("in the mobile app search and type filter open from a search button and reset when closed", (t) => {
+  const sensor = { ...device("sensor", { temperature: point("temperature", 21.4, { unit: "°C", control: null }) }), key: "ES/sensor", label: "Senzor sobe" };
+  const climate = { ...device("climate", { temperature: point("temperature", 22, { unit: "°C", control: null }) }), key: "ES/climate", label: "Klima" };
+  const { container } = setup(t, [sensor, climate], async () => {}, false, undefined, { app: true });
+  const [toggle] = byClass(container, "dc-search-toggle");
+  const [search] = byClass(container, "dc-search");
+  const [typeFilter] = byClass(container, "dc-type-filter");
+  const cardFor = (label) => byClass(container, "dc-card").find((node) => byClass(node, "dc-card-title")[0].textContent === label);
+  assert.equal(toggle.type, "button");
+  assert.equal(toggle.attributes["aria-label"], "Pretraži uređaje");
+  assert.equal(toggle.attributes["aria-expanded"], "false");
+  assert.equal(hasClass(container, "dc-search-open"), false);
+  toggle.dispatch("click");
+  assert.equal(toggle.attributes["aria-expanded"], "true");
+  assert.equal(hasClass(container, "dc-search-open"), true);
+  search.value = "Senzor";
+  search.dispatch("input");
+  assert.equal(cardFor("Klima"), undefined, "the search filters the devices");
+  typeFilter.value = "sensor";
+  typeFilter.dispatch("change");
+  toggle.dispatch("click");
+  assert.equal(hasClass(container, "dc-search-open"), false);
+  assert.equal(toggle.attributes["aria-expanded"], "false");
+  assert.equal(search.value, "");
+  assert.equal(typeFilter.value, "all");
+  assert.ok(cardFor("Klima"), "closing the search shows every device again");
 });
 
 test("blind tiles raise to 0 % and lower to 100 %, only with control and a confirmed range", async (t) => {

@@ -9,6 +9,7 @@
     zone: ["M3 11 12 3l9 8M5 9v12h14V9M9 21v-7h6v7"],
     generic: ["M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"],
     settings: ["M10 3h4l.5 2.2 1.5.9 2.2-.6 2 3.5-1.7 1.6v1.8l1.7 1.6-2 3.5-2.2-.6-1.5.9-.5 2.2h-4l-.5-2.2-1.5-.9-2.2.6-2-3.5 1.7-1.6v-1.8L3.8 9l2-3.5 2.2.6 1.5-.9L10 3Z", "M15 11.7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"],
+    search: ["M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z", "m20 20-4.5-4.5"],
     refresh: ["M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5", "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5"],
     chevron: ["m9 6 6 6-6 6"],
     power: ["M12 3v8", "M6.3 7.5a8 8 0 1 0 11.4 0"],
@@ -48,10 +49,15 @@
   }
 
   // Cards or compact tiles, remembered per browser like collapsed rooms.
-  // Without a stored choice the full cards are shown.
+  // Without a stored choice the web shows full cards and the mobile app
+  // (theme.js sets data-app="mobile") shows tiles.
   const CARD_VIEW_KEY = "iotElectric.dashboard.cardView";
+  const inMobileApp = () => globalThis.document?.documentElement?.dataset?.app === "mobile";
   function readCardView() {
-    try { return globalThis.localStorage?.getItem(CARD_VIEW_KEY) === "tiles" ? "tiles" : "cards"; } catch { return "cards"; }
+    let stored = null;
+    try { stored = globalThis.localStorage?.getItem(CARD_VIEW_KEY); } catch { /* View preference only. */ }
+    if (stored === "tiles" || stored === "cards") return stored;
+    return inMobileApp() ? "tiles" : "cards";
   }
   function writeCardView(view) {
     try { globalThis.localStorage?.setItem(CARD_VIEW_KEY, view); } catch { /* View preference only. */ }
@@ -232,7 +238,26 @@
       viewSwitch.append(button);
       return button;
     });
-    headerActions.append(viewSwitch, simulationBadge, reset);
+    // In the mobile app search and type filter stay folded behind this button
+    // (CSS shows it only there). Closing resets both, so no filter stays on unseen.
+    const searchToggle = el("button", "dc-search-toggle");
+    searchToggle.type = "button";
+    searchToggle.setAttribute("aria-label", "Pretraži uređaje");
+    searchToggle.setAttribute("aria-expanded", "false");
+    searchToggle.title = "Pretraži uređaje";
+    searchToggle.append(icon("search"));
+    let searchOpen = false;
+    searchToggle.addEventListener("click", () => {
+      searchOpen = !searchOpen;
+      container.classList.toggle("dc-search-open", searchOpen);
+      searchToggle.setAttribute("aria-expanded", String(searchOpen));
+      if (searchOpen) { if (typeof search.focus === "function") search.focus(); return; }
+      if (search.value === "" && typeFilter.value === "all") return;
+      search.value = "";
+      typeFilter.value = "all";
+      applyFilter();
+    });
+    headerActions.append(viewSwitch, searchToggle, simulationBadge, reset);
     const searchTools = el("div", "dc-search-tools");
     const searchField = el("fieldset", "form-field dc-search-field");
     const search = el("input", "dc-search");

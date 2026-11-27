@@ -40,7 +40,7 @@
           </div>
           <div class="intro-actions page-header-actions">
             <a id="admin-link" class="btn outlined" href="/admin" hidden>Admin</a>
-            <form method="post" action="/logout">
+            <form class="logout-form" method="post" action="/logout">
               <button class="btn outlined" type="submit">Odjava</button>
             </form>
             <a class="btn filled trends-open" href="/trends.html">
@@ -76,6 +76,17 @@
             >
               <span class="discovery-icon" aria-hidden="true">↻</span>
             </button>
+            <!-- Mobile app only (see dashboard.css): sign-out and theme move here. -->
+            <details class="app-menu">
+              <summary class="btn outlined app-menu-open" aria-label="Izbornik" title="Izbornik">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" /><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none" /></svg>
+              </summary>
+              <div class="app-menu-panel">
+                <form method="post" action="/logout">
+                  <button class="btn outlined app-menu-logout" type="submit">Odjava</button>
+                </form>
+              </div>
+            </details>
           </div>
         </div>
       </div>

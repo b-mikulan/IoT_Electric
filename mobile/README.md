@@ -35,6 +35,21 @@ computer. Do not send commands to real equipment just to test the shell.
 
 Inspect the WebView from desktop Chrome at `chrome://inspect`.
 
+## Simpler dashboard inside the app
+
+The dashboard recognises the app by the `IoTElectricApp/` user-agent suffix.
+`dashboard/public/shared/theme.js` then sets `data-app="mobile"` on `<html>`
+before the page renders, and stylesheets and `deviceCards.js` key off it. In the
+app:
+
+- tiles are the default view (a stored choice still wins);
+- search and the type filter fold behind a search button, and closing it resets them;
+- sign-out and the theme switch sit in a ⋮ menu, and the header shows the mark and
+  last check on one line;
+- the footer, the device count, the type label and "Detalji funkcija" are hidden.
+
+The web dashboard is unchanged.
+
 ## Why the config and `MainActivity` look like this
 
 These choices come from the spike findings in the spec:
