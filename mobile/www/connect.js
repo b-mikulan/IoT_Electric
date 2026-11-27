@@ -1,7 +1,6 @@
 (() => {
-  const { Preferences, CapacitorHttp } = globalThis.Capacitor?.Plugins || {};
+  const shell = globalThis.IoTShell;
   const { normalizeServerAddress } = globalThis.IoTServerAddress;
-  const storageKey = "serverOrigin";
   const form = document.getElementById("connect-form");
   const input = document.getElementById("server-address");
   const button = document.getElementById("connect-button");
@@ -18,24 +17,15 @@
     warning.hidden = !(result.ok && result.insecure);
   }
 
-  // Native HTTP: the check is cross-origin and the dashboard sends no CORS headers.
-  async function reachable(origin) {
-    try {
-      const response = await CapacitorHttp.get({ url: `${origin}/health`, connectTimeout: 5000, readTimeout: 5000 });
-      return response.status === 200 ? "" : `Server nije dostupan na toj adresi. (HTTP ${response.status})`;
-    } catch (error) {
-      return `Server nije dostupan na toj adresi. (${error?.message || error})`;
-    }
-  }
-
+  // A reachable server is saved and its dashboard opens right away.
   async function connect(origin) {
     button.disabled = true;
     button.textContent = "Spajanje…";
     showMessage("");
-    const problem = await reachable(origin);
+    const problem = await shell.checkServer(origin);
     if (!problem) {
-      await Preferences.set({ key: storageKey, value: origin });
-      globalThis.location.replace(`${origin}/`);
+      await shell.saveServer(origin);
+      globalThis.location.assign(`${origin}/`);
       return;
     }
     button.disabled = false;
@@ -53,10 +43,9 @@
   input.addEventListener("input", updateWarning);
 
   (async () => {
+    const { Preferences, CapacitorHttp } = globalThis.Capacitor?.Plugins || {};
     if (!Preferences || !CapacitorHttp) return showMessage("Ova stranica radi samo u aplikaciji IoT Electric.");
-    const { value } = await Preferences.get({ key: storageKey });
-    if (value) input.value = value;
+    input.value = await shell.savedServer();
     updateWarning();
-    if (value && globalThis.location.hash !== "#change") await connect(value);
   })();
 })();

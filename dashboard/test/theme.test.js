@@ -205,6 +205,7 @@ test("search fields and the app menu exist only in the mobile app", () => {
   assert.match(menu[0], /<summary[^>]*aria-label="Izbornik"/);
   assert.match(menu[0], /class="app-menu-panel"/);
   assert.match(menu[0], /<form method="post" action="\/logout">/);
+  assert.match(menu[0], /<a class="btn outlined app-menu-home" href="https:\/\/localhost\/">Početna<\/a>/, "the menu leads back to the app's home screen");
   assert.match(page, /<form class="logout-form" method="post" action="\/logout">/);
 });
 

@@ -16,6 +16,10 @@
   --warn-tint: #FCF0D6;
   --alarm-ink: #9E2A22;
   --alarm-tint: #FBE5E3;
+  --action-tint: #E3EDF7;
+  --native: #2E7D4F;
+  --native-tint: #E2F1E8;
+  --sunken: #DDE2E0;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -35,6 +39,10 @@
     --warn-tint: #3A2E14;
     --alarm-ink: #F2A39B;
     --alarm-tint: #3D1F1C;
+    --action-tint: #1B2B3A;
+    --native: #8FD1A3;
+    --native-tint: #1A2E22;
+    --sunken: #2A3135;
   }
 }
 
@@ -108,3 +116,123 @@ button:disabled { opacity: .6; }
 .connect-warning, .connect-error { margin: 0; padding: 8px 12px; border-radius: 6px; font-size: 14px; }
 .connect-warning { background: var(--warn-tint); color: var(--warn-ink); }
 .connect-error { background: var(--alarm-tint); color: var(--alarm-ink); }
+
+/* App pages: home screen, modules, settings, and the connect form under a bar. */
+body.app-page {
+  display: block;
+  place-items: normal; /* Newer engines centre block children with justify-items too. */
+  padding: 0 0 calc(24px + env(safe-area-inset-bottom, 0px));
+  border-top: 0;
+}
+
+.app-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 12px;
+  background: var(--anthracite);
+  color: #FFFFFF;
+  font-weight: 600;
+}
+
+.app-bar h1, .app-bar span { margin: 0; font-size: 17px; }
+.app-back { color: #FFFFFF; text-decoration: none; padding: 6px 10px; margin-left: -10px; border-radius: 6px; }
+.app-back:active { background: rgba(255, 255, 255, .12); }
+
+body.app-page .connect-panel { margin: 24px auto 0; width: min(100% - 32px, 400px); }
+
+.home {
+  width: min(100%, 480px);
+  margin: 0 auto;
+  padding: calc(28px + env(safe-area-inset-top, 0px)) 16px 0;
+  display: grid;
+  gap: 12px;
+}
+
+.home-title h1 { margin: 0; font-size: 28px; }
+.home-title p { margin: 2px 0 8px; color: var(--muted); font-size: 14px; }
+.home-title p.offline { color: var(--alarm-ink); }
+
+.module-list { display: grid; gap: 12px; }
+
+.module-tile {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 72px;
+  padding: 12px 14px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.module-tile:active { transform: scale(.99); }
+.module-tile.web { border-color: var(--action); }
+.module-tile.native { border-color: var(--native); }
+.module-tile.busy { opacity: .7; }
+
+.module-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: var(--sunken);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+
+.web .module-icon { background: var(--action-tint); color: var(--action); }
+.native .module-icon, .module-icon.native { background: var(--native-tint); color: var(--native); }
+.module-text b { display: block; font-size: 16px; }
+.module-text small { color: var(--muted); font-size: 13px; }
+.module-kind { color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+
+.module-page {
+  width: min(100% - 32px, 400px);
+  margin: 48px auto 0;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.module-page .module-icon { width: 64px; height: 64px; font-size: 16px; }
+.module-page h2 { margin: 8px 0 0; font-size: 20px; }
+.module-page p { margin: 0; color: var(--muted); }
+
+.settings { width: min(100% - 32px, 480px); margin: 16px auto 0; display: grid; gap: 12px; }
+
+.settings-group {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.settings-group h2 { margin: 0; color: var(--muted); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+.settings-group p { margin: 0; overflow-wrap: anywhere; }
+
+.settings-action {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  margin-top: 4px;
+  border-radius: 6px;
+  background: var(--action);
+  color: var(--on-action);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.settings-action.secondary { border: 1px solid var(--line); background: transparent; color: var(--alarm-ink); }
