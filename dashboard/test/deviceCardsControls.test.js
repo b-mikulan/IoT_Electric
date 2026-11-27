@@ -1431,6 +1431,27 @@ test("tiles show the main reading, and a sheet opens only in tile view and close
   assert.equal(hasClass(container, "dc-view-tiles"), false);
 });
 
+test("an open sheet keeps its tile's place in the grid until it has closed", (t) => {
+  const sensor = { ...device("sensor", { temperature: point("temperature", 21.4, { unit: "°C", control: null }) }), key: "ES/sensor", label: "Senzor sobe" };
+  const climate = { ...device("climate", { temperature: point("temperature", 22, { unit: "°C", control: null }), setpoint: point("setpoint", 23, { unit: "°C" }) }), key: "ES/climate", label: "Klima" };
+  const { container } = setup(t, [climate, sensor], async () => {});
+  const [grid] = byClass(container, "dc-grid");
+  const tileFor = (label) => byClass(container, "dc-card").find((node) => byClass(node, "dc-card-title")[0].textContent === label);
+  byClass(container, "dc-view-option")[1].dispatch("click");
+  const order = () => grid.children.map((node) => hasClass(node, "dc-tile-placeholder") ? "placeholder" : byClass(node, "dc-card-title")[0]?.textContent);
+  const before = order();
+  const klimaIndex = before.indexOf("Klima");
+  byClass(tileFor("Klima"), "dc-tile-open")[0].dispatch("click");
+  const opened = order();
+  assert.equal(opened[klimaIndex], "placeholder", "the open tile's slot stays filled");
+  assert.equal(opened.indexOf("Senzor sobe"), before.indexOf("Senzor sobe") + 1, "neighbouring tiles keep their places");
+  const [placeholder] = byClass(grid, "dc-tile-placeholder");
+  assert.equal(placeholder.attributes["aria-hidden"], "true");
+  assert.equal(placeholder.textContent, "Klima");
+  container.listeners.get("keydown")({ key: "Escape" });
+  assert.deepEqual(order(), before, "closing restores the tile into its own slot");
+});
+
 test("blind tiles raise to 0 % and lower to 100 %, only with control and a confirmed range", async (t) => {
   const calls = [];
   const set = point("positionSet", 36);

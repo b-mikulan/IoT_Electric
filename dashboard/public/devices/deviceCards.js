@@ -382,9 +382,21 @@
     const sheetMotion = () => typeof globalThis.matchMedia === "function"
       && !globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+    // While a tile is open as a sheet it leaves the grid flow (position: fixed).
+    // A placeholder holds its slot so the tiles behind the sheet do not move.
+    let sheetPlaceholder = null;
+    function holdTileSlot(card) {
+      sheetPlaceholder?.remove();
+      sheetPlaceholder = el("div", "dc-tile-placeholder", card.device.label);
+      sheetPlaceholder.setAttribute("aria-hidden", "true");
+      (card.node.parentNode ?? grid).insertBefore(sheetPlaceholder, card.node);
+    }
+
     function finishClose(card) {
       clearTimeout(closeTimer);
       if (closingCard === card) closingCard = null;
+      sheetPlaceholder?.remove();
+      sheetPlaceholder = null;
       card.node.classList.toggle("dc-sheet-open", false);
       for (const name of ["role", "aria-modal", "aria-label"]) card.node.removeAttribute?.(name);
       card.node.style.transform = card.node.style.transition = "";
@@ -398,6 +410,7 @@
       if (openCard && openCard !== card) closeSheet({ immediate: true });
       openCard = card;
       sheetReturnFocus = returnFocus || null;
+      holdTileSlot(card);
       card.node.classList.toggle("dc-sheet-open", true);
       card.node.setAttribute("role", "dialog");
       card.node.setAttribute("aria-modal", "true");
