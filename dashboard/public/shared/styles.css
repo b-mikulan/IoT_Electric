@@ -92,6 +92,7 @@
   --r-lg: 12px;
   --control-h: 40px;
   --control-h-sm: 34px;
+  --field-legend-line: 16px;
   --shadow-tint: rgba(30, 36, 40, .05);
   --shadow-card: 0 1px 0 rgba(30, 36, 40, .06);
   --shadow-raised: 0 2px 8px rgba(30, 36, 40, .08);
@@ -327,7 +328,6 @@ a:hover {
    below the middle. The legend gets a fixed line box and the control fills the
    space from the legend's centre line to the bottom border, so the text sits
    in the visual middle whatever the legend's font. */
-fieldset.form-field { --field-legend-line: 16px; }
 fieldset.form-field legend { line-height: var(--field-legend-line); }
 fieldset.form-field input,
 fieldset.form-field select {

@@ -308,6 +308,48 @@
     const roomPanelBody = el("div", "collapsible-body");
     roomPanelBody.append(floorFilters, roomListLabel, filters, floorHint);
     roomPanel.append(roomSummary, roomPanelBody);
+    let roomPanelAnimation;
+    const locationMotion = () => typeof roomPanel.animate === "function"
+      && globalThis.matchMedia?.("(prefers-reduced-motion: no-preference)").matches;
+    roomSummary.addEventListener("click", (event) => {
+      const animate = locationMotion();
+      if (!animate && !roomPanelAnimation) return;
+
+      event.preventDefault();
+      const opening = !roomPanel.open || roomPanelBody.inert;
+      const startHeight = roomPanel.getBoundingClientRect().height;
+      stopRoomPanelAnimation();
+      if (!opening && roomPanelBody.contains(document.activeElement)) roomSummary.focus({ preventScroll: true });
+      roomPanel.open = opening;
+      if (animate) animateRoomPanelHeight(startHeight, opening);
+    });
+
+    function stopRoomPanelAnimation() {
+      roomPanelAnimation?.cancel();
+      roomPanelAnimation = undefined;
+      roomPanelBody.inert = false;
+      roomPanel.classList.remove("dc-room-panel-animating", "dc-room-panel-closing");
+    }
+
+    function animateRoomPanelHeight(startHeight, opening) {
+      const endHeight = roomPanel.getBoundingClientRect().height;
+      if (startHeight === endHeight) return;
+      // Keep the native contents rendered during closing, while the panel shrinks.
+      roomPanel.open = true;
+      roomPanelBody.inert = !opening;
+      roomPanel.classList.add("dc-room-panel-animating");
+      roomPanel.classList.toggle("dc-room-panel-closing", !opening);
+      const animation = roomPanel.animate(
+        [{ height: `${startHeight}px` }, { height: `${endHeight}px` }],
+        { duration: 260, easing: "ease-out", fill: "both" }
+      );
+      roomPanelAnimation = animation;
+      animation.onfinish = () => {
+        if (roomPanelAnimation !== animation) return;
+        roomPanel.open = opening;
+        stopRoomPanelAnimation();
+      };
+    }
     const scopeActions = el("div", "dc-scope-actions");
     const refreshFloor = el("button", "btn-small outlined dc-refresh-floor");
     const refreshRoom = el("button", "btn-small outlined dc-refresh-room");
@@ -597,11 +639,23 @@
         toggle.append(icon("chevron"), name, total);
         toggle.addEventListener("click", () => {
           if (toggle.disabled) return;
-          if (collapsedRooms.has(key)) collapsedRooms.delete(key); else collapsedRooms.add(key);
-          writeCollapsedRooms(collapsedRooms);
-          applyFilter();
-          // Re-inserting nearby cards must not drop keyboard focus.
-          if (typeof toggle.focus === "function" && document.activeElement !== toggle && toggle.isConnected !== false) toggle.focus();
+          const update = () => {
+            if (destroyed || toggle.disabled || toggle.isConnected === false) return;
+            if (collapsedRooms.has(key)) collapsedRooms.delete(key); else collapsedRooms.add(key);
+            writeCollapsedRooms(collapsedRooms);
+            applyFilter();
+            // Re-inserting nearby cards must not drop keyboard focus.
+            if (typeof toggle.focus === "function" && document.activeElement !== toggle && toggle.isConnected !== false) toggle.focus({ preventScroll: true });
+          };
+          if (typeof document.startViewTransition !== "function"
+            || !globalThis.CSS?.supports("view-transition-name", "match-element")
+            || !globalThis.CSS.supports("selector(:active-view-transition-type(room-toggle))")
+            || !globalThis.matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+            update();
+            return;
+          }
+          // Rapid clicks can skip a snapshot. The browser still runs the update.
+          document.startViewTransition({ update, types: ["room-toggle"] }).ready.catch(() => {});
         });
         node.append(toggle);
         node.roomToggle = { toggle, name, total };
@@ -771,6 +825,32 @@
       renderScopeActions();
     }
 
+    let locationAnimations = [];
+    function chooseLocation(floor, room) {
+      const floorChanged = floor !== selectedFloor;
+      if (!floorChanged && room === selectedRoom) return;
+
+      const animate = locationMotion();
+      const resizePanel = animate && floorChanged && roomPanel.open;
+      const startHeight = resizePanel ? roomPanel.getBoundingClientRect().height : 0;
+      if (resizePanel) stopRoomPanelAnimation();
+      for (const animation of locationAnimations) animation.cancel();
+      locationAnimations = [];
+      selectedFloor = floor;
+      selectedRoom = room;
+      if (floorChanged) renderRoomFilters();
+      applyFilter();
+
+      if (resizePanel) animateRoomPanelHeight(startHeight, true);
+      if (!animate) return;
+      const results = empty.hidden ? [...grid.children] : [empty];
+      if (floorChanged && !filters.hidden) results.push(roomListLabel, filters);
+      locationAnimations = results.map(node => node.animate([{ opacity: .4 }, { opacity: 1 }], {
+        duration: 180,
+        easing: "ease-out",
+      }));
+    }
+
     function renderRoomFilters() {
       filters.replaceChildren();
       const choosingFloor = selectedFloor === "all";
@@ -786,7 +866,7 @@
         button.type = "button";
         button.dataset.room = key;
         if (key !== "all") button.title = label;
-        button.addEventListener("click", () => { selectedRoom = key; applyFilter(); });
+        button.addEventListener("click", () => chooseLocation(selectedFloor, key));
         filters.append(button);
       }
     }
@@ -828,7 +908,7 @@
         const button = el("button", "btn-small outlined dc-room-filter", label);
         button.type = "button";
         button.dataset.room = key;
-        button.addEventListener("click", () => { selectedFloor = "all"; selectedRoom = key; renderRoomFilters(); applyFilter(); });
+        button.addEventListener("click", () => chooseLocation("all", key));
         floorFilters.append(button);
       }
       const orderedFloors = [...floors].filter(([key]) => key !== "unknown").concat(floors.has("unknown") ? [["unknown", floors.get("unknown")]] : []);
@@ -838,7 +918,7 @@
         button.dataset.floor = key;
         button.setAttribute("aria-label", `${floorLabel(key)} · ${count} prostorija`);
         button.append(el("span", "dc-floor-name", floorLabel(key)), el("span", "dc-floor-count", count));
-        button.addEventListener("click", () => { selectedFloor = key; selectedRoom = "all"; renderRoomFilters(); applyFilter(); });
+        button.addEventListener("click", () => chooseLocation(key, "all"));
         floorFilters.append(button);
       }
       renderRoomFilters();
@@ -1609,7 +1689,7 @@
         selectedKeys.clear(); selectionMode = false; applyFilter();
         managementStatus.textContent = message; managementStatus.hidden = !message;
       },
-      destroy() { closeSheet({ immediate: true }); if (closingCard) finishClose(closingCard); pageDocument?.removeEventListener?.("keydown", sheetKeydown); destroyed = true; scrollObserver?.disconnect(); drafts.clear(); commands.clear(); refreshes.clear(); cards.clear(); mirrors.clear(); selectedKeys.clear(); devices = []; displayOrder = []; headings.clear(); deviceIndex = null; devicePositions.clear(); devicesByKey.clear(); searchIndex.clear(); container.replaceChildren(); } };
+      destroy() { roomPanelAnimation?.cancel(); for (const animation of locationAnimations) animation.cancel(); closeSheet({ immediate: true }); if (closingCard) finishClose(closingCard); pageDocument?.removeEventListener?.("keydown", sheetKeydown); destroyed = true; scrollObserver?.disconnect(); drafts.clear(); commands.clear(); refreshes.clear(); cards.clear(); mirrors.clear(); selectedKeys.clear(); devices = []; displayOrder = []; headings.clear(); deviceIndex = null; devicePositions.clear(); devicesByKey.clear(); searchIndex.clear(); container.replaceChildren(); } };
   }
 
   const api = { create };
