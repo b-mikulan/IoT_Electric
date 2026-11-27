@@ -81,7 +81,7 @@ for (const [themeName, tokens, extraPairs] of [["light", lightTokens, []], ["dar
   });
 }
 
-function loadTheme({ stored, systemDark = false, storageThrows = false, reducedMotion = false } = {}) {
+function loadTheme({ stored, systemDark = false, storageThrows = false, reducedMotion = false, userAgent = "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0" } = {}) {
   const store = new Map(stored ? [["iotElectric.dashboard.theme", stored]] : []);
   const localStorage = {
     getItem(key) { if (storageThrows) throw new Error("blocked"); return store.has(key) ? store.get(key) : null; },
@@ -109,6 +109,7 @@ function loadTheme({ stored, systemDark = false, storageThrows = false, reducedM
   };
   const window = {
     localStorage,
+    navigator: { userAgent },
     matchMedia: (query) => ({ matches: query.includes("reduced-motion") ? reducedMotion : systemDark, addEventListener() {} }),
     addEventListener() {},
   };
@@ -142,6 +143,23 @@ test("theme.js applies the stored or system theme before the page renders", () =
   assert.equal(system.root.dataset.theme, "dark");
   assert.equal(system.root.dataset.themeChoice, "system");
   assert.equal(loadTheme({ stored: "purple" }).root.dataset.themeChoice, "system");
+});
+
+test("theme.js marks pages opened in the mobile app before they render", () => {
+  const app = loadTheme({ userAgent: "Mozilla/5.0 (Linux; Android 16; SM-A546B; wv) Chrome/158.0 Mobile Safari/537.36 IoTElectricApp/0.1" });
+  assert.equal(app.root.dataset.app, "mobile");
+  assert.equal(loadTheme().root.dataset.app, undefined);
+  assert.equal(loadTheme({ userAgent: "Mozilla/5.0 (Linux; Android 16; SM-A546B) Chrome/158.0 Mobile Safari/537.36" }).root.dataset.app, undefined);
+});
+
+test("the mobile app hides device card details", () => {
+  const cards = fs.readFileSync(path.join(publicDirectory, "devices/deviceCards.css"), "utf8");
+  const rule = cards.match(/:root\[data-app="mobile"\][^{]*\.dc-details\s*\{([^}]*)\}/);
+  assert.ok(rule, "deviceCards.css has no mobile-app rule for .dc-details");
+  assert.match(rule[1], /display:\s*none/);
+  // Later rules that reopen details (group members) must not win over the app rule.
+  const after = cards.slice(cards.indexOf(rule[0]) + rule[0].length);
+  assert.doesNotMatch(after, /\.dc-details[^{]*\{[^}]*display:\s*block/);
 });
 
 test("theme.js remembers the choice and survives blocked storage", () => {

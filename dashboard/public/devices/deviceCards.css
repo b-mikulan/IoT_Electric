@@ -403,3 +403,6 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
 .device-cards-section.dc-view-tiles .dc-card.dc-sheet-open > .dc-card-body > :is(.dc-control-brightnessSet, .dc-control-positionSet) .dc-range::-webkit-slider-runnable-track { width: 100%; height: 100%; background: transparent; border: 0; }
 .device-cards-section.dc-view-tiles .dc-card.dc-sheet-open > .dc-card-body > :is(.dc-control-brightnessSet, .dc-control-positionSet) .dc-range::-moz-range-track { width: 100%; height: 100%; background: transparent; border: 0; }
 .device-cards-section.dc-view-tiles .dc-card.dc-sheet-open > .dc-card-body > :is(.dc-control-brightnessSet, .dc-control-positionSet) .dc-range::-webkit-slider-thumb { margin: 0; }
+
+/* The mobile app shows a simpler card: no function details (theme.js sets data-app). Kept last so no later rule reopens them. */
+:root[data-app="mobile"] .device-cards-section .dc-card .dc-details { display: none; }
