@@ -4,6 +4,10 @@
 // sets data-theme on <html> while the page is still parsing, so a stored dark
 // choice never paints a light page first. The colours themselves are the
 // tokens in styles.css; this file only picks which set applies.
+//
+// It also sets data-app="mobile" when the page runs inside the IoT Electric
+// mobile app (its WebView appends "IoTElectricApp/" to the user agent), so
+// stylesheets can show a simpler view there without a flash of the full one.
 (function () {
   "use strict";
   const storageKey = "iotElectric.dashboard.theme";
@@ -15,6 +19,7 @@
     system: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/>',
   };
   const root = document.documentElement;
+  if (/\bIoTElectricApp\//.test(window.navigator?.userAgent || "")) root.dataset.app = "mobile";
   const media = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
 
   // Storage can be missing or throw (private mode, blocked cookies): fall back to the system theme.
@@ -106,10 +111,12 @@
   }
 
   // Every page with the shared header gets the switch at the end of its
-  // actions; the sign-in pages get it under the panel.
+  // actions (inside the mobile app: in its menu, where the page has one);
+  // the sign-in pages get it under the panel.
   function mount() {
     if (document.querySelector(".theme-switch")) return;
-    const actions = document.querySelector(".page-header-actions");
+    const menu = root.dataset.app === "mobile" ? document.querySelector(".app-menu-panel") : null;
+    const actions = menu || document.querySelector(".page-header-actions");
     if (actions) actions.append(createSwitch());
     else if (document.querySelector(".dashboard-auth-panel")) document.body.append(createSwitch());
     syncSwitches();

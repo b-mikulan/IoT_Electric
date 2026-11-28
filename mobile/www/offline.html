@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="hr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Server nije dostupan · IoT Electric</title>
+    <link rel="stylesheet" href="connect.css">
+  </head>
+  <body class="app-page">
+    <header class="app-bar"><a class="app-back" href="index.html">← Početna</a><span>Dashboard</span></header>
+    <main class="connect-panel">
+      <p class="eyebrow">IoT Electric</p>
+      <h1>Server nije dostupan</h1>
+      <p>Provjeri mrežnu vezu ili je li server uključen.</p>
+      <form id="retry-form">
+        <button type="submit">Pokušaj ponovno</button>
+      </form>
+      <p><a href="connect.html">Promijeni server</a></p>
+    </main>
+    <script src="shell.js"></script>
+    <script>
+      document.getElementById("retry-form").addEventListener("submit", async event => {
+        event.preventDefault();
+        const server = await globalThis.IoTShell.savedServer();
+        globalThis.location.replace(server ? `${server}/` : "connect.html");
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="hr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Postavke · IoT Electric</title>
+    <link rel="stylesheet" href="connect.css">
+  </head>
+  <body class="app-page">
+    <header class="app-bar"><a class="app-back" href="index.html">← Početna</a><h1>Postavke</h1></header>
+    <main class="settings">
+      <section class="settings-group">
+        <h2>Server</h2>
+        <p id="server-value">Nije postavljen</p>
+        <a class="settings-action" href="connect.html">Promijeni server</a>
+        <button id="forget-server" class="settings-action secondary" type="button" hidden>Zaboravi server</button>
+      </section>
+      <section class="settings-group">
+        <h2>O aplikaciji</h2>
+        <p id="app-version">IoT Electric</p>
+      </section>
+    </main>
+    <script src="shell.js"></script>
+    <script>
+      (async () => {
+        const shell = globalThis.IoTShell;
+        const value = document.getElementById("server-value");
+        const forget = document.getElementById("forget-server");
+        const server = await shell.savedServer();
+        if (server) {
+          value.textContent = server;
+          forget.hidden = false;
+        }
+        forget.addEventListener("click", async () => {
+          await shell.forgetServer();
+          value.textContent = "Nije postavljen";
+          forget.hidden = true;
+        });
+        const info = await globalThis.Capacitor?.Plugins?.App?.getInfo?.().catch(() => null);
+        if (info) document.getElementById("app-version").textContent = `IoT Electric ${info.version} (${info.build})`;
+      })();
+    </script>
+  </body>
+</html>
