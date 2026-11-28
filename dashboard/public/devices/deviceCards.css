@@ -362,6 +362,8 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
 .dc-tile-quick:focus-visible { outline: 2px solid var(--action, #1C5D99); outline-offset: 2px; }
 
 .dc-view-tiles .dc-grid > .dc-card.dc-sheet-open { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1001; max-width: 640px; max-height: 88vh; margin: 0 auto; overflow-y: auto; border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px rgba(0, 0, 0, .2); }
+/* Holds the open tile's slot so the grid behind the sheet does not reflow. */
+.dc-view-tiles .dc-grid > .dc-tile-placeholder { display: flex; align-items: flex-end; box-sizing: border-box; height: 116px; padding: 12px; overflow: hidden; border: 1px dashed var(--line-strong, #858F92); border-radius: var(--r-md, 8px); background: var(--surface-sunken, #F4F6F5); color: var(--muted, #5A646A); font-size: var(--fs-base, .875rem); font-weight: 600; }
 .dc-view-tiles .dc-card.dc-sheet-open .dc-sheet-close { display: grid; place-items: center; flex: 0 0 40px; width: 40px; height: 40px; margin-left: auto; padding: 0; border: 1px solid var(--line, #CBD1CF); border-radius: 50%; background: transparent; color: var(--dc-ink); cursor: pointer; }
 .dc-view-tiles .dc-card.dc-sheet-open .dc-sheet-close svg { width: 18px; height: 18px; }
 .dc-view-tiles .dc-card.dc-sheet-open .dc-type-label { display: none; }
@@ -419,3 +421,15 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
 .dc-preset:disabled { cursor: not-allowed; opacity: .5; }
 .dc-preset:focus-visible { outline: 2px solid var(--action, #1C5D99); outline-offset: 2px; }
 .device-cards-section.dc-view-tiles .dc-card.dc-sheet-open > .dc-card-body > :is(.dc-control-brightnessSet, .dc-control-positionSet) .dc-range::-webkit-slider-thumb { margin: 0; }
+
+/* Search button: only the mobile app folds search and type filter behind it. */
+.dc-search-toggle { display: none; }
+:root[data-app="mobile"] .dc-search-toggle { display: inline-grid; place-items: center; width: var(--control-h, 40px); height: var(--control-h, 40px); padding: 0; border: 1px solid var(--line-strong, #858F92); border-radius: var(--r-sm, 4px); background: transparent; color: var(--dc-ink); cursor: pointer; }
+:root[data-app="mobile"] .dc-search-toggle svg { width: 20px; height: 20px; }
+:root[data-app="mobile"] .dc-search-toggle[aria-expanded="true"] { border-color: var(--action, #1C5D99); background: var(--action-tint, #E3EDF7); color: var(--action, #1C5D99); }
+:root[data-app="mobile"] .device-cards-section:not(.dc-search-open) :is(.dc-search-field, .dc-type-field) { display: none; }
+:root[data-app="mobile"] .device-cards-section .dc-summary { display: none; }
+:root[data-app="mobile"] .device-cards-section .dc-card .dc-type-label { display: none; }
+
+/* The mobile app shows a simpler card: no function details (theme.js sets data-app). Kept last so no later rule reopens them. */
+:root[data-app="mobile"] .device-cards-section .dc-card .dc-details { display: none; }

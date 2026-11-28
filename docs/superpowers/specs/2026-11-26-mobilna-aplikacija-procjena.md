@@ -109,7 +109,51 @@ Mac i Apple račun. Push alarmi su dodatnih 3–6 tjedana u bilo kojoj opciji.
    - odluku o relayu
 4. Opciju 2 razmatramo samo ako ljuska tehnički ne može otvoriti adresu koju korisnik bira.
 
-## Otvorena pitanja za šefa / tvrtku
+## Nalazi spike-a (2026-11-26, Android)
+
+Uređaj je bio Samsung Galaxy A54 (SM-A546B) s Androidom 16 i WebViewom Chrome 158.
+Dashboard je radio u demo modu na laptopu, a telefon mu je pristupao preko lokalne
+Wi-Fi mreže (`http://192.168.1.60:3001`). Capacitor je bio 8.6.3.
+
+**Odluka: DA, uz uvjete.** Ljuska tehnički radi. Otvara dashboard s adrese koju
+upiše korisnik, a prijava, SSE vrijednosti i kratki povratak iz pozadine (130 s)
+rade. Povratak nakon više sati nije testiran. Za produkciju treba riješiti točke
+označene s "Treba" u tablici, a **prije svega sigurnosni nalaz o `androidBridge`**.
+
+| # | Pokus | Ishod | Posljedica |
+| --- | --- | --- | --- |
+| 4a | `allowNavigation: []` | Dashboard se otvara u vanjskom pregledniku (Firefox). | Treba unos u `allowNavigation`. |
+| 4a | `allowNavigation: ["localhost"]`, `["*"]` | Dashboard se otvara u aplikaciji. `"*"` prihvaća bilo koji host. | Adresa koju bira korisnik radi. Opcije su službeno "not intended for production", ali rade. Rizik je promjena u budućim verzijama Capacitora. |
+| 4a | Capacitor bridge na `/login` i `/` | JS omotač `window.Capacitor` se ne ubacuje. **Nativni kanal `androidBridge` je ipak izložen** (`typeof androidBridge === "object"` na `http://192.168.1.60:3001/`). Ručna poruka `Preferences.keys` vratila je `["serverOrigin"]`. Uzrok je u Capacitor kodu: `"*"` postaje pravilo `https://*`, pa se za HTTP origin koristi `addJavascriptInterface`, koji vrijedi za svaki origin. | **Sigurnost:** svaka stranica otvorena u aplikaciji (uz `"*"` i stranice trećih strana preko poveznice) može zvati nativne pluginove. Primjeri su `CapacitorHttp` prema LAN-u bez CORS-a i `Preferences.set serverOrigin` na lažni server. **Treba:** u produkciji dopustiti navigaciju samo na spremljeni origin (nativni `shouldOverrideUrlLoading`) i namjerno odlučiti hoće li bridge biti izložen dashboardu. HTTPS stranice nisu testirane. |
+| 4b | HTTP na LAN adresu bez `cleartext` | Blokirano: "Cleartext HTTP traffic … not permitted". `localhost` je iznimka. | HTTP instalacije trebaju `server.cleartext: true` ili `network_security_config`. Preporuka je HTTPS. |
+| 4b | `cleartext: true` | Prijava, SSE (3 događaja u 8 s) i kartice rade. | — |
+| 4b | HTTPS instalacija | **Nije testirano**, u ovoj sesiji nije bilo HTTPS testne instance. | Treba testirati prije produkcije. |
+| 4c | Kolačić nakon zatvaranja aplikacije | WebView ga zapisuje na disk tek periodički (~30 s). Zatvaranje odmah nakon prijave ga briše. | **Riješeno u spike-u:** `CookieManager.flush()` u `MainActivity.onPause`. |
+| 4c | `SameSite=strict` pri pokretanju | S važećim kolačićem aplikacija ipak završi na `/login`. Jedna navigacija s istog origina (`location.replace('/')`) zatim otvara dashboard bez prijave. | **Treba:** mala ulazna stranica na serveru bez prijave (vanjska skripta koja radi `location.replace('/')`, zbog CSP-a), ili `SameSite=Lax` kao sigurnosna odluka. |
+| 4d | Restart servera dok je aplikacija otvorena | Sesije nestanu (401), a UI ostaje na starim vrijednostima s porukom "Pokušavam ponovno" i ne vodi na prijavu. | Postojeći problem i u pregledniku. **Treba:** na 401 iz `/api/config` ili zatvoren SSE preusmjeriti na `/login`. Uz trajne sesije bit će rjeđe. |
+| 4d | 130 s u pozadini, zatim povratak | Vrijednosti se nastavljaju osvježavati. | Povratak nakon više sati **nije testiran**. Tada je vjerojatno da je Android ugasio proces, pa slijedi hladni start sa SameSite `/login` slučajem (4c) i mogućim 401 slučajem (4d, restart servera). |
+| 4d | Bez mreže, `server.errorPath` | Bez errorPatha se prikazuje sirova engleska Chromium greška. Capacitor errorPath otvara se i za **svaki HTTP ≥400**, pa kriva lozinka (401) prikaže "Server nije dostupan". | **Riješeno u spike-u:** vlastiti `BridgeWebViewClient` bez errorPatha za HTTP greške. Offline stranica ostaje samo za mrežne greške. **Ostaje:** sada se i 5xx (npr. 502 iz reverse proxyja dok se kontejner restarta) prikazuje kao sirova stranica proxyja, bez puta na ponovni pokušaj. Za produkciju treba prigušiti samo 4xx, a za 5xx glavne stranice zadržati offline stranicu. |
+| — | Promjena servera | Poveznica "Promijeni server" postoji samo na offline stranici. Kad je spremljeni server dostupan, ljuska se uvijek automatski spaja, a tipka natrag vodi na `index.html` bez `#change`. | **Treba:** nativni put do promjene servera (npr. izbornik ili dugi pritisak), jer dashboard nema bridge omotač. |
+| 4e | Tipka natrag | S otvorenim dijalogom ne radi ništa (Escape ga zatvara). Na korijenu ne izlazi iz aplikacije. Povijest čuva i stranice ljuske i offline stranicu. | **Treba:** nativni `onBackPressed` (zatvori dijalog ili sheet preko `evaluateJavascript`, zatim `goBack`, zatim `moveTaskToBack`) i čišćenje povijesti pri ulasku na dashboard. |
+
+**Posljedica za push (faza 2):** dashboard nema `window.Capacitor`, ali
+`androidBridge` mu je slučajno dostupan (4a). Oslanjati se na to bilo bi krhko i
+nesigurno. Čišći putevi su:
+- registrirati token na stranici ljuske i serveru ga predati kodom za uparivanje
+- nativni kod koji koristi kolačić sesije iz `CookieManager`a
+- namjerno izložiti mali, vlastiti nativni API samo spremljenom originu
+
+Sve je izvedivo, ali je to dodatni dizajn uz pozadinski nadzor alarma.
+
+## Odgovori (2026-11-26)
+
+- Instalacije će biti dostupne izvan zgrade preko reverse proxyja.
+- Push obavijesti za alarme ne trebaju u prvoj verziji.
+- Rad bez veze sa serverom ne treba.
+- iOS build: Mac se iznajmljuje ili rješava na sličan način.
+- Još otvoreno: plan za BLE i NFC, hoćemo li imati vlastite (centralne) servere i način distribucije.
+
+## Otvorena pitanja za šefa / tvrtku (izvorni popis)
 
 1. Jesu li instalacije dostupne s interneta (domena tvrtke, npr. `*.iot-electric.hr`,
    VPN) ili samo s lokalne mreže zgrade? Je li HTTPS obavezan za mobilnu aplikaciju?

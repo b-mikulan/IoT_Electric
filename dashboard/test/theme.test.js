@@ -81,7 +81,7 @@ for (const [themeName, tokens, extraPairs] of [["light", lightTokens, []], ["dar
   });
 }
 
-function loadTheme({ stored, systemDark = false, storageThrows = false, reducedMotion = false } = {}) {
+function loadTheme({ stored, systemDark = false, storageThrows = false, reducedMotion = false, userAgent = "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0", elements } = {}) {
   const store = new Map(stored ? [["iotElectric.dashboard.theme", stored]] : []);
   const localStorage = {
     getItem(key) { if (storageThrows) throw new Error("blocked"); return store.has(key) ? store.get(key) : null; },
@@ -93,7 +93,9 @@ function loadTheme({ stored, systemDark = false, storageThrows = false, reducedM
   const classLog = [];
   const timers = [];
   const document = {
-    readyState: "loading",
+    // With page elements given, the page has loaded and the switch mounts at once.
+    readyState: elements ? "complete" : "loading",
+    createElement: () => ({ dataset: {}, setAttribute() {}, append() {}, addEventListener() {} }),
     documentElement: {
       dataset: {},
       classList: {
@@ -104,11 +106,12 @@ function loadTheme({ stored, systemDark = false, storageThrows = false, reducedM
     body: null,
     addEventListener() {},
     dispatchEvent(event) { events.push(event.detail); },
-    querySelector() { return null; },
+    querySelector(selector) { return elements?.[selector] ?? null; },
     querySelectorAll() { return []; },
   };
   const window = {
     localStorage,
+    navigator: { userAgent },
     matchMedia: (query) => ({ matches: query.includes("reduced-motion") ? reducedMotion : systemDark, addEventListener() {} }),
     addEventListener() {},
   };
@@ -142,6 +145,81 @@ test("theme.js applies the stored or system theme before the page renders", () =
   assert.equal(system.root.dataset.theme, "dark");
   assert.equal(system.root.dataset.themeChoice, "system");
   assert.equal(loadTheme({ stored: "purple" }).root.dataset.themeChoice, "system");
+});
+
+test("theme.js marks pages opened in the mobile app before they render", () => {
+  const app = loadTheme({ userAgent: "Mozilla/5.0 (Linux; Android 16; SM-A546B; wv) Chrome/158.0 Mobile Safari/537.36 IoTElectricApp/0.1" });
+  assert.equal(app.root.dataset.app, "mobile");
+  assert.equal(loadTheme().root.dataset.app, undefined);
+  assert.equal(loadTheme({ userAgent: "Mozilla/5.0 (Linux; Android 16; SM-A546B) Chrome/158.0 Mobile Safari/537.36" }).root.dataset.app, undefined);
+});
+
+test("the mobile app hides device card details", () => {
+  const cards = fs.readFileSync(path.join(publicDirectory, "devices/deviceCards.css"), "utf8");
+  const rule = cards.match(/:root\[data-app="mobile"\][^{]*\.dc-details\s*\{([^}]*)\}/);
+  assert.ok(rule, "deviceCards.css has no mobile-app rule for .dc-details");
+  assert.match(rule[1], /display:\s*none/);
+  // Later rules that reopen details (group members) must not win over the app rule.
+  const after = cards.slice(cards.indexOf(rule[0]) + rule[0].length);
+  assert.doesNotMatch(after, /\.dc-details[^{]*\{[^}]*display:\s*block/);
+});
+
+const appCss = () => ["devices/deviceCards.css", "dashboard/dashboard.css"]
+  .map((file) => fs.readFileSync(path.join(publicDirectory, file), "utf8")).join("\n");
+// The declaration block of the first rule whose selector list contains every given part.
+function ruleFor(css, ...parts) {
+  for (const match of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+    if (parts.every((part) => match[1].includes(part))) return match[2];
+  }
+  return null;
+}
+
+test("the mobile app drops the footer, the device count and the type label", () => {
+  const css = appCss();
+  for (const target of [".app-footer", ".dc-summary", ".dc-type-label"]) {
+    const rule = ruleFor(css, ':root[data-app="mobile"]', target);
+    assert.ok(rule, `no mobile-app rule for ${target}`);
+    assert.match(rule, /display:\s*none/, target);
+  }
+});
+
+test("the mobile app shows the brand and last check in one line and hides the page title visually", () => {
+  const css = appCss();
+  assert.match(ruleFor(css, ':root[data-app="mobile"]', ".page-header-copy") || "", /flex-direction:\s*row|display:\s*flex/);
+  assert.match(ruleFor(css, ':root[data-app="mobile"]', "#page-title") || "", /clip|position:\s*absolute/);
+});
+
+test("search fields and the app menu exist only in the mobile app", () => {
+  const css = appCss();
+  assert.match(ruleFor(css, ".dc-search-toggle") || "", /display:\s*none/, "search button is hidden on the web");
+  assert.match(ruleFor(css, ':root[data-app="mobile"]', ".dc-search-toggle") || "", /display:\s*(inline-)?(flex|grid|block)/);
+  const fields = ruleFor(css, ':root[data-app="mobile"]', ":not(.dc-search-open)", ".dc-search-field");
+  assert.ok(fields && /display:\s*none/.test(fields), "search and type fields stay closed until opened");
+  assert.match(ruleFor(css, ".app-menu") || "", /display:\s*none/, "app menu is hidden on the web");
+  assert.match(ruleFor(css, ':root[data-app="mobile"]', ".app-menu") || "", /display:\s*(block|inline-block|flex)/);
+  const hidden = ruleFor(css, ':root[data-app="mobile"]', ".logout-form");
+  assert.ok(hidden && /display:\s*none/.test(hidden), "the header sign-out moves into the menu");
+  const page = fs.readFileSync(path.join(publicDirectory, "pages/index.html"), "utf8");
+  const menu = page.match(/<details class="app-menu"[\s\S]*?<\/details>/);
+  assert.ok(menu, "index.html has the app menu");
+  assert.match(menu[0], /<summary[^>]*aria-label="Izbornik"/);
+  assert.match(menu[0], /class="app-menu-panel"/);
+  assert.match(menu[0], /<form method="post" action="\/logout">/);
+  assert.match(menu[0], /<a class="btn outlined app-menu-home" href="https:\/\/localhost\/">Početna<\/a>/, "the menu leads back to the app's home screen");
+  assert.match(page, /<form class="logout-form" method="post" action="\/logout">/);
+});
+
+test("theme.js puts the theme switch into the app menu inside the mobile app", () => {
+  const appended = [];
+  const panel = { append: (node) => appended.push(["panel", node]) };
+  const actions = { append: (node) => appended.push(["actions", node]) };
+  const elements = { ".app-menu-panel": panel, ".page-header-actions": actions };
+  const app = loadTheme({ userAgent: "Mozilla/5.0 IoTElectricApp/0.1", elements });
+  assert.equal(app.root.dataset.app, "mobile");
+  assert.deepEqual(appended.map(([where]) => where), ["panel"]);
+  appended.length = 0;
+  loadTheme({ elements });
+  assert.deepEqual(appended.map(([where]) => where), ["actions"]);
 });
 
 test("theme.js remembers the choice and survives blocked storage", () => {

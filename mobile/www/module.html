@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="hr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Modul · IoT Electric</title>
+    <link rel="stylesheet" href="connect.css">
+  </head>
+  <body class="app-page">
+    <header class="app-bar"><a class="app-back" href="index.html">← Početna</a><h1 id="module-title">Modul</h1></header>
+    <main class="module-page">
+      <span id="module-icon" class="module-icon native"></span>
+      <h2>Uskoro</h2>
+      <p id="module-text">Ovaj modul još nije napravljen.</p>
+    </main>
+    <script src="shell.js"></script>
+    <script>
+      (() => {
+        const id = new URLSearchParams(globalThis.location.search).get("id");
+        const module = globalThis.IoTShell.findModule(id);
+        if (!module) return;
+        document.title = `${module.title} · IoT Electric`;
+        document.getElementById("module-title").textContent = module.title;
+        document.getElementById("module-icon").textContent = module.icon;
+        document.getElementById("module-text").textContent = `${module.subtitle}. Ovaj modul je mjesto za funkciju mobitela koju ćemo dogovoriti.`;
+      })();
+    </script>
+  </body>
+</html>
