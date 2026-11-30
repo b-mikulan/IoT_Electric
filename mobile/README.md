@@ -73,8 +73,6 @@ before the page renders, and stylesheets and `deviceCards.js` key off it. In the
 app:
 
 - tiles are the default view (a stored choice still wins);
-- a light tile fills with warm light up to its brightness and a blind tile fills
-  from the top down to its position; nothing is drawn when the state is unknown;
 - search and the type filter fold behind a search button and open below the view
   switch; closing the search resets them;
 - the header has one top line (back arrow, mark, last check, "Demo", ⋮ menu with
@@ -83,8 +81,11 @@ app:
 - a command gives a short vibration;
 - the footer, the device count, the type label and "Detalji funkcija" are hidden.
 
-The web dashboard is unchanged, except that a sensor whose headline reading is
-light now shows a sun instead of the sensor mark there too.
+Two tile changes apply to the web dashboard too:
+
+- a light tile fills with warm light up to its brightness and a blind tile fills
+  from the top down to its position; nothing is drawn when the state is unknown;
+- a sensor whose headline reading is light shows a sun instead of the sensor mark.
 
 ## Why the config and `MainActivity` look like this
 

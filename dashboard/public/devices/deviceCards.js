@@ -1504,7 +1504,7 @@
         let big = null;
         let text = "";
         let on = null;
-        // How full the tile is drawn (0–1) in the mobile app: brightness for a
+        // How full the tile is drawn (0–1): brightness for a
         // light, closed share for a blind. Null when the state is not known.
         let level = null;
         let levelKind = "";

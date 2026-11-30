@@ -437,31 +437,31 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
 :root[data-app="mobile"] .dc-view-tiles .dc-grid > .dc-card.dc-sheet-open { padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
 
 /*
-  Mobile app: a tile reads like an instrument. A light fills from the bottom with
+  A tile (web and app) reads like an instrument. A light fills from the bottom with
   warm light up to its brightness; a blind fills from the top down to its position
   (0 % open, 100 % closed). renderTile sets --dc-level only when the state is known.
 */
 @property --dc-level { syntax: "<number>"; inherits: true; initial-value: 0; }
-:root[data-app="mobile"] .dc-view-tiles .dc-grid > .dc-card.dc-tile-level:not(.dc-sheet-open) {
+.dc-view-tiles .dc-grid > .dc-card.dc-tile-level:not(.dc-sheet-open) {
   --dc-tile-base: var(--surface-sunken, #F4F6F5);
   --dc-fill-edge: calc(var(--dc-level) * 100%);
   transition: --dc-level 480ms cubic-bezier(.2, .7, .2, 1), border-color 200ms ease;
 }
-:root[data-app="mobile"] .dc-view-tiles .dc-grid > .dc-card.dc-tile-on.dc-tile-level:not(.dc-sheet-open) { --dc-tile-base: var(--surface, #FFFFFF); }
-:root[data-app="mobile"] .dc-view-tiles .dc-grid > .dc-card.dc-tile-level[data-level="light"]:not(.dc-sheet-open) {
+.dc-view-tiles .dc-grid > .dc-card.dc-tile-on.dc-tile-level:not(.dc-sheet-open) { --dc-tile-base: var(--surface, #FFFFFF); }
+.dc-view-tiles .dc-grid > .dc-card.dc-tile-level[data-level="light"]:not(.dc-sheet-open) {
   --dc-fill: color-mix(in srgb, var(--tone-ochre, #87683C) 24%, var(--dc-tile-base));
   background: linear-gradient(to top, var(--dc-fill) var(--dc-fill-edge), var(--dc-tile-base) var(--dc-fill-edge));
 }
-:root[data-app="mobile"] .dc-view-tiles .dc-grid > .dc-card.dc-tile-level[data-level="blind"]:not(.dc-sheet-open) {
+.dc-view-tiles .dc-grid > .dc-card.dc-tile-level[data-level="blind"]:not(.dc-sheet-open) {
   --dc-fill: color-mix(in srgb, var(--tone-teal, #3F7891) 20%, var(--dc-tile-base));
   background:
     repeating-linear-gradient(to bottom, transparent 0 9px, color-mix(in srgb, var(--tone-teal, #3F7891) 14%, transparent) 9px 10px) top / 100% var(--dc-fill-edge) no-repeat,
     linear-gradient(to bottom, var(--dc-fill) var(--dc-fill-edge), var(--dc-tile-base) var(--dc-fill-edge));
 }
 /* The muted state line drops below 4.5:1 on a fill (3.8:1 in dark); ink-2 keeps 5.8:1 or more. */
-:root[data-app="mobile"] .dc-view-tiles .dc-grid > .dc-card.dc-tile-level:not(.dc-sheet-open) .dc-tile-state:not(.dc-tile-state-error) { color: var(--ink-2, #3E474C); }
+.dc-view-tiles .dc-grid > .dc-card.dc-tile-level:not(.dc-sheet-open) .dc-tile-state:not(.dc-tile-state-error) { color: var(--ink-2, #3E474C); }
 @media (prefers-reduced-motion: reduce) {
-  :root[data-app="mobile"] .dc-view-tiles .dc-grid > .dc-card.dc-tile-level:not(.dc-sheet-open) { transition: none; }
+  .dc-view-tiles .dc-grid > .dc-card.dc-tile-level:not(.dc-sheet-open) { transition: none; }
 }
 
 /* The mobile app shows a simpler card: no function details (theme.js sets data-app). Kept last so no later rule reopens them. */

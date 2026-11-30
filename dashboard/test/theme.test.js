@@ -289,7 +289,7 @@ test("in the app the search opens below the view switch and the header keeps one
 
 test("the state line on a filled tile keeps 4.5:1 in both themes", () => {
   const cards = fs.readFileSync(path.join(publicDirectory, "devices/deviceCards.css"), "utf8");
-  assert.match(ruleFor(cards, ':root[data-app="mobile"]', ".dc-tile-level", ".dc-tile-state") || "", /color:\s*var\(--ink-2/);
+  assert.match(ruleFor(cards, ".dc-tile-level", ".dc-tile-state") || "", /color:\s*var\(--ink-2/);
   const mix = (a, b, share) => "#" + [0, 2, 4].map(i => Math.round(parseInt(a.slice(1 + i, 3 + i), 16) * share + parseInt(b.slice(1 + i, 3 + i), 16) * (1 - share)).toString(16).padStart(2, "0")).join("");
   for (const [name, tokens] of [["light", lightTokens], ["dark", attributeDarkTokens]]) {
     for (const base of ["--surface", "--surface-sunken"]) {
@@ -302,12 +302,12 @@ test("the state line on a filled tile keeps 4.5:1 in both themes", () => {
   }
 });
 
-test("the tile level is drawn only in the app and respects reduced motion", () => {
+test("the tile level is drawn on the web and in the app and respects reduced motion", () => {
   const cards = fs.readFileSync(path.join(publicDirectory, "devices/deviceCards.css"), "utf8");
-  for (const match of cards.matchAll(/([^{}]+)\{[^}]*--dc-fill-edge[^}]*\}/g)) {
-    if (!/@property/.test(match[1])) assert.match(match[1], /:root\[data-app="mobile"\]/, `${match[1].trim()} is app-only`);
-  }
-  assert.match(cards, /@media \(prefers-reduced-motion: reduce\) \{\s*:root\[data-app="mobile"\][^{]*dc-tile-level[^{]*\{ transition: none; \}/);
+  const fills = [...cards.matchAll(/([^{}]+)\{[^}]*--dc-fill-edge[^}]*\}/g)].filter(match => !/@property/.test(match[1]));
+  assert.ok(fills.length >= 3, "base, light and blind fill rules");
+  for (const match of fills) assert.doesNotMatch(match[1], /data-app/, `${match[1].trim()} applies on the web too`);
+  assert.match(cards, /@media \(prefers-reduced-motion: reduce\) \{\s*\.dc-view-tiles[^{]*dc-tile-level[^{]*\{ transition: none; \}/);
 });
 
 test("theme.js remembers the choice and survives blocked storage", () => {
