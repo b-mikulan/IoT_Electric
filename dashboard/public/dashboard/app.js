@@ -854,7 +854,9 @@ function applyPayload(payload = {}) {
   const syncTime = payload.syncedAt || payload.lastSync;
   if (syncTime && payload.scope !== "partial") {
     deviceReadAt = syncTime;
-    lastSync.textContent = `Zadnja uspješna provjera: ${formatTime(syncTime)}`;
+    // The app's header has one line for the mark, this time and the demo label.
+    const label = document.documentElement?.dataset?.app === "mobile" ? "Provjera" : "Zadnja uspješna provjera:";
+    lastSync.textContent = `${label} ${formatTime(syncTime)}`;
   }
   if (payload.status) showStatus(payload);
   refreshDeviceCards({ full: false });

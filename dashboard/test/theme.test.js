@@ -81,7 +81,7 @@ for (const [themeName, tokens, extraPairs] of [["light", lightTokens, []], ["dar
   });
 }
 
-function loadTheme({ stored, systemDark = false, storageThrows = false, reducedMotion = false, userAgent = "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0", elements } = {}) {
+function loadTheme({ stored, systemDark = false, storageThrows = false, reducedMotion = false, userAgent = "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0", elements, appTheme, body = null } = {}) {
   const store = new Map(stored ? [["iotElectric.dashboard.theme", stored]] : []);
   const localStorage = {
     getItem(key) { if (storageThrows) throw new Error("blocked"); return store.has(key) ? store.get(key) : null; },
@@ -95,7 +95,12 @@ function loadTheme({ stored, systemDark = false, storageThrows = false, reducedM
   const document = {
     // With page elements given, the page has loaded and the switch mounts at once.
     readyState: elements ? "complete" : "loading",
-    createElement: () => ({ dataset: {}, setAttribute() {}, append() {}, addEventListener() {} }),
+    createElement: (tag) => {
+      const node = { tag, dataset: {}, attributes: {}, children: [], addEventListener() {} };
+      node.setAttribute = (name, value) => { node.attributes[name] = value; };
+      node.append = (...nodes) => { node.children.push(...nodes); };
+      return node;
+    },
     documentElement: {
       dataset: {},
       classList: {
@@ -103,7 +108,7 @@ function loadTheme({ stored, systemDark = false, storageThrows = false, reducedM
         remove(name) { classes.delete(name); classLog.push(`-${name}`); },
       },
     },
-    body: null,
+    body,
     addEventListener() {},
     dispatchEvent(event) { events.push(event.detail); },
     querySelector(selector) { return elements?.[selector] ?? null; },
@@ -111,6 +116,8 @@ function loadTheme({ stored, systemDark = false, storageThrows = false, reducedM
   };
   const window = {
     localStorage,
+    __iotAppTheme: appTheme,
+    location: { host: "bms.firma.hr" },
     navigator: { userAgent },
     matchMedia: (query) => ({ matches: query.includes("reduced-motion") ? reducedMotion : systemDark, addEventListener() {} }),
     addEventListener() {},
@@ -205,21 +212,85 @@ test("search fields and the app menu exist only in the mobile app", () => {
   assert.match(menu[0], /<summary[^>]*aria-label="Izbornik"/);
   assert.match(menu[0], /class="app-menu-panel"/);
   assert.match(menu[0], /<form method="post" action="\/logout">/);
-  assert.match(menu[0], /<a class="btn outlined app-menu-home" href="https:\/\/localhost\/">Početna<\/a>/, "the menu leads back to the app's home screen");
+  assert.doesNotMatch(menu[0], /app-menu-home/, "the header's back arrow leads home, not the menu");
   assert.match(page, /<form class="logout-form" method="post" action="\/logout">/);
 });
 
-test("theme.js puts the theme switch into the app menu inside the mobile app", () => {
+const appAgent = "Mozilla/5.0 (Linux; Android 16; wv) Chrome/158.0 Mobile Safari/537.36 IoTElectricApp/0.1";
+
+test("inside the app the theme comes from the app, is never stored and has no switch", () => {
   const appended = [];
-  const panel = { append: (node) => appended.push(["panel", node]) };
-  const actions = { append: (node) => appended.push(["actions", node]) };
-  const elements = { ".app-menu-panel": panel, ".page-header-actions": actions };
-  const app = loadTheme({ userAgent: "Mozilla/5.0 IoTElectricApp/0.1", elements });
-  assert.equal(app.root.dataset.app, "mobile");
-  assert.deepEqual(appended.map(([where]) => where), ["panel"]);
-  appended.length = 0;
-  loadTheme({ elements });
-  assert.deepEqual(appended.map(([where]) => where), ["actions"]);
+  const actions = { append: (node) => appended.push(node) };
+  const copy = { prepend: (node) => appended.push(node) };
+  const app = loadTheme({ userAgent: appAgent, appTheme: "dark", stored: "light", elements: { ".page-header-actions": actions, ".page-header-copy": copy } });
+  assert.equal(app.root.dataset.theme, "dark", "the app's choice wins over a choice stored on the web");
+  app.theme.set("light");
+  assert.equal(app.store.get("iotElectric.dashboard.theme"), "light", "the web's stored choice is left alone");
+  assert.equal(appended.some((node) => node.className === "theme-switch"), false, "no theme switch in the app");
+  assert.equal(loadTheme({ userAgent: appAgent, systemDark: true }).root.dataset.theme, "dark", "without a choice the phone's setting applies");
+  assert.equal(loadTheme({ userAgent: appAgent, appTheme: "purple" }).root.dataset.themeChoice, "system");
+  const web = [];
+  loadTheme({ appTheme: "dark", elements: { ".page-header-actions": { append: (node) => web.push(node) } } });
+  assert.equal(web[0].className, "theme-switch", "the web keeps its switch and ignores the app's value");
+});
+
+test("inside the app a back arrow leads to the app's home screen, in the header or in a bar of its own", () => {
+  const header = [];
+  loadTheme({ userAgent: appAgent, elements: { ".page-header-copy": { prepend: (node) => header.push(node) } } });
+  assert.equal(header.length, 1);
+  assert.equal(header[0].className, "app-back");
+  assert.equal(header[0].href, "https://localhost/");
+  assert.equal(header[0].attributes["aria-label"], "Natrag na početnu");
+  const body = [];
+  loadTheme({ userAgent: appAgent, elements: { ".dashboard-auth-panel": {} }, body: { prepend: (node) => body.push(node) } });
+  assert.equal(body[0].className, "app-bar", "the sign-in page gets a bar with the arrow");
+  assert.equal(body[0].children[0].className, "app-back");
+  assert.match(body[0].children[1].children.map((node) => node.textContent).join(""), /bms\.firma\.hr/, "the bar names the server");
+  const web = [];
+  loadTheme({ elements: { ".page-header-copy": { prepend: (node) => web.push(node) }, ".page-header-actions": { append() {} } } });
+  assert.deepEqual(web, [], "the web has no back arrow");
+});
+
+test("inside the app pages draw under the status bar; the web viewport is unchanged", () => {
+  const meta = { content: "width=device-width, initial-scale=1" };
+  loadTheme({ userAgent: appAgent, elements: { "meta[name=viewport]": meta } });
+  assert.equal(meta.content, "width=device-width, initial-scale=1, viewport-fit=cover");
+  const webMeta = { content: "width=device-width, initial-scale=1" };
+  loadTheme({ elements: { "meta[name=viewport]": webMeta } });
+  assert.equal(webMeta.content, "width=device-width, initial-scale=1");
+  const css = fs.readFileSync(path.join(publicDirectory, "shared/styles.css"), "utf8");
+  assert.match(ruleFor(css, ':root[data-app="mobile"] .app-header') || "", /padding-top:\s*env\(safe-area-inset-top/);
+});
+
+test("the bundled Barlow is only used inside the app and the sign-in page may load it", async t => {
+  const css = fs.readFileSync(path.join(publicDirectory, "shared/styles.css"), "utf8");
+  assert.doesNotMatch(lightTokens.get("--font-din"), /IoT Barlow/, "the web's DIN stack is unchanged");
+  assert.match(ruleFor(css, ':root[data-app="mobile"] {') || css.match(/:root\[data-app="mobile"\] \{([^}]*)\}/)[1], /--font-din:\s*"IoT Barlow"/);
+  for (const weight of [500, 600, 700]) {
+    for (const subset of ["latin", "latin-ext"]) assert.ok(css.includes(`/fonts/barlow-${subset}-${weight}-normal.woff2`), `${subset} ${weight}`);
+  }
+  assert.ok(fs.existsSync(path.join(publicDirectory, "fonts/OFL.txt")), "the font licence ships with the font");
+  const request = await startDashboard(t);
+  const font = await request("/fonts/barlow-latin-ext-600-normal.woff2");
+  assert.equal(font.status, 200, "the sign-in page can load the font before sign-in");
+  assert.match(font.headers.get("content-type"), /font\/woff2/);
+});
+
+test("in the app the search opens below the view switch and the header keeps one top line", () => {
+  const css = appCss();
+  assert.match(ruleFor(css, ':root[data-app="mobile"]', ".dc-header-actions") || "", /order:\s*-1/);
+  assert.match(ruleFor(css, ':root[data-app="mobile"]', ".page-header-side") || "", /display:\s*contents/);
+  assert.match(ruleFor(css, ':root[data-app="mobile"]', ".demo-badge-more") || "", /display:\s*none/);
+  const page = fs.readFileSync(path.join(publicDirectory, "pages/index.html"), "utf8");
+  assert.match(page, /<div id="demo-badge" class="demo-badge" hidden>Demo<span class="demo-badge-more"> podaci · simulacija upravljanja<\/span><\/div>/, "the web still reads the full label");
+});
+
+test("the tile level is drawn only in the app and respects reduced motion", () => {
+  const cards = fs.readFileSync(path.join(publicDirectory, "devices/deviceCards.css"), "utf8");
+  for (const match of cards.matchAll(/([^{}]+)\{[^}]*--dc-fill-edge[^}]*\}/g)) {
+    if (!/@property/.test(match[1])) assert.match(match[1], /:root\[data-app="mobile"\]/, `${match[1].trim()} is app-only`);
+  }
+  assert.match(cards, /@media \(prefers-reduced-motion: reduce\) \{\s*:root\[data-app="mobile"\][^{]*dc-tile-level[^{]*\{ transition: none; \}/);
 });
 
 test("theme.js remembers the choice and survives blocked storage", () => {

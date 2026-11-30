@@ -8,6 +8,8 @@
 // It also sets data-app="mobile" when the page runs inside the IoT Electric
 // mobile app (its WebView appends "IoTElectricApp/" to the user agent), so
 // stylesheets can show a simpler view there without a flash of the full one.
+// There the theme comes from the app, the page draws under the status bar and
+// a back arrow leads to the app's home screen.
 (function () {
   "use strict";
   const storageKey = "iotElectric.dashboard.theme";
@@ -19,11 +21,20 @@
     system: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/>',
   };
   const root = document.documentElement;
-  if (/\bIoTElectricApp\//.test(window.navigator?.userAgent || "")) root.dataset.app = "mobile";
+  const inApp = /\bIoTElectricApp\//.test(window.navigator?.userAgent || "");
+  if (inApp) {
+    root.dataset.app = "mobile";
+    // Draw under the status bar; the header pads itself with the safe-area inset.
+    const viewport = document.querySelector("meta[name=viewport]");
+    if (viewport && !/viewport-fit=/.test(viewport.content)) viewport.content += ", viewport-fit=cover";
+  }
   const media = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
 
+  // Inside the app the theme is chosen in the app's settings and handed to
+  // every page as window.__iotAppTheme; the dashboard neither stores nor offers it.
   // Storage can be missing or throw (private mode, blocked cookies): fall back to the system theme.
   function readChoice() {
+    if (inApp) return choices.includes(window.__iotAppTheme) ? window.__iotAppTheme : "system";
     try {
       const stored = window.localStorage.getItem(storageKey);
       return choices.includes(stored) ? stored : "system";
@@ -33,6 +44,7 @@
   }
 
   function writeChoice(choice) {
+    if (inApp) return;
     try {
       if (choice === "system") window.localStorage.removeItem(storageKey);
       else window.localStorage.setItem(storageKey, choice);
@@ -110,13 +122,46 @@
     return group;
   }
 
+  // The app's home screen: Capacitor's local origin on Android.
+  const appHome = "https://localhost/";
+  const backIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>';
+
+  function createAppBack() {
+    const link = document.createElement("a");
+    link.className = "app-back";
+    link.href = appHome;
+    link.setAttribute("aria-label", "Natrag na početnu");
+    link.title = "Početna";
+    link.innerHTML = backIcon;
+    return link;
+  }
+
+  // Inside the app: a back arrow to the home screen at the start of the header,
+  // or in a bar of its own on pages without one (sign-in), and no theme switch.
+  function mountApp() {
+    if (document.querySelector(".app-back")) return;
+    const copy = document.querySelector(".page-header-copy");
+    if (copy) return copy.prepend(createAppBack());
+    if (!document.body) return;
+    const bar = document.createElement("header");
+    bar.className = "app-bar";
+    const title = document.createElement("span");
+    title.className = "app-bar-title";
+    title.textContent = "Dashboard";
+    const host = document.createElement("span");
+    host.className = "app-bar-host";
+    host.textContent = window.location?.host || "";
+    title.append(host);
+    bar.append(createAppBack(), title);
+    document.body.prepend(bar);
+  }
+
   // Every page with the shared header gets the switch at the end of its
-  // actions (inside the mobile app: in its menu, where the page has one);
-  // the sign-in pages get it under the panel.
+  // actions; the sign-in pages get it under the panel.
   function mount() {
+    if (inApp) return mountApp();
     if (document.querySelector(".theme-switch")) return;
-    const menu = root.dataset.app === "mobile" ? document.querySelector(".app-menu-panel") : null;
-    const actions = menu || document.querySelector(".page-header-actions");
+    const actions = document.querySelector(".page-header-actions");
     if (actions) actions.append(createSwitch());
     else if (document.querySelector(".dashboard-auth-panel")) document.body.append(createSwitch());
     syncSwitches();

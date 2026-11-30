@@ -11,7 +11,7 @@ class Element {
     this.attributes = {};
     this.listeners = new Map();
     this.dataset = {};
-    this.style = { setProperty() {} };
+    this.style = { props: {}, setProperty(name, value) { this.props[name] = value; } };
     this.className = "";
     this.classList = {
       add: (name) => this.classList.toggle(name, true),
@@ -1585,4 +1585,49 @@ test("a blind tile rounds its position while the card keeps the exact reading", 
   const { container } = setup(t, [device("blind", { positionStatus: point("positionStatus", 85.003, { control: null }), positionSet: point("positionSet", 85) })], async () => {});
   assert.equal(byClass(container, "dc-tile-state")[0].textContent, "Položaj 85 %");
   assert.equal(byClass(container, "dc-metric-value")[0].textContent, "85,003 %");
+});
+
+test("a tile carries its level: brightness for a light, closed share for a blind, none when unknown", (t) => {
+  const light = { ...device("light", { brightnessSet: point("brightnessSet", 40) }), key: "ES/light", label: "Lampa" };
+  const blind = { ...device("blind", { positionStatus: point("positionStatus", 30, { control: null }) }), key: "ES/blind", label: "Roleta" };
+  const broken = { ...device("light", { brightnessSet: point("brightnessSet", 70, { error: true }) }), key: "ES/broken", label: "Pokvarena" };
+  const { container, update } = setup(t, [light, blind, broken], async () => {}, false, undefined, { app: true });
+  const cardFor = (label) => byClass(container, "dc-card").find((node) => byClass(node, "dc-card-title")[0].textContent === label);
+  assert.equal(cardFor("Lampa").dataset.level, "light");
+  assert.equal(cardFor("Lampa").style.props["--dc-level"], "0.4");
+  assert.equal(hasClass(cardFor("Lampa"), "dc-tile-level"), true);
+  assert.equal(cardFor("Roleta").dataset.level, "blind");
+  assert.equal(cardFor("Roleta").style.props["--dc-level"], "0.3");
+  assert.equal(hasClass(cardFor("Pokvarena"), "dc-tile-level"), false, "an errored reading draws no level");
+  assert.equal(cardFor("Pokvarena").dataset.level, undefined);
+  update([{ ...light, roles: { brightnessSet: point("brightnessSet", 0, { updatedAt: "after" }) } }, blind, broken]);
+  assert.equal(cardFor("Lampa").style.props["--dc-level"], "0", "a light that is off is drawn empty");
+  assert.equal(hasClass(cardFor("Lampa"), "dc-tile-level"), true);
+});
+
+test("a command vibrates briefly in the mobile app and never on the web", (t) => {
+  const calls = [];
+  const original = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  Object.defineProperty(globalThis, "navigator", { value: { vibrate: (ms) => { calls.push(ms); return true; } }, configurable: true, writable: true });
+  t.after(() => { if (original) Object.defineProperty(globalThis, "navigator", original); else delete globalThis.navigator; });
+  const light = device("light", { brightnessSet: point("brightnessSet", 40) });
+  const web = setup(t, [light], async () => {}, true);
+  byClass(web.container, "dc-tile-quick")[0].dispatch("click");
+  assert.deepEqual(calls, [], "the web dashboard does not vibrate");
+  const app = setup(t, [light], async () => {}, true, undefined, { app: true });
+  byClass(app.container, "dc-tile-quick")[0].dispatch("click");
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0] > 0 && calls[0] <= 20, "a short tick, not a buzz");
+});
+
+test("a sensor whose headline reading is light shows a sun, other sensors keep the sensor mark", (t) => {
+  const lux = { ...device("sensor", { illuminance: point("illuminance", 222, { unit: "lx", control: null }), occupancy: point("occupancy", 0, { unit: "", control: null }) }), key: "ES/lux", label: "Senzor svjetla" };
+  const room = { ...device("sensor", { illuminance: point("illuminance", 222, { unit: "lx", control: null }), temperature: point("temperature", 21, { unit: "°C", control: null }) }), key: "ES/room", label: "Senzor sobe" };
+  const { container } = setup(t, [lux, room], async () => {});
+  const firstPath = (label) => {
+    const card = byClass(container, "dc-card").find((node) => byClass(node, "dc-card-title")[0].textContent === label);
+    return byClass(card, "dc-device-icon")[0].children[0].children[0].attributes.d;
+  };
+  assert.match(firstPath("Senzor svjetla"), /^M15\.5 12a3\.5/);
+  assert.match(firstPath("Senzor sobe"), /^M12 13v4/);
 });

@@ -4,41 +4,34 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Postavke · IoT Electric</title>
-    <link rel="stylesheet" href="connect.css">
+    <script src="appTheme.js"></script>
+    <link rel="stylesheet" href="shell.css">
   </head>
-  <body class="app-page">
-    <header class="app-bar"><a class="app-back" href="index.html">← Početna</a><h1>Postavke</h1></header>
-    <main class="settings">
-      <section class="settings-group">
-        <h2>Server</h2>
-        <p id="server-value">Nije postavljen</p>
-        <a class="settings-action" href="connect.html">Promijeni server</a>
-        <button id="forget-server" class="settings-action secondary" type="button" hidden>Zaboravi server</button>
+  <body>
+    <header class="app-bar"><a class="app-back" href="index.html" aria-label="Natrag na početnu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a><h1>Postavke</h1></header>
+    <main class="page settings">
+      <section class="panel" aria-labelledby="server-heading">
+        <h2 id="server-heading">Server</h2>
+        <p id="server-value" class="settings-value">Još nije postavljen</p>
+        <div id="label-row" class="field" hidden>
+          <label for="server-label">Naziv instalacije</label>
+          <input id="server-label" type="text" maxlength="60" autocomplete="off" placeholder="npr. Zgrada Savska 12">
+          <p class="field-hint">Prikazuje se na početnom ekranu umjesto adrese.</p>
+        </div>
+        <a class="button" href="connect.html">Promijeni server</a>
+        <button id="forget-server" class="button secondary danger" type="button" hidden>Zaboravi server</button>
       </section>
-      <section class="settings-group">
-        <h2>O aplikaciji</h2>
-        <p id="app-version">IoT Electric</p>
+      <section class="panel" aria-labelledby="look-heading">
+        <h2 id="look-heading">Izgled</h2>
+        <div class="segmented" role="radiogroup" aria-labelledby="look-heading" id="theme-choice"></div>
+        <p class="field-hint">Vrijedi za cijelu aplikaciju, i za dashboard.</p>
+      </section>
+      <section class="panel" aria-labelledby="about-heading">
+        <h2 id="about-heading">O aplikaciji</h2>
+        <p id="app-version" class="settings-value">IoT Electric</p>
       </section>
     </main>
     <script src="shell.js"></script>
-    <script>
-      (async () => {
-        const shell = globalThis.IoTShell;
-        const value = document.getElementById("server-value");
-        const forget = document.getElementById("forget-server");
-        const server = await shell.savedServer();
-        if (server) {
-          value.textContent = server;
-          forget.hidden = false;
-        }
-        forget.addEventListener("click", async () => {
-          await shell.forgetServer();
-          value.textContent = "Nije postavljen";
-          forget.hidden = true;
-        });
-        const info = await globalThis.Capacitor?.Plugins?.App?.getInfo?.().catch(() => null);
-        if (info) document.getElementById("app-version").textContent = `IoT Electric ${info.version} (${info.build})`;
-      })();
-    </script>
+    <script src="settings.js"></script>
   </body>
 </html>
