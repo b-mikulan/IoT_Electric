@@ -458,6 +458,8 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
     repeating-linear-gradient(to bottom, transparent 0 9px, color-mix(in srgb, var(--tone-teal, #3F7891) 14%, transparent) 9px 10px) top / 100% var(--dc-fill-edge) no-repeat,
     linear-gradient(to bottom, var(--dc-fill) var(--dc-fill-edge), var(--dc-tile-base) var(--dc-fill-edge));
 }
+/* The muted state line drops below 4.5:1 on a fill (3.8:1 in dark); ink-2 keeps 5.8:1 or more. */
+:root[data-app="mobile"] .dc-view-tiles .dc-grid > .dc-card.dc-tile-level:not(.dc-sheet-open) .dc-tile-state:not(.dc-tile-state-error) { color: var(--ink-2, #3E474C); }
 @media (prefers-reduced-motion: reduce) {
   :root[data-app="mobile"] .dc-view-tiles .dc-grid > .dc-card.dc-tile-level:not(.dc-sheet-open) { transition: none; }
 }

@@ -282,7 +282,24 @@ test("in the app the search opens below the view switch and the header keeps one
   assert.match(ruleFor(css, ':root[data-app="mobile"]', ".page-header-side") || "", /display:\s*contents/);
   assert.match(ruleFor(css, ':root[data-app="mobile"]', ".demo-badge-more") || "", /display:\s*none/);
   const page = fs.readFileSync(path.join(publicDirectory, "pages/index.html"), "utf8");
-  assert.match(page, /<div id="demo-badge" class="demo-badge" hidden>Demo<span class="demo-badge-more"> podaci · simulacija upravljanja<\/span><\/div>/, "the web still reads the full label");
+  // One flex item, so the web badge keeps its old spacing.
+  assert.match(page, /<div id="demo-badge" class="demo-badge" hidden><span>Demo<span class="demo-badge-more"> podaci · simulacija upravljanja<\/span><\/span><\/div>/, "the web still reads the full label");
+  assert.match(ruleFor(css, ':root[data-app="mobile"]', ".page-header-inner") || "", /grid-template-columns:[^;]*var\(--control-h\)/, "the menu's column is kept even without a status");
+});
+
+test("the state line on a filled tile keeps 4.5:1 in both themes", () => {
+  const cards = fs.readFileSync(path.join(publicDirectory, "devices/deviceCards.css"), "utf8");
+  assert.match(ruleFor(cards, ':root[data-app="mobile"]', ".dc-tile-level", ".dc-tile-state") || "", /color:\s*var\(--ink-2/);
+  const mix = (a, b, share) => "#" + [0, 2, 4].map(i => Math.round(parseInt(a.slice(1 + i, 3 + i), 16) * share + parseInt(b.slice(1 + i, 3 + i), 16) * (1 - share)).toString(16).padStart(2, "0")).join("");
+  for (const [name, tokens] of [["light", lightTokens], ["dark", attributeDarkTokens]]) {
+    for (const base of ["--surface", "--surface-sunken"]) {
+      for (const [tone, share] of [["--tone-ochre", 0.24], ["--tone-teal", 0.2]]) {
+        const fill = mix(tokens.get(tone), tokens.get(base), share);
+        const ratio = contrast(tokens.get("--ink-2"), fill);
+        assert.ok(ratio >= 4.5, `${name}: --ink-2 on ${tone} over ${base} is ${ratio.toFixed(2)}:1`);
+      }
+    }
+  }
 });
 
 test("the tile level is drawn only in the app and respects reduced motion", () => {

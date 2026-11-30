@@ -140,7 +140,8 @@
   // or in a bar of its own on pages without one (sign-in), and no theme switch.
   function mountApp() {
     if (document.querySelector(".app-back")) return;
-    const copy = document.querySelector(".page-header-copy");
+    // Beside the mark, so every page keeps the arrow on the brand's line.
+    const copy = document.querySelector(".page-header .brand") || document.querySelector(".page-header-copy");
     if (copy) return copy.prepend(createAppBack());
     if (!document.body) return;
     const bar = document.createElement("header");
