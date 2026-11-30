@@ -830,6 +830,8 @@
       for (let index = 0; index < nodes.length; index++) {
         if (grid.children[index] !== nodes[index]) grid.insertBefore(nodes[index], grid.children[index] || null);
       }
+      // The loop above pushes the open tile's placeholder to the end; put it back before its tile.
+      if (sheetPlaceholder && nodes.includes(openCard?.node)) grid.insertBefore(sheetPlaceholder, openCard.node);
       for (const device of shownDevices) cards.get(device.key).setMembers(rows.get(device.key).map((row) => row.node));
       // The sheet belongs to a shown top-level card; filters, collapsed rooms
       // and removed devices close it.

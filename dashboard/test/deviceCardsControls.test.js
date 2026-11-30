@@ -1437,7 +1437,7 @@ test("tiles show the main reading, and a sheet opens only in tile view and close
 test("an open sheet keeps its tile's place in the grid until it has closed", (t) => {
   const sensor = { ...device("sensor", { temperature: point("temperature", 21.4, { unit: "°C", control: null }) }), key: "ES/sensor", label: "Senzor sobe" };
   const climate = { ...device("climate", { temperature: point("temperature", 22, { unit: "°C", control: null }), setpoint: point("setpoint", 23, { unit: "°C" }) }), key: "ES/climate", label: "Klima" };
-  const { container } = setup(t, [climate, sensor], async () => {});
+  const { container, update } = setup(t, [climate, sensor], async () => {});
   const [grid] = byClass(container, "dc-grid");
   const tileFor = (label) => byClass(container, "dc-card").find((node) => byClass(node, "dc-card-title")[0].textContent === label);
   byClass(container, "dc-view-option")[1].dispatch("click");
@@ -1451,6 +1451,8 @@ test("an open sheet keeps its tile's place in the grid until it has closed", (t)
   const [placeholder] = byClass(grid, "dc-tile-placeholder");
   assert.equal(placeholder.attributes["aria-hidden"], "true");
   assert.equal(placeholder.textContent, "Klima");
+  update();
+  assert.deepEqual(order(), opened, "a full refresh while the sheet is open keeps the slot");
   container.listeners.get("keydown")({ key: "Escape" });
   assert.deepEqual(order(), before, "closing restores the tile into its own slot");
 });

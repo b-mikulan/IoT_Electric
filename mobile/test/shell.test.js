@@ -71,6 +71,12 @@ test("naziv instalacije se sprema skraćen, a prazan se briše", async () => {
     await shell.saveLabel("x".repeat(80));
     assert.equal((await shell.savedLabel()).length, 60);
     await shell.saveServer("https://bms.firma.hr");
+    await shell.saveLabel("Zgrada Savska 12");
+    await shell.saveServer("https://bms.firma.hr");
+    assert.equal(await shell.savedLabel(), "Zgrada Savska 12", "isti server zadržava naziv");
+    await shell.saveServer("http://192.168.1.20:3001");
+    assert.equal(await shell.savedLabel(), "", "drugi server ne nasljeđuje naziv stare instalacije");
+    await shell.saveLabel("Zgrada Ilica 5");
     await shell.forgetServer();
     assert.equal(await shell.savedServer(), "");
     assert.equal(await shell.savedLabel(), "", "zaboravljeni server briše i naziv");

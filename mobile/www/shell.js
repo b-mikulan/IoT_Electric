@@ -57,6 +57,8 @@
   const savedLabel = () => read(labelKey);
 
   async function saveServer(origin) {
+    // The name belongs to the old installation; keeping it would mislabel another building.
+    if (origin !== await savedServer()) await plugins().Preferences.remove({ key: labelKey });
     await plugins().Preferences.set({ key: serverKey, value: origin });
   }
 
