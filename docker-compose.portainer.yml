@@ -2,7 +2,7 @@ services:
   middleware:
     image: ghcr.io/b-mikulan/iot-electric:${IMAGE_TAG:-latest}
     ports:
-      - "${MIDDLEWARE_HOST_PORT:-3000}:3000"
+      - "127.0.0.1:${MIDDLEWARE_HOST_PORT:-3000}:3000"
     environment:
       PORT: "3000"
       EWS_URL: "${EWS_URL:?Set EWS_URL to the controller's full EcoStruxure DataExchange endpoint}"
