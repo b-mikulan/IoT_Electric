@@ -50,6 +50,14 @@ function viewerReadings(payload, access) {
   };
 }
 
+// Adds 1 now and takes it back once, when the response finishes or the client leaves.
+function countUntilDone(response, change) {
+  change(1);
+  let done = false;
+  const release = () => { if (!done) { done = true; change(-1); } };
+  response.once("finish", release); response.once("close", release);
+}
+
 function requireJson(request, response, next) {
   if (!request.is("application/json")) {
     return response.status(415).json({
@@ -162,10 +170,7 @@ function createApp({
   app.use("/api", (request, response, next) => {
     if (["/admin/catalog/status", "/admin/catalog/start", "/admin/catalog/pause", "/dashboard/events"].includes(request.path.replace(/\/$/, ""))) return next();
     if (buildingScan?.busy && !["GET", "HEAD"].includes(request.method)) return response.status(409).json({ error: "Skeniranje kataloga je u tijeku. Za upravljanje ili promjenu postavki najprije pauziraj skeniranje.", code: "CATALOG_SCAN_ACTIVE" });
-    activeScanConflicts++;
-    let released = false;
-    const release = () => { if (!released) { released = true; activeScanConflicts--; } };
-    response.once("finish", release); response.once("close", release);
+    countUntilDone(response, change => { activeScanConflicts += change; });
     return next();
   });
 
@@ -227,10 +232,7 @@ function createApp({
       if (!request.path.startsWith("/organization") && !request.path.startsWith("/catalog/")
         && !request.path.startsWith("/system") && request.path !== "/backup") {
         if (transferBusy) return response.status(409).json({ error: "Promjena konfiguracije je u tijeku.", code: "TRANSFER_IN_PROGRESS" });
-        activeConfigurationRequests++;
-        let released = false;
-        const release = () => { if (!released) { released = true; activeConfigurationRequests--; } };
-        response.once("finish", release); response.once("close", release);
+        countUntilDone(response, change => { activeConfigurationRequests += change; });
       }
       return next();
     });
@@ -283,12 +285,7 @@ function createApp({
     const observesConfiguration = ["/config", "/devices/settings", "/devices/metadata", "/history/catalog", "/dashboard-transfer/export", "/dashboard-transfer/preview"].includes(request.path);
     const configurationRequest = observesConfiguration || !["GET", "HEAD", "OPTIONS"].includes(request.method);
     if (transferBusy && configurationRequest) return response.status(409).json({ error: "Uvoz dashboarda je u tijeku. Pokušaj ponovno nakon završetka.", code: "TRANSFER_IN_PROGRESS" });
-    if (!importing && configurationRequest) {
-      activeConfigurationRequests += 1;
-      let released = false;
-      const release = () => { if (!released) { released = true; activeConfigurationRequests -= 1; } };
-      response.once("finish", release); response.once("close", release);
-    }
+    if (!importing && configurationRequest) countUntilDone(response, change => { activeConfigurationRequests += change; });
     return next();
   });
 
