@@ -7,6 +7,9 @@ const { sendAdminPage } = require("../http/adminPage");
 const cookieName = "iot_dashboard_session";
 const sessionDuration = 12 * 60 * 60 * 1000;
 const setupDuration = 15 * 60 * 1000;
+const dayMs = 24 * 60 * 60 * 1000;
+// setTimeout fires at once beyond this, so longer sessions re-arm their timer.
+const maxTimer = 2 ** 31 - 1;
 const setupPath = "/setup-password";
 const loginWindow = 60_000;
 const maxFailures = 20;
@@ -34,7 +37,22 @@ function sendPage(response, title, content, status = 200, script = "") {
 </html>`);
 }
 
-function sendLogin(response, message = "", status = 200) {
+// "Zapamti me": opt-in longer session, ticked by default in the mobile app.
+function rememberDays(env) {
+  const raw = String(env.DASHBOARD_REMEMBER_DAYS ?? "").trim();
+  const days = raw === "" ? 30 : Number(raw);
+  if (!Number.isInteger(days) || days < 0 || days > 365) throw new Error("DASHBOARD_REMEMBER_DAYS must be a whole number from 0 to 365.");
+  return days;
+}
+
+function rememberField(request, days) {
+  if (!days) return "";
+  const app = /\bIoTElectricApp\//.test(request?.get?.("User-Agent") || "");
+  return `
+      <label class="dashboard-auth-remember"><input name="remember" type="checkbox" value="1"${app ? " checked" : ""}> Zapamti me na ovom uređaju (${days} dana)</label>`;
+}
+
+function sendLogin(response, message = "", status = 200, remember = "") {
   return sendPage(response, "Prijava", `
     <p class="eyebrow">IoT Electric</p>
     <h1>Prijava</h1>
@@ -43,7 +61,7 @@ function sendLogin(response, message = "", status = 200) {
       <label for="username">Korisničko ime</label>
       <input id="username" name="username" autocomplete="username" required>
       <label for="password">Lozinka</label>
-      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>${remember}
       <button type="submit">Prijavi se</button>
     </form>`, status);
 }
@@ -69,6 +87,8 @@ function createDashboardAuth(env, users) {
   const sessions = new Map();
   const failuresByIp = new Map();
   let pendingVerifications = 0;
+  const rememberMs = rememberDays(env) * dayMs;
+  const login = (request, response, message, status) => sendLogin(response, message, status, rememberField(request, rememberMs / dayMs));
   const cookieOptions = {
     httpOnly: true,
     // Lax: the mobile app opens the dashboard from its own origin (https://localhost), a
@@ -90,19 +110,37 @@ function createDashboardAuth(env, users) {
     }
   }
 
-  function beginSession(response, account) {
+  function schedule(id) {
+    const session = sessions.get(id);
+    clearTimeout(session.timer);
+    session.timer = setTimeout(() => {
+      if (Date.now() >= session.expiresAt) endSession(id); else schedule(id);
+    }, Math.min(Math.max(session.expiresAt - Date.now(), 0), maxTimer)).unref();
+  }
+
+  function beginSession(response, account, remember = false) {
     endSession(response.locals.dashboardSessionId);
     const id = randomBytes(32).toString("hex");
     const mustChangePassword = account.mustChangePassword === true;
-    const duration = mustChangePassword ? setupDuration : sessionDuration;
-    const timer = setTimeout(() => endSession(id), duration).unref();
+    // The choice outlives the temporary-password step, so setup leads into the remembered session.
+    const remembered = remember && rememberMs > 0;
+    const duration = mustChangePassword ? setupDuration : remembered ? rememberMs : sessionDuration;
     sessions.set(id, {
       username: account.username, role: account.role, roomIds: account.roomIds,
       writeRoomIds: account.writeRoomIds, canEditDeviceSettings: account.canEditDeviceSettings,
-      mustChangePassword, timer, streams: new Set(),
+      mustChangePassword, remember: remembered, expiresAt: Date.now() + duration, timer: null, streams: new Set(),
     });
+    schedule(id);
     response.cookie(cookieName, id, { ...cookieOptions, maxAge: duration });
     return response.redirect(303, mustChangePassword ? setupPath : "/");
+  }
+
+  // A remembered session lasts rememberMs after its latest use; renewing at most every half period keeps Set-Cookie rare.
+  function renew(id, session, response) {
+    if (!session.remember || session.mustChangePassword || session.expiresAt - Date.now() > rememberMs / 2) return;
+    session.expiresAt = Date.now() + rememberMs;
+    schedule(id);
+    response.cookie(cookieName, id, { ...cookieOptions, maxAge: rememberMs });
   }
 
   const isDataRequest = request => /^\/(?:api|events)(?:\/|$)/i.test(request.path);
@@ -121,7 +159,10 @@ function createDashboardAuth(env, users) {
 
     const cookie = request.get("Cookie")?.match(/(?:^|;\s*)iot_dashboard_session=([a-f0-9]{64})(?:;|$)/);
     response.locals.dashboardSessionId = cookie?.[1];
-    response.locals.dashboardSession = sessions.get(cookie?.[1]);
+    let session = sessions.get(cookie?.[1]);
+    if (session && Date.now() >= session.expiresAt) { endSession(cookie[1]); session = undefined; }
+    if (session) renew(cookie[1], session, response);
+    response.locals.dashboardSession = session;
     response.locals.isSessionActive = () => sessions.has(cookie?.[1]);
     return next();
   });
@@ -129,18 +170,18 @@ function createDashboardAuth(env, users) {
   router.get("/login", (request, response) => {
     const session = response.locals.dashboardSession;
     if (session) return response.redirect(session.mustChangePassword ? setupPath : "/");
-    return sendLogin(response, users.hasAccounts ? "" : "Računi za prijavu još nisu postavljeni.");
+    return login(request, response, users.hasAccounts ? "" : "Računi za prijavu još nisu postavljeni.");
   });
 
   router.post("/login", express.urlencoded({ extended: false, limit: "16kb" }), async (request, response) => {
-    if (!users.hasAccounts) return sendLogin(response, "Računi za prijavu još nisu postavljeni.", 503);
+    if (!users.hasAccounts) return login(request, response, "Računi za prijavu još nisu postavljeni.", 503);
     const ip = request.ip;
     if ((failuresByIp.get(ip) ?? 0) >= maxFailures || pendingVerifications >= 4) {
       response.set("Retry-After", String(loginWindow / 1000));
-      return sendLogin(response, "Previše pokušaja. Pokušaj ponovno za minutu.", 429);
+      return login(request, response, "Previše pokušaja. Pokušaj ponovno za minutu.", 429);
     }
 
-    const { username, password } = request.body || {};
+    const { username, password, remember } = request.body || {};
     const name = normalizeUsername(username);
     const account = users.find(name);
     let verified = false;
@@ -151,10 +192,10 @@ function createDashboardAuth(env, users) {
       const failures = failuresByIp.get(ip) ?? 0;
       if (failures === 0) setTimeout(() => failuresByIp.delete(ip), loginWindow).unref();
       failuresByIp.set(ip, failures + 1);
-      return sendLogin(response, "Korisničko ime ili lozinka nisu ispravni.", 401);
+      return login(request, response, "Korisničko ime ili lozinka nisu ispravni.", 401);
     }
 
-    return beginSession(response, account);
+    return beginSession(response, account, remember === "1");
   });
 
   router.post("/logout", (request, response) => {
@@ -199,7 +240,7 @@ function createDashboardAuth(env, users) {
     try { updated = users.completePasswordSetup(account, password); }
     catch { return sendPasswordSetup(response, "Lozinku nije moguće spremiti. Pokušaj ponovno.", 500); }
     revoke(account.username);
-    return beginSession(response, updated);
+    return beginSession(response, updated, session.remember === true);
   });
 
   router.use((request, response, next) => {
