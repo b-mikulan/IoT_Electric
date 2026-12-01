@@ -13,6 +13,7 @@ const { DeviceMetadataClient, readCatalog } = require("./lib/devices/deviceMetad
 const { createDashboardAuth } = require("./lib/auth/dashboardAuth");
 const { DashboardUsers } = require("./lib/auth/dashboardUsers");
 const { BuildingScan } = require("./lib/catalog/buildingScan");
+const { startScheduledBackups } = require("./lib/storage/scheduledBackup");
 
 const configDirectory = path.join(__dirname, "config");
 
@@ -119,11 +120,13 @@ if (require.main === module) {
     console.log(`PLC dashboard listening on port ${config.port}`);
     poller.start();
   });
+  const stopBackups = config.demoMode ? () => {} : startScheduledBackups(database, process.env);
 
   async function shutdown() {
     if (shuttingDown) return;
     shuttingDown = true;
     poller.stop();
+    stopBackups();
     await buildingScan.shutdown();
     server.close(() => {
       database.close();

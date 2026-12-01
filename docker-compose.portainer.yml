@@ -57,8 +57,12 @@ services:
       DEVICE_WIDGETS_FILE: "${DASHBOARD_DEVICE_WIDGETS_FILE:-}"
       DEVICE_METADATA_FILE: "${DASHBOARD_DEVICE_METADATA_FILE:-}"
       WIDGETS_JSON: "${DASHBOARD_WIDGETS_JSON:-}"
+      # Daily SQLite copy outside the config volume; empty disables it.
+      DASHBOARD_BACKUP_DIR: "${DASHBOARD_BACKUP_DIR-/app/backups}"
+      DASHBOARD_BACKUP_KEEP: "${DASHBOARD_BACKUP_KEEP:-14}"
     volumes:
       - "${DASHBOARD_CONFIG_SOURCE:-dashboard-config}:/app/config:rw"
+      - "${DASHBOARD_BACKUP_SOURCE:-dashboard-backups}:/app/backups:rw"
       - "middleware-credentials:/run/iot-electric:ro"
     depends_on:
       middleware:
@@ -67,4 +71,5 @@ services:
 
 volumes:
   dashboard-config:
+  dashboard-backups:
   middleware-credentials:
