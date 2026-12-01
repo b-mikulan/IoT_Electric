@@ -50,6 +50,11 @@ jobs:
         timeout-minutes: 5
         run: npm test
 
+      # The dashboard image ships this mapper for admin building scans.
+      - name: Run topology mapper tests
+        timeout-minutes: 5
+        run: python3 -B -m unittest discover -s tools/ews-topology -p "test_*.py"
+
       - name: Validate Docker Compose files
         run: |
           docker compose config --quiet

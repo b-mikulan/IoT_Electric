@@ -110,7 +110,7 @@
    theme in a menu, no footer. The web dashboard is unaffected. */
 .app-menu { display: none; }
 /* The menu button sits at the right end of the top line (brand and last check). */
-:root[data-app="mobile"] .app-menu { display: block; position: absolute; top: var(--sp-3); right: 0; }
+:root[data-app="mobile"] .app-menu { display: block; position: absolute; top: var(--sp-2); right: 0; }
 .app-menu > summary { list-style: none; }
 .app-menu > summary::-webkit-details-marker { display: none; }
 :root[data-app="mobile"] .app-menu-open { display: inline-grid; place-items: center; width: var(--control-h); padding: 0; cursor: pointer; }
@@ -120,8 +120,19 @@
 :root[data-app="mobile"] .app-menu-panel .btn { width: 100%; }
 :root[data-app="mobile"] .logout-form { display: none; }
 :root[data-app="mobile"] .app-footer { display: none; }
-:root[data-app="mobile"] .page-header-inner { position: relative; gap: var(--sp-3); padding-block: var(--sp-3); }
-:root[data-app="mobile"] .page-header-copy { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); min-height: var(--control-h); padding-right: calc(var(--control-h) + var(--sp-2)); }
+/* The third column keeps room for the ⋮ menu (positioned over it) whether or not a status shows. */
+:root[data-app="mobile"] .page-header-inner { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto var(--control-h); align-items: center; gap: var(--sp-3) var(--sp-2); padding-block: var(--sp-2) var(--sp-3); }
+/* One top line: back arrow, mark, last check, demo label and menu. The actions take the second line. */
+:root[data-app="mobile"] .page-header-side { display: contents; }
+:root[data-app="mobile"] .page-header-copy { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: var(--sp-2); min-width: 0; min-height: var(--control-h); }
+:root[data-app="mobile"] .page-header-copy .last-sync { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-app="mobile"] .page-header-status { grid-column: 2; grid-row: 1; }
+:root[data-app="mobile"] .page-header-actions { grid-column: 1 / -1; }
+:root[data-app="mobile"] .demo-badge { padding: 4px 8px; font-size: var(--fs-xs); }
+:root[data-app="mobile"] .demo-badge-more { display: none; }
+/* Dialogs stay clear of the status bar and the gesture bar (the app draws edge to edge). */
+:root[data-app="mobile"] .dashboard-page .discovery-dialog { margin-top: calc(env(safe-area-inset-top, 0px) + 12px); max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 24px); }
+:root[data-app="mobile"] .dashboard-page .discovery-dialog :is(.discovery-shell, .general-settings-shell) { max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 26px); }
 :root[data-app="mobile"] .page-header .brand { margin: 0; }
 /* The app is IoT Electric already: the mark stays, the name goes (the brand keeps its aria-label). */
 :root[data-app="mobile"] .page-header .brand-name { display: none; }

@@ -36,7 +36,7 @@
               <span id="connection-label">Povezivanje…</span>
               <span id="connection-mode" class="connection-mode" hidden></span>
             </div>
-            <div id="demo-badge" class="demo-badge" hidden>Demo podaci · simulacija upravljanja</div>
+            <div id="demo-badge" class="demo-badge" hidden><span>Demo<span class="demo-badge-more"> podaci · simulacija upravljanja</span></span></div>
           </div>
           <div class="intro-actions page-header-actions">
             <a id="admin-link" class="btn outlined" href="/admin" hidden>Admin</a>
@@ -76,14 +76,13 @@
             >
               <span class="discovery-icon" aria-hidden="true">↻</span>
             </button>
-            <!-- Mobile app only (see dashboard.css): sign-out and theme move here. -->
+            <!-- Mobile app only (see dashboard.css): sign-out moves here. The theme
+                 is set in the app, and the header's back arrow leads home (theme.js). -->
             <details class="app-menu">
               <summary class="btn outlined app-menu-open" aria-label="Izbornik" title="Izbornik">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" /><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none" /></svg>
               </summary>
               <div class="app-menu-panel">
-                <!-- The app's bundled home screen (Capacitor's local origin on Android). -->
-                <a class="btn outlined app-menu-home" href="https://localhost/">Početna</a>
                 <form method="post" action="/logout">
                   <button class="btn outlined app-menu-logout" type="submit">Odjava</button>
                 </form>

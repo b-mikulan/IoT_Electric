@@ -4,18 +4,20 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Server nije dostupan · IoT Electric</title>
-    <link rel="stylesheet" href="connect.css">
+    <script src="appTheme.js"></script>
+    <link rel="stylesheet" href="shell.css">
   </head>
-  <body class="app-page">
-    <header class="app-bar"><a class="app-back" href="index.html">← Početna</a><span>Dashboard</span></header>
-    <main class="connect-panel">
-      <p class="eyebrow">IoT Electric</p>
-      <h1>Server nije dostupan</h1>
-      <p>Provjeri mrežnu vezu ili je li server uključen.</p>
-      <form id="retry-form">
-        <button type="submit">Pokušaj ponovno</button>
-      </form>
-      <p><a href="connect.html">Promijeni server</a></p>
+  <body>
+    <header class="app-bar"><a class="app-back" href="index.html" aria-label="Natrag na početnu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a><h1>Dashboard</h1></header>
+    <main class="page">
+      <section class="panel">
+        <h2 class="panel-title">Server nije dostupan</h2>
+        <p class="panel-text">Provjeri mrežnu vezu ili je li server uključen.</p>
+        <form id="retry-form" class="form">
+          <button class="button" type="submit">Pokušaj ponovno</button>
+          <a class="button secondary" href="connect.html">Promijeni server</a>
+        </form>
+      </section>
     </main>
     <script src="shell.js"></script>
     <script>

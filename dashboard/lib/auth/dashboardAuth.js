@@ -105,6 +105,8 @@ function createDashboardAuth(env, users) {
   const isDataRequest = request => /^\/(?:api|events)(?:\/|$)/i.test(request.path);
 
   router.get(["/health", "/ready", "/styles.css", "/theme.js", "/favicon.svg"], (request, response, next) => next("router"));
+  // The sign-in page uses the bundled font in the mobile app.
+  router.get(/^\/fonts\/barlow-[a-z-]+-\d{3}-normal\.woff2$/, (request, response, next) => next("router"));
 
   router.use((request, response, next) => {
     response.set("Cache-Control", "no-store");

@@ -20,22 +20,44 @@ matter later, and the smallest fix if the decision changes.
   list, and remove browse and alarms from `userPostEndpoints` (or filter alarms
   by `sourceId`). Add a test with a one-room user.
 
-## 9. Middleware port is published on the host, and its image runs as root
+## 9. Middleware image runs as root
 
-- **Where:** `docker-compose.yml` and `docker-compose.portainer.yml`
-  (`ports` of the `middleware` service), root `Dockerfile`.
-- **Behaviour:** Port 3000 is reachable on every host interface over plain
-  HTTP. The dashboard does not need this; it reaches the middleware over the
-  internal Docker network. `POST /api/values/write` can write any controller
-  point (the middleware has no per-point "writable" flag; that check lives in
-  the dashboard), protected only by the HTTP Basic password. The middleware
-  image has no `USER node` line, unlike the dashboard image.
-- **Risk:** Anyone on the network who learns the middleware password, for
-  example by observing unencrypted traffic, can write to the building directly
-  and bypass dashboard accounts and room permissions.
-- **If this changes:** Publish as `127.0.0.1:3000:3000` (or remove the port
-  mapping where Swagger access from other machines is not needed) and add
-  `USER node` to the root `Dockerfile`.
+- **Where:** root `Dockerfile`.
+- **Fixed on 2026-11-30:** the middleware port is no longer published to the
+  network. Both Compose files bind it to the server itself
+  (`127.0.0.1:${MIDDLEWARE_HOST_PORT:-3000}:3000`), because `POST
+  /api/values/write` can write any controller point and skips dashboard
+  accounts, room permissions and the per-point "writable" flag. Swagger,
+  Postman and the mapper CLI on another machine use an SSH tunnel
+  (`ssh -L 3000:localhost:3000 user@SERVER`). To undo, remove `127.0.0.1:`
+  from the `ports` line of the `middleware` service in both files and
+  redeploy.
+- **Behaviour (still open):** The middleware image has no `USER node` line,
+  unlike the dashboard image, so the process runs as root inside its
+  container.
+- **Risk:** If a bug in Node.js, Express or the XML parser let someone run code
+  in the container, root could change more files, including the generated
+  password in the `middleware-credentials` volume.
+- **If this changes:**
+  1. (Done: port bound to `127.0.0.1`, see above.)
+  2. Run the image as a normal user. `USER node` alone breaks new installations:
+     the middleware writes its generated password into the
+     `middleware-credentials` volume at `/run/iot-electric`, and a new volume
+     is owned by root unless the image already has that folder. Add before
+     `CMD` in the root `Dockerfile`:
+
+     ```dockerfile
+     RUN mkdir -p /run/iot-electric && chown node:node /run/iot-electric
+     USER node
+     ```
+
+     `generatedCredentials.js` already copes (it changes the file's group only
+     when running as root, and the dashboard also runs as `node`); update its
+     "runs as root" comment. Existing installations keep a root-owned volume:
+     their password file stays readable, but if it is deleted the volume must
+     be recreated before the middleware can write a new one.
+
+  Step 1 closed the network exposure; step 2 is a second layer.
 
 ## 11. Unused code in the middleware
 

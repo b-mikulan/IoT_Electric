@@ -4,25 +4,26 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Modul · IoT Electric</title>
-    <link rel="stylesheet" href="connect.css">
+    <script src="appTheme.js"></script>
+    <link rel="stylesheet" href="shell.css">
   </head>
-  <body class="app-page">
-    <header class="app-bar"><a class="app-back" href="index.html">← Početna</a><h1 id="module-title">Modul</h1></header>
-    <main class="module-page">
-      <span id="module-icon" class="module-icon native"></span>
-      <h2>Uskoro</h2>
+  <body>
+    <header class="app-bar"><a class="app-back" href="index.html" aria-label="Natrag na početnu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a><h1 id="module-title">Modul</h1></header>
+    <main class="page module-page">
+      <span id="module-icon" class="module-icon large"></span>
+      <h2>U pripremi</h2>
       <p id="module-text">Ovaj modul još nije napravljen.</p>
     </main>
     <script src="shell.js"></script>
     <script>
       (() => {
-        const id = new URLSearchParams(globalThis.location.search).get("id");
-        const module = globalThis.IoTShell.findModule(id);
+        const shell = globalThis.IoTShell;
+        const module = shell.findModule(new URLSearchParams(globalThis.location.search).get("id"));
         if (!module) return;
         document.title = `${module.title} · IoT Electric`;
         document.getElementById("module-title").textContent = module.title;
-        document.getElementById("module-icon").textContent = module.icon;
-        document.getElementById("module-text").textContent = `${module.subtitle}. Ovaj modul je mjesto za funkciju mobitela koju ćemo dogovoriti.`;
+        document.getElementById("module-icon").innerHTML = shell.iconSvg(module.id);
+        document.getElementById("module-text").textContent = `${module.subtitle}. Ovdje će biti funkcija mobitela koju još dogovaramo.`;
       })();
     </script>
   </body>

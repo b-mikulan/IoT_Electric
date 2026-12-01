@@ -12,7 +12,10 @@ import com.getcapacitor.BridgeWebViewClient;
 public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(AppThemePlugin.class);
         super.onCreate(savedInstanceState);
+        // Every page, the dashboard included, learns the app's theme before it paints.
+        AppThemePlugin.install(bridge.getWebView(), AppThemePlugin.saved(this));
         // Capacitor shows server.errorPath for HTTP errors too. The dashboard answers
         // a wrong password with 401 and a denied page with 403; those must stay visible.
         // Only network failures (onReceivedError) open the local offline page.

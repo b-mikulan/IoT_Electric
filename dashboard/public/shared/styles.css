@@ -1948,3 +1948,35 @@ h1 {
     transition-duration: 0.01ms !important;
   }
 }
+
+/*
+  Mobile app (theme.js sets data-app="mobile"; the web never matches these).
+  The page draws under the status bar, so the anthracite header or bar pads
+  itself with the safe-area inset. Numbers and headings use the bundled Barlow,
+  under its own family name so the web's DIN stack is untouched.
+*/
+@font-face { font-family: "IoT Barlow"; font-weight: 500; font-display: swap; src: url("/fonts/barlow-latin-500-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "IoT Barlow"; font-weight: 500; font-display: swap; src: url("/fonts/barlow-latin-ext-500-normal.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "IoT Barlow"; font-weight: 600; font-display: swap; src: url("/fonts/barlow-latin-600-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "IoT Barlow"; font-weight: 600; font-display: swap; src: url("/fonts/barlow-latin-ext-600-normal.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "IoT Barlow"; font-weight: 700; font-display: swap; src: url("/fonts/barlow-latin-700-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "IoT Barlow"; font-weight: 700; font-display: swap; src: url("/fonts/barlow-latin-ext-700-normal.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+:root[data-app="mobile"] { --font-din: "IoT Barlow", Bahnschrift, Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+:root[data-app="mobile"] body { padding-bottom: env(safe-area-inset-bottom, 0px); }
+:root[data-app="mobile"] .app-header { padding-top: env(safe-area-inset-top, 0px); }
+
+.app-back { display: none; }
+:root[data-app="mobile"] .app-back { display: inline-grid; flex: 0 0 auto; place-items: center; width: 44px; height: 44px; margin-left: -10px; border-radius: 50%; color: #fff; }
+:root[data-app="mobile"] .app-back svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+:root[data-app="mobile"] .app-back:active { background: rgba(255, 255, 255, .14); }
+:root[data-app="mobile"] .app-back:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+
+/* Pages without the shared header (sign-in): a bar of their own. */
+/* Newer engines apply place-items and align-content to block layout too: reset both, or the bar is centred. */
+:root[data-app="mobile"] .dashboard-auth-page { display: block; place-items: normal; align-content: normal; padding: 0 0 calc(var(--sp-5) + env(safe-area-inset-bottom, 0px)); border-top: 0; }
+:root[data-app="mobile"] .app-bar { display: flex; align-items: center; gap: var(--sp-2); min-height: calc(56px + env(safe-area-inset-top, 0px)); padding: env(safe-area-inset-top, 0px) var(--sp-4) 0; color: #fff; background: var(--anthracite); }
+:root[data-app="mobile"] .app-bar .app-back { margin-left: -6px; }
+:root[data-app="mobile"] .app-bar-title { display: grid; font-family: var(--font-din); font-size: var(--fs-lg); font-weight: 600; line-height: 1.2; }
+:root[data-app="mobile"] .app-bar-host { font-family: var(--font-ui); font-size: var(--fs-xs); font-weight: 400; opacity: .75; }
+:root[data-app="mobile"] .dashboard-auth-panel { width: min(100% - 32px, 400px); margin: var(--sp-5) auto var(--sp-4); }

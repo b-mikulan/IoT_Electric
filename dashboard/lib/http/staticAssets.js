@@ -59,6 +59,8 @@ function createStaticAssets() {
     immutable: true,
     maxAge: "7d",
   }));
+  // Barlow for the mobile app's numbers and headings (SIL OFL, see fonts/OFL.txt).
+  router.use("/fonts", express.static(path.join(publicDirectory, "fonts"), { maxAge: "7d" }));
   for (const [url, file] of Object.entries(vendorFiles)) {
     router.get(url, (request, response) => sendFrom(response, file));
   }

@@ -6,6 +6,10 @@
   "plugins": {
     "CapacitorHttp": {
       "enabled": false
+    },
+    "SystemBars": {
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
     }
   },
   "server": {

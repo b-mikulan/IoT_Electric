@@ -6,6 +6,8 @@
     climate: ["M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"],
     blind: ["M4 4h16v16H4zM4 8h16M4 12h16M4 16h16M17 4v13m-1 0h2v3h-2z"],
     sensor: ["M12 13v4m-2 0h4", "M5 9a10 10 0 0 1 14 0M8 12a6 6 0 0 1 8 0M11 15a2 2 0 0 1 2 0"],
+    // A sensor that only measures light: a sun, not the radio-like sensor mark.
+    illuminance: ["M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z", "M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"],
     zone: ["M3 11 12 3l9 8M5 9v12h14V9M9 21v-7h6v7"],
     generic: ["M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"],
     settings: ["M10 3h4l.5 2.2 1.5.9 2.2-.6 2 3.5-1.7 1.6v1.8l1.7 1.6-2 3.5-2.2-.6-1.5.9-.5 2.2h-4l-.5-2.2-1.5-.9-2.2.6-2-3.5 1.7-1.6v-1.8L3.8 9l2-3.5 2.2.6 1.5-.9L10 3Z", "M15 11.7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"],
@@ -53,6 +55,16 @@
   // (theme.js sets data-app="mobile") shows tiles.
   const CARD_VIEW_KEY = "iotElectric.dashboard.cardView";
   const inMobileApp = () => globalThis.document?.documentElement?.dataset?.app === "mobile";
+  // A short vibration when a command is given in the mobile app (the app
+  // grants the permission); nothing on the web or where it is unsupported.
+  function tapFeedback() {
+    if (!inMobileApp()) return;
+    try {
+      globalThis.navigator?.vibrate?.(8);
+    } catch {
+      // No vibration here.
+    }
+  }
   function readCardView() {
     let stored = null;
     try { stored = globalThis.localStorage?.getItem(CARD_VIEW_KEY); } catch { /* View preference only. */ }
@@ -68,6 +80,14 @@
     if (className) node.className = className;
     if (text !== undefined) node.textContent = String(text);
     return node;
+  }
+
+  // The icon for a device: its type, except a sensor whose headline reading is
+  // light (illuminance with no temperature, humidity or CO₂; presence may come along).
+  function iconKey(device) {
+    const roles = device?.roles || {};
+    const light = roles.illuminance && !roles.temperature && !roles.humidity && !roles.co2;
+    return device?.type === "sensor" && light ? "illuminance" : device?.type;
   }
 
   function icon(type) {
@@ -810,6 +830,8 @@
       for (let index = 0; index < nodes.length; index++) {
         if (grid.children[index] !== nodes[index]) grid.insertBefore(nodes[index], grid.children[index] || null);
       }
+      // The loop above pushes the open tile's placeholder to the end; put it back before its tile.
+      if (sheetPlaceholder && nodes.includes(openCard?.node)) grid.insertBefore(sheetPlaceholder, openCard.node);
       for (const device of shownDevices) cards.get(device.key).setMembers(rows.get(device.key).map((row) => row.node));
       // The sheet belongs to a shown top-level card; filters, collapsed rooms
       // and removed devices close it.
@@ -966,7 +988,7 @@
       card.checkbox = checkbox;
       const top = el("div", "dc-card-top");
       const deviceIcon = el("span", "dc-device-icon");
-      deviceIcon.append(icon(initial.type));
+      deviceIcon.append(icon(iconKey(initial)));
       const identity = el("div", "dc-identity");
       const title = el("h3", "dc-card-title", initial.label);
       const room = el("p", "dc-room");
@@ -1142,6 +1164,7 @@
 
       async function commit(role, value) {
         if (!allowed(role)) return;
+        tapFeedback();
         if (demoMode) { setDraft(role, value); return; }
         const point = pointFor(role);
         const command = {
@@ -1481,13 +1504,21 @@
         let big = null;
         let text = "";
         let on = null;
+        // How full the tile is drawn (0–1): brightness for a
+        // light, closed share for a blind. Null when the state is not known.
+        let level = null;
+        let levelKind = "";
         if (lightType && lightRole) {
           const point = pointFor(lightRole);
           const number = numeric(lightRole === "brightnessSet" ? simulatedValue(lightRole) : point?.value);
           on = number === null || point?.error ? null : number > 0;
           text = on === null ? "Stanje nije poznato" : on ? `Uključeno · ${format(point, number)}` : "Isključeno";
+          const max = Number((roles.brightnessSet || roles.brightnessStatus)?.control?.max) || 100;
+          if (on !== null) { level = number / max; levelKind = "light"; }
         } else if (device.type === "blind") {
           const point = roles.positionStatus || roles.positionSet;
+          const position = point && !point.error && displayUnit(point) === "%" ? numeric(point.value) : null;
+          if (position !== null) { level = position / 100; levelKind = "blind"; }
           // The card keeps the exact reading; the tile rounds a percentage to whole numbers.
           const tilePosition = (target, value = target?.value) => {
             const number = numeric(value);
@@ -1512,6 +1543,11 @@
         if (tileState.textContent !== stateText) tileState.textContent = stateText;
         tileState.classList.toggle("dc-tile-state-error", failed);
         node.classList.toggle("dc-tile-on", on === true);
+        const shownLevel = level === null || failed || !Number.isFinite(level) ? null : Math.min(1, Math.max(0, level));
+        node.classList.toggle("dc-tile-level", shownLevel !== null);
+        if (shownLevel === null) delete node.dataset.level;
+        else node.dataset.level = levelKind;
+        node.style?.setProperty?.("--dc-level", shownLevel === null ? "0" : String(Math.round(shownLevel * 1000) / 1000));
         const valueText = big ? `${big.error ? "—" : format(big)}, ` : "";
         tileOpen.setAttribute("aria-label", `${device.label}: ${valueText}${stateText}. Otvori upravljanje i detalje.`);
         const quick = Boolean(lightType && roles.brightnessSet && canControl(device));
@@ -1569,10 +1605,11 @@
       details.addEventListener("toggle", () => { if (details.open) renderDetails(); });
       card.update = (device) => {
         const oldType = card.device.type;
+        const oldIcon = iconKey(card.device);
         card.device = device;
+        if (oldIcon !== iconKey(device)) deviceIcon.replaceChildren(icon(iconKey(device)));
         if (oldType !== device.type) {
           node.className = `card-panel dc-card dc-type-${device.type}`;
-          deviceIcon.replaceChildren(icon(device.type));
           type.textContent = typeLabels[device.type] || "Uređaj";
         }
         syncMemberOpen();

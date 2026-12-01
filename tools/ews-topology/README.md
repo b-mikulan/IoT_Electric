@@ -12,7 +12,7 @@ PowerShell (the password is requested without displaying it):
 python tools/ews-topology/map_topology.py --url http://localhost:3000 --username YOUR_MIDDLEWARE_USER
 ```
 
-Use the middleware address reachable from this machine, including the published port if it runs on another server. This is **not** the dashboard URL or EWS SOAP URL. Credentials are the same username and **plaintext** password used in Swagger's Authorize dialog; `MIDDLEWARE_PASSWORD_HASH` cannot be used. The script does not automatically load `.env`.
+Use the middleware address reachable from this machine. The Compose stacks publish the middleware on the server itself only (`127.0.0.1`), so from another machine open an SSH tunnel first (`ssh -L 3000:localhost:3000 user@SERVER`) and use `http://localhost:3000`; `SERVER:3000` below works only where the port is published to the network. The dashboard's admin building scan needs neither. This is **not** the dashboard URL or EWS SOAP URL. Credentials are the same username and **plaintext** password used in Swagger's Authorize dialog; `MIDDLEWARE_PASSWORD_HASH` cannot be used. The script does not automatically load `.env`.
 
 Alternatively, set `MIDDLEWARE_URL`, `MIDDLEWARE_USER`, and `MIDDLEWARE_PASSWORD` in the process environment, or use `--password-file path/to/password.txt` for a mounted plaintext secret. There is no password command-line option, and credentials are not written to the checkpoint or exports. The password file may end with a newline. HTTPS certificate verification stays enabled; `--ca-file path/to/ca.pem` adds your trusted CA. Redirects are rejected; give the final middleware URL.
 
