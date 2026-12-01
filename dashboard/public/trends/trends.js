@@ -11,7 +11,45 @@
     this.api().table().container().querySelectorAll(".dt-length select").forEach(select => select.classList.add("browser-default"));
   } };
   const historyTable = new DataTable("#history-table", { ...tableOptions, order: [[0, "asc"]], columns: [dateColumn("timestamp"), { data: "value", defaultContent: "—", render: text }, { data: "state", defaultContent: "—", render: text }] });
-  const alarmsTable = new DataTable("#alarms-table", { ...tableOptions, order: [[0, "desc"]], columns: [dateColumn("timestamp"), dateColumn("occurredAt"), ...["source", "message", "priority", "state", "type", "id", "sourceId"].map((data) => ({ data, defaultContent: "—", render: text }))] });
+  // Message, source, priority and time first; the EWS codes and IDs open under the row.
+  // Hidden columns stay searchable.
+  const alarmDetail = (row) => {
+    const list = document.createElement("dl");
+    list.className = "alarm-details";
+    for (const [label, value] of [["Nastanak", formatTime(row.occurredAt)], ["Stanje (EWS)", row.state], ["Tip", row.type], ["ID alarma", row.id], ["ID izvora", row.sourceId]]) {
+      const term = document.createElement("dt"); term.textContent = label;
+      const detail = document.createElement("dd"); detail.textContent = value ?? "—";
+      list.append(term, detail);
+    }
+    return list;
+  };
+  const alarmsTable = new DataTable("#alarms-table", { ...tableOptions, order: [[2, "desc"]], columns: [
+    { data: "message", defaultContent: "—", render: (value, type, row) => type === "display"
+      ? `<strong class="alarm-message">${text.display(value ?? "—")}</strong><span class="alarm-source">${text.display(row.source ?? "—")}</span>`
+        + `<span class="alarm-meta">Prioritet ${text.display(row.priority ?? "—")}, ${text.display(formatTime(row.timestamp))}</span>`
+      : `${value ?? ""} ${row.source ?? ""}` },
+    { data: "priority", defaultContent: "—", render: text, className: "alarm-priority" },
+    dateColumn("timestamp"),
+    { data: null, defaultContent: "", orderable: false, searchable: false, createdCell: (cell, _value, row) => {
+      const button = document.createElement("button");
+      button.type = "button"; button.className = "btn-small outlined alarm-details-toggle"; button.textContent = "Detalji";
+      button.setAttribute("aria-expanded", "false");
+      button.setAttribute("aria-label", `Detalji alarma: ${row.message ?? row.id ?? ""}`);
+      button.addEventListener("click", () => {
+        const tableRow = alarmsTable.row(cell.closest("tr"));
+        const open = tableRow.child.isShown();
+        if (open) tableRow.child.hide(); else tableRow.child(alarmDetail(row)).show();
+        button.setAttribute("aria-expanded", String(!open));
+      });
+      cell.replaceChildren(button);
+    } },
+    ...["occurredAt", "state", "type", "id", "sourceId"].map((data) => ({ data, defaultContent: "", visible: false, render: text })),
+  ] });
+  // Same breakpoint as trends.css, where priority and time appear under the message instead.
+  const narrowAlarms = matchMedia("(max-width: 600px)");
+  const fitAlarms = () => alarmsTable.columns([1, 2]).visible(!narrowAlarms.matches);
+  fitAlarms();
+  narrowAlarms.addEventListener("change", fitAlarms);
   const state = {
     history: { rows: [], query: null, cursor: null, seen: new Set(), busy: false, table: historyTable },
     alarms: { rows: [], query: {}, cursor: null, seen: new Set(), busy: false, table: alarmsTable },
@@ -195,6 +233,8 @@
   $("history-more").addEventListener("click", () => void load("history", true));
   $("alarms-refresh").addEventListener("click", () => void load("alarms"));
   $("alarms-more").addEventListener("click", () => void load("alarms", true));
+  // The dashboard's alarm lamp links here; open the list it counted.
+  if (location.hash === "#alarmi") void load("alarms");
   $("browse-form").addEventListener("submit", (event) => { event.preventDefault(); void browse(); });
   $("browse-root").addEventListener("click", () => { $("container-id").value = ""; void browse(); });
   $("trend-catalog-reload").addEventListener("click", () => void loadCatalog());

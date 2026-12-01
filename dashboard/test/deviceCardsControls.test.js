@@ -336,7 +336,7 @@ test("persisted card title, room and device-local metrics update without changin
   const main = byClass(container, "dc-metric-main")[0];
   assert.equal(byClass(main, "dc-metric-value")[0].textContent, "24,1 °C");
   assert.equal(byClass(main, "dc-metric-label")[0].textContent, "Temperatura");
-  assert.equal(byClass(container, "dc-metric-value")[1].textContent, "11");
+  assert.equal(byClass(container, "dc-metric-value")[1].textContent, "11 %");
   byClass(container, "dc-floor-filter").find(button => button.dataset.floor === "unknown").dispatch("click");
   const filters = byClass(container, "dc-room-filter");
   const dining = filters.find((entry) => entry.textContent === "Dining room");
@@ -355,7 +355,7 @@ test("persisted card title, room and device-local metrics update without changin
   assert.equal(byClass(container, "dc-card-title")[0].textContent, "L1");
   assert.equal(byClass(container, "dc-room")[0].textContent, "Bedroom");
   assert.equal(byClass(byClass(container, "dc-card")[0], "dc-metric-value").length, 1);
-  assert.equal(byClass(container, "dc-metric-value")[0].textContent, "11");
+  assert.equal(byClass(container, "dc-metric-value")[0].textContent, "11 %");
   assert.equal(byClass(container, "dc-room-filter").some((entry) => entry.textContent === "Dining room"), false);
   assert.equal(byClass(container, "dc-room-filter").some((entry) => entry.textContent === "Bedroom"), true);
   assert.equal(byClass(container, "dc-floor-filter").find(button => button.dataset.floor === "unknown").attributes["aria-pressed"], "true");
@@ -529,7 +529,7 @@ test("search reaches unloaded cards and reset filters restore the first batch wi
   search.dispatch("input");
   assert.equal(byClass(container, "dc-card").length, 24);
   assert.equal(byClass(container, "dc-card-title")[0].textContent, "Fresh label");
-  assert.equal(byClass(container, "dc-load-count")[0].textContent, "Prikazano 24 od 73 uređaja");
+  assert.equal(byClass(container, "dc-load-count")[0].textContent, "Prikazane kartice: 24 od 73");
 });
 
 test("bulk selection includes all filtered devices before scrolling and preserves unloaded selections", (t) => {
@@ -884,7 +884,7 @@ test("light group cards hold their listed lights in a closed disclosure and rele
   assert.equal(panel.hidden, false);
   assert.equal(panel.children[0].textContent, "Svjetla u grupi (1)");
   assert.deepEqual(keys(byClass(panel, "dc-group-member-list")[0]), [member.key]);
-  assert.equal(byClass(container, "dc-load-count")[0].textContent, "Prikazano 2 od 2 uređaja");
+  assert.equal(byClass(container, "dc-load-count")[0].textContent, "Prikazane kartice: 2 od 2");
 
   // The nested light keeps its own controls and command identity.
   const nestedNode = byClass(panel, "dc-group-member-list")[0].children[0];
@@ -1182,7 +1182,7 @@ test("a room split by load more keeps a single heading", (t) => {
   byClass(container, "dc-load-button")[0].dispatch("click");
   assert.deepEqual(gridHeadings(container), ["R:Dvorana", "R:Ured"]);
   assert.equal(byClass(container, "dc-card").length, 31);
-  assert.equal(byClass(container, "dc-load-count")[0].textContent, "Prikazano 31 od 31 uređaja");
+  assert.equal(byClass(container, "dc-load-count")[0].textContent, "Prikazane kartice: 31 od 31");
 });
 
 test("devices without rooms produce no headings", (t) => {
@@ -1342,7 +1342,7 @@ test("a collapsed room counts the lights nested in its group card", (t) => {
   const { container, update } = setup(t, [group, ...members, other], undefined, false, undefined, { floors: twoFloors });
   update(undefined, undefined, { deviceSettings: [{ key: group.key, lightMembers: members.map((member) => member.key) }] });
   assert.deepEqual(gridSequence(container), ["R:Hodnik", "ES/B", "R:Ured 13 uređaja"]);
-  assert.match(byClass(container, "dc-summary")[0].textContent, /^4 kartica uređaja · 3 u sklopljenim prostorijama/);
+  assert.match(byClass(container, "dc-summary")[0].textContent, /^Uređaji: 4 · kartice: 1 · 3 u sklopljenim prostorijama/);
 });
 
 test("devices under the floor-level Bez prostorije heading are never collapsed", (t) => {
@@ -1632,4 +1632,33 @@ test("a sensor whose headline reading is light shows a sun, other sensors keep t
   };
   assert.match(firstPath("Senzor svjetla"), /^M15\.5 12a3\.5/);
   assert.match(firstPath("Senzor sobe"), /^M12 13v4/);
+});
+
+test("a blocked light says why on the card, names the switch and shows the live level in %", (t) => {
+  const blocked = point("brightnessSet", 0, { liveControlAvailable: false, liveDisabledReason: "Server nije potvrdio da se vrijednost može postavljati." });
+  const light = device("light", { brightnessSet: blocked, brightnessStatus: point("brightnessStatus", 74.4, { control: null, unit: "" }) });
+  const { container } = setup(t, [light], async () => {});
+  const note = byClass(container, "dc-control-note")[0];
+  assert.equal(note.hidden, false);
+  assert.equal(note.textContent, "Upravljanje nije dostupno. Server nije potvrdio da se vrijednost može postavljati.");
+  assert.equal(byClass(container, "dc-toggle-label")[0].textContent, "Svjetlo");
+  assert.equal(byClass(container, "dc-metric-value")[0].textContent, "74,4 %");
+});
+
+test("a controllable light has no note, and the climate mode reading hides only when the select says the same", (t) => {
+  const light = device("light", { brightnessSet: point("brightnessSet", 40) });
+  const modes = { options: [{ value: 1, label: "Heat" }, { value: 2, label: "Cool" }], rangeConfirmed: true };
+  const climate = { ...device("climate", {
+    temperature: point("temperature", 22, { control: null, unit: "°C" }),
+    modeStatus: point("modeStatus", 1, { control: null, unit: "", metadata: { enumValues: modes.options } }),
+    modeSet: point("modeSet", 1, { control: modes, unit: "" }),
+  }), key: "ES/climate" };
+  const { container, update } = setup(t, [light, climate], async () => {});
+  assert.equal(byClass(container, "dc-control-note")[0].hidden, true);
+  const modeReading = () => byClass(container, "dc-metric-label").find((label) => label.textContent === "Način rada uređaja").parent;
+  assert.equal(modeReading().hidden, true);
+  // A different actual mode (for example under Auto) is information, so it stays.
+  climate.roles.modeStatus = { ...climate.roles.modeStatus, value: 2 };
+  update([light, climate]);
+  assert.equal(modeReading().hidden, false);
 });

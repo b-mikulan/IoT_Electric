@@ -36,6 +36,7 @@
               <span id="connection-label">Povezivanje…</span>
               <span id="connection-mode" class="connection-mode" hidden></span>
             </div>
+            <a id="alarm-indicator" class="alarm-indicator" href="/trends.html#alarmi" title="Otvori listu alarma s kontrolera." hidden><span class="alarm-lamp" aria-hidden="true"></span><span id="alarm-indicator-text"></span></a>
             <div id="demo-badge" class="demo-badge" hidden><span>Demo<span class="demo-badge-more"> podaci · simulacija upravljanja</span></span></div>
           </div>
           <div class="intro-actions page-header-actions">
@@ -99,7 +100,20 @@
         <span id="error-message">Prikazane su zadnje dostupne vrijednosti. Servis će pokušati ponovno.</span>
       </div>
 
-      <section id="device-cards-section" aria-label="Kartice uređaja"></section>
+      <section id="device-cards-section" aria-label="Kartice uređaja">
+        <!-- Placeholder until the first configuration arrives; the card view replaces it. -->
+        <div class="dc-skeleton" role="status">
+          <span class="visually-hidden">Učitavam uređaje…</span>
+          <div class="dc-grid" aria-hidden="true">
+          <div class="dc-card dc-skeleton-card"><span class="dc-skeleton-bar dc-skeleton-title"></span><span class="dc-skeleton-bar dc-skeleton-reading"></span><span class="dc-skeleton-bar"></span><span class="dc-skeleton-bar dc-skeleton-short"></span></div>
+          <div class="dc-card dc-skeleton-card"><span class="dc-skeleton-bar dc-skeleton-title"></span><span class="dc-skeleton-bar dc-skeleton-reading"></span><span class="dc-skeleton-bar"></span><span class="dc-skeleton-bar dc-skeleton-short"></span></div>
+          <div class="dc-card dc-skeleton-card"><span class="dc-skeleton-bar dc-skeleton-title"></span><span class="dc-skeleton-bar dc-skeleton-reading"></span><span class="dc-skeleton-bar"></span><span class="dc-skeleton-bar dc-skeleton-short"></span></div>
+          <div class="dc-card dc-skeleton-card"><span class="dc-skeleton-bar dc-skeleton-title"></span><span class="dc-skeleton-bar dc-skeleton-reading"></span><span class="dc-skeleton-bar"></span><span class="dc-skeleton-bar dc-skeleton-short"></span></div>
+          <div class="dc-card dc-skeleton-card"><span class="dc-skeleton-bar dc-skeleton-title"></span><span class="dc-skeleton-bar dc-skeleton-reading"></span><span class="dc-skeleton-bar"></span><span class="dc-skeleton-bar dc-skeleton-short"></span></div>
+          <div class="dc-card dc-skeleton-card"><span class="dc-skeleton-bar dc-skeleton-title"></span><span class="dc-skeleton-bar dc-skeleton-reading"></span><span class="dc-skeleton-bar"></span><span class="dc-skeleton-bar dc-skeleton-short"></span></div>
+          </div>
+        </div>
+      </section>
 
     </main>
 
