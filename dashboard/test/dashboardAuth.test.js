@@ -63,7 +63,7 @@ test("dashboard sign-in protects pages, API, live streams and the admin role", a
   assert.equal(operator.headers.get("location"), "/");
   const sessionCookie = operator.headers.get("set-cookie");
   assert.match(sessionCookie, /HttpOnly/);
-  assert.match(sessionCookie, /SameSite=Strict/);
+  assert.match(sessionCookie, /SameSite=Lax/);
   const user = { headers: { cookie: sessionCookie.split(";")[0] } };
   assert.match(await (await request("/", user)).text(), /PLC vrijednosti uživo/);
   assert.equal((await (await request("/api/config", user)).json()).isAdmin, false);

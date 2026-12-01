@@ -71,7 +71,10 @@ function createDashboardAuth(env, users) {
   let pendingVerifications = 0;
   const cookieOptions = {
     httpOnly: true,
-    sameSite: "strict",
+    // Lax: the mobile app opens the dashboard from its own origin (https://localhost), a
+    // cross-site navigation that drops Strict cookies. Lax still withholds the cookie from
+    // cross-site POSTs, and every state-changing route is a POST (JSON or form).
+    sameSite: "lax",
     secure: env.DASHBOARD_SECURE_COOKIES === "true",
     path: "/",
   };
