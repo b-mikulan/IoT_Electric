@@ -329,3 +329,14 @@ test("only the ten newest import backups are kept", (t) => {
   const ids = Array.from({ length: 12 }, () => database.replaceConfiguration(configuration, null));
   assert.deepEqual(ids.map(id => Boolean(database.readBackup(id))), [false, false, ...Array(10).fill(true)]);
 });
+
+test("unknown catalog permissions (null) stay null through preview", t => {
+  const { transfer } = fixture(t);
+  const data = bundle();
+  Object.assign(data.metadata.metadataById[point], { writeable: null, forceable: null });
+  const entry = transfer.prepare(data).payload.metadata.metadataById[point];
+  assert.equal(entry.writeable, null);
+  assert.equal(entry.forceable, null);
+  data.metadata.metadataById[point].writeable = "yes";
+  assert.throws(() => transfer.prepare(data), /logičke vrijednosti/);
+});

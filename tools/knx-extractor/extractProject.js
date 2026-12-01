@@ -682,6 +682,8 @@ function main() {
     throw new Error(`KNX project not found: ${INPUT_FILE}`);
   }
 
+  // Files from an earlier archive with the same name would be read as this project.
+  fs.rmSync(OUTPUT_DIR, { recursive: true, force: true });
   ensureDirectory(OUTPUT_DIR);
 
   const zip = new AdmZip(INPUT_FILE);

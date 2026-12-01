@@ -366,4 +366,6 @@ test("dashboard image ships every local Python module the scan worker imports", 
     assert.ok(dockerfile.includes(`tools/ews-topology/${file}`), `Dockerfile copies ${file}`);
     assert.ok(ignore.includes(`!tools/ews-topology/${file}`), `dockerignore allows ${file}`);
   }
+  // A new catalog is created from schema.sql on the first scan.
+  assert.ok(ignore.includes("!catalog/schema.sql"), "dockerignore allows catalog/schema.sql");
 });

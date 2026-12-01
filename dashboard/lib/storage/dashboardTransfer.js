@@ -112,7 +112,8 @@ function normalizeMetadata(document, widgets) {
       if (source[field] !== undefined) entry[field] = text(source[field], max, field);
     }
     for (const field of ["writeable", "forceable"]) if (source[field] !== undefined) {
-      if (typeof source[field] !== "boolean") invalid("Dopuštenja u opisu pointa moraju biti logičke vrijednosti.");
+      // null: the controller did not report this permission (catalog import).
+      if (source[field] !== null && typeof source[field] !== "boolean") invalid("Dopuštenja u opisu pointa moraju biti logičke vrijednosti.");
       entry[field] = source[field];
     }
     for (const field of ["min", "max", "step"]) if (source[field] !== undefined) {

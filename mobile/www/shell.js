@@ -49,7 +49,9 @@
   async function checkServer(origin) {
     try {
       const response = await plugins().CapacitorHttp.get({ url: `${origin}/health`, connectTimeout: 5000, readTimeout: 5000 });
-      return response.status === 200 ? "" : `Server nije dostupan na toj adresi. (HTTP ${response.status})`;
+      if (response.status !== 200) return `Server nije dostupan na toj adresi. (HTTP ${response.status})`;
+      // Middleware also answers /health with 200; only the dashboard reports "source".
+      return response.data?.source ? "" : "Na toj adresi je middleware, ne dashboard. Provjeri port (dashboard je obično 3001).";
     } catch (error) {
       return `Server nije dostupan na toj adresi. (${error?.message || error})`;
     }

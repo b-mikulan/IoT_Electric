@@ -886,7 +886,8 @@ function parseSetValuesResponse(xmlText) {
   return {
     results: results.map((result) => ({
       id: result.Id,
-      success: result.Success === true || result.Success === "true",
+      // xs:boolean also allows "1", which the parser turns into a number.
+      success: result.Success === true || result.Success === 1,
       message: result.Message || "",
     })),
   };
@@ -1400,6 +1401,7 @@ module.exports = {
   extractSoapFault,
 
   parseGetValuesResponse,
+  parseSetValuesResponse,
   parseGetContainerItemsResponse,
   parseGetWebServiceInformationResponse,
 };

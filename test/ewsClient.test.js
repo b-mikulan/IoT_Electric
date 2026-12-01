@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("node:http");
 const { createApp } = require("../middleware/app");
-const { createEwsClient, parseGetValuesResponse } = require("../middleware/ewsClient");
+const { createEwsClient, parseGetValuesResponse, parseSetValuesResponse } = require("../middleware/ewsClient");
 
 const challenge = { "www-authenticate": 'Digest realm="ews", nonce="abc", qop="auth"' };
 const valuesXml = (value) => `<Envelope><Body><GetValuesResponse><GetValuesItems><ValueItem>
@@ -78,4 +78,10 @@ test("a POST without a body is a 400, not a 500", async (t) => {
     const response = await fetch(`http://127.0.0.1:${server.address().port}${path}`, { method: "POST" });
     assert.equal(response.status, 400, path);
   }
+});
+
+test("SetValues success accepts both xs:boolean spellings", () => {
+  const ok = (value) => parseSetValuesResponse(`<Envelope><Body><SetValuesResponse><SetValuesResults><Result>
+    <Id>01/a</Id><Success>${value}</Success></Result></SetValuesResults></SetValuesResponse></Body></Envelope>`).results[0].success;
+  assert.deepEqual(["true", "1", "false", "0"].map(ok), [true, true, false, false]);
 });

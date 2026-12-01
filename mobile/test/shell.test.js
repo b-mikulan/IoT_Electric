@@ -35,10 +35,12 @@ test("hostOf prikazuje host s portom", () => {
 
 test("checkServer vraća prazan tekst kad server odgovori 200", async () => {
   const calls = [];
-  globalThis.Capacitor = { Plugins: { CapacitorHttp: { get: async options => { calls.push(options.url); return { status: 200 }; } } } };
+  globalThis.Capacitor = { Plugins: { CapacitorHttp: { get: async options => { calls.push(options.url); return { status: 200, data: { status: "ok", source: "live" } }; } } } };
   try {
     assert.equal(await shell.checkServer("https://bms.firma.hr"), "");
     assert.deepEqual(calls, ["https://bms.firma.hr/health"]);
+    globalThis.Capacitor.Plugins.CapacitorHttp.get = async () => ({ status: 200, data: { status: "ok" } });
+    assert.match(await shell.checkServer("http://bms.firma.hr:3000"), /middleware/);
     globalThis.Capacitor.Plugins.CapacitorHttp.get = async () => ({ status: 503 });
     assert.match(await shell.checkServer("https://bms.firma.hr"), /HTTP 503/);
     globalThis.Capacitor.Plugins.CapacitorHttp.get = async () => { throw new Error("timeout"); };

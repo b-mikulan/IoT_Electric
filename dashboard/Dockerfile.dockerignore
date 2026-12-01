@@ -11,6 +11,7 @@
 !dashboard/public/**
 !catalog/
 !catalog/*.js
+!catalog/schema.sql
 !tools/
 !tools/ews-topology/
 !tools/ews-topology/map_topology.py
