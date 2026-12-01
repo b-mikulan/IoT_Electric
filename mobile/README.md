@@ -57,6 +57,45 @@ for the assessment and the spike findings.
 `android/local.properties` is ignored. Create it with `sdk.dir=C:/Users/<you>/AppData/Local/Android/Sdk`
 (forward slashes) if Gradle cannot find the SDK.
 
+## Publishing the APK
+
+The **Build Android APK** workflow runs only by hand: GitHub → Actions → Build
+Android APK → Run workflow, then enter an existing release tag such as `v0.18.0`.
+It tests the shell, builds a signed release APK and attaches it to that release as
+`iot-electric-<tag>.apk`. Running it again for the same tag replaces the file.
+The dashboard itself is loaded from the server, so a new APK is only needed after
+changes in `mobile/`.
+
+`versionCode` is the workflow run number, so every published APK installs over the
+previous one. `versionName` is the tag without `v`. Local builds stay `1` / `1.0`.
+
+### One-time signing setup
+
+Android installs an update only when it is signed with the same key as the
+installed app. Create the key once and keep a copy outside GitHub (for example in
+the company password manager): if it is lost, installed apps cannot be updated
+and must be reinstalled.
+
+1. Create the keystore with `keytool`, which comes with any JDK (for example
+   `C:\Program Files\Eclipse Adoptium\jdk-21…\bin` or Android Studio's `jbr\bin`). It asks for a password and
+   your details; use the same password for the key when asked:
+
+   ```powershell
+   keytool -genkeypair -v -keystore iot-electric-release.jks -alias iot-electric -keyalg RSA -keysize 2048 -validity 10000
+   ```
+
+2. Add two repository secrets (GitHub → Settings → Secrets and variables → Actions):
+   - `ANDROID_KEYSTORE_BASE64`: the keystore as base64. This copies it to the clipboard:
+
+     ```powershell
+     [Convert]::ToBase64String([IO.File]::ReadAllBytes("iot-electric-release.jks")) | Set-Clipboard
+     ```
+
+   - `ANDROID_KEYSTORE_PASSWORD`: the password from step 1.
+   - Optional `ANDROID_KEY_ALIAS`, only if you chose an alias other than `iot-electric`.
+
+`*.jks` and `*.keystore` are ignored by git; never commit the keystore.
+
 ## Trying it against a local dashboard
 
 Start the dashboard in demo mode (`DASHBOARD_DEMO_MODE=true`). Then enter

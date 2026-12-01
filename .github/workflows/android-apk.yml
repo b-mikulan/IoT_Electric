@@ -1,0 +1,84 @@
+name: Build Android APK
+
+# Manual only: Actions → Build Android APK → Run workflow, then enter a release tag.
+# The signed APK is attached to that GitHub release. Setup: mobile/README.md.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and attach to, e.g. v0.18.0"
+        required: true
+
+concurrency:
+  group: android-apk-${{ inputs.tag }}
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    name: Build and attach APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ inputs.tag }}
+
+    steps:
+      - name: Check the tag and signing secrets
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Tag must look like v1.2.3, got '$TAG'."; exit 1; }
+          [[ -n "$KEYSTORE" && -n "$PASSWORD" ]] || { echo "::error::Set ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD (see mobile/README.md)."; exit 1; }
+
+      - name: Check out the release tag
+        uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+
+      - name: Check that the release exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release view "$TAG" > /dev/null
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install, test and sync the app shell
+        working-directory: mobile
+        run: |
+          npm ci
+          npm test
+          npx cap sync android
+
+      - name: Build the signed release APK
+        working-directory: mobile/android
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+          echo "$KEYSTORE" | base64 --decode > "$ANDROID_KEYSTORE_FILE"
+          # run_number only grows, so every published APK installs as an update.
+          bash gradlew assembleRelease --no-daemon -PappVersionCode="${{ github.run_number }}" -PappVersionName="${TAG#v}"
+          rm -f "$ANDROID_KEYSTORE_FILE"
+
+      - name: Attach the APK to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk="$RUNNER_TEMP/iot-electric-$TAG.apk"
+          cp mobile/android/app/build/outputs/apk/release/app-release.apk "$apk"
+          gh release upload "$TAG" "$apk" --clobber
