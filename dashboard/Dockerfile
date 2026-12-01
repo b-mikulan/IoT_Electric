@@ -21,7 +21,7 @@ ARG APP_VERSION=
 ENV APP_VERSION=${APP_VERSION}
 
 WORKDIR /app
-RUN mkdir -p /app/config && chown node:node /app/config \
+RUN mkdir -p /app/config /app/backups && chown node:node /app/config /app/backups \
     && ln -s /app/config /app/dashboard/config
 
 USER node
