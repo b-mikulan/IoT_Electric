@@ -86,6 +86,7 @@ Za tekst na svijetloj podlozi koristite `-ink` nijansu, ne osnovnu boju; osnovna
 | `--control-thumb` | `#FFFFFF` | Ručica prekidača i rub ručice slidera, uvijek na boji staze |
 | `--select-arrow` | SVG strelica u boji `--muted` | Strelica padajućeg izbornika (`background-image: var(--select-arrow)`) |
 | `--backdrop` | `rgba(20,26,30,.55)` | Zatamnjenje iza dijaloga |
+| `--skeleton-sheen` | `rgba(255,255,255,.75)` (tamna `.1`) | Odsjaj koji prelazi preko kostura kartica dok se stranica učitava |
 | `--tone-rust`, `--tone-teal`, `--tone-ochre`, `--tone-violet`, `--tone-olive`, `--tone-neutral` | Prigušeni tonovi | Ikone jedinica (`visualForUnit`) i vrsta uređaja na karticama, svaki s `-tint` pozadinom |
 
 Tonovi kategorija nisu signalne boje: ne znače stanje i ne koriste se za gumbe.

@@ -70,10 +70,10 @@
         <div class="telemetry-table"><table id="history-table" class="striped highlight"><thead><tr><th>Vrijeme</th><th>Vrijednost</th><th>Stanje (EWS)</th></tr></thead><tbody></tbody></table></div>
         <button id="history-more" class="btn outlined" type="button" hidden>Učitaj još vrijednosti</button>
       </section>
-      <section class="card-panel telemetry-panel" aria-labelledby="alarms-title">
+      <section id="alarmi" class="card-panel telemetry-panel" aria-labelledby="alarms-title">
         <div class="telemetry-heading"><h2 id="alarms-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0v6l2 3H4l2-3zM10 21h4" /></svg>Lista alarma</h2><button id="alarms-refresh" class="btn filled" type="button">Dohvati alarme</button></div>
         <p id="alarms-status" class="telemetry-status" role="status">Pokreni dohvat za pregled liste alarma.</p>
-        <div class="telemetry-table"><table id="alarms-table" class="striped highlight"><thead><tr><th>Zadnja promjena</th><th>Nastanak</th><th>Izvor</th><th>Poruka</th><th>Prioritet</th><th>Stanje (EWS)</th><th>Tip</th><th>ID alarma</th><th>ID izvora</th></tr></thead><tbody></tbody></table></div>
+        <div class="telemetry-table"><table id="alarms-table" class="striped highlight"><thead><tr><th>Alarm</th><th>Prioritet</th><th>Zadnja promjena</th><th><span class="visually-hidden">Detalji</span></th><th>Nastanak</th><th>Stanje (EWS)</th><th>Tip</th><th>ID alarma</th><th>ID izvora</th></tr></thead><tbody></tbody></table></div>
         <button id="alarms-more" class="btn outlined" type="button" hidden>Učitaj još alarma</button>
       </section>
       <noscript>Za pregled trendova i alarma uključi JavaScript.</noscript>

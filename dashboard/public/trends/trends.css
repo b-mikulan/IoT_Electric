@@ -91,14 +91,11 @@
 #trend-catalog-table td.trend-location { min-width: 220px; max-width: 410px; color: var(--muted); font-size: var(--fs-xs); line-height: 1.6; }
 #trend-catalog-table th:last-child { width: 85px; }
 #history-table { min-width: 490px; }
-#alarms-table { min-width: 1260px; }
+#alarms-table { min-width: 620px; }
 #alarms-table td { vertical-align: top; }
-#alarms-table th:nth-child(-n+2) { min-width: 145px; }
-#alarms-table th:nth-child(3) { min-width: 100px; }
-#alarms-table th:nth-child(4) { min-width: 230px; }
-#alarms-table th:nth-child(5), #alarms-table th:nth-child(6) { min-width: 95px; }
-#alarms-table th:nth-child(7) { min-width: 130px; }
-#alarms-table th:nth-child(8), #alarms-table th:nth-child(9) { min-width: 190px; }
+#alarms-table th:nth-child(2) { min-width: 90px; }
+#alarms-table th:nth-child(3) { min-width: 145px; }
+#alarms-table th:nth-child(4) { width: 1%; }
 .trend-unit { display: inline-block; margin-left: 4px; color: var(--muted); font-size: var(--fs-xs); font-weight: 400; white-space: nowrap; }
 .telemetry-panel > .btn[hidden] { display: none; }
 .telemetry-panel > .btn { margin-top: 16px; }
@@ -135,4 +132,20 @@
   .telemetry-status { padding: 11px 13px; font-size: var(--fs-sm); }
   .telemetry-note { font-size: var(--fs-xs); }
   .chart-wrap { height: 270px; padding: 8px; }
+}
+
+/* Alarm list: what and where first, codes on demand. */
+#alarms-table td:first-child { min-width: 200px; }
+.alarm-meta { display: none; margin-top: 2px; color: var(--muted); font-size: var(--fs-xs); }
+.alarm-message { display: block; color: var(--ink); font-weight: 600; }
+.alarm-source { display: block; margin-top: 2px; color: var(--muted); font-size: var(--fs-xs); }
+#alarms-table td.alarm-priority { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.alarm-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--sp-1) var(--sp-4); margin: 0; padding: var(--sp-2) 0; font-size: var(--fs-xs); }
+.alarm-details dt { color: var(--muted); }
+.alarm-details dd { margin: 0; color: var(--ink-2); overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  /* Narrow screens: priority and time move under the message (trends.js hides their columns). */
+  #alarms-table { min-width: 0; }
+  #alarms-table td:first-child { min-width: 0; }
+  .alarm-meta { display: block; }
 }

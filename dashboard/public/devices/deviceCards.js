@@ -157,6 +157,8 @@
     let unit = point?.unit || "";
     if (!point?.unitOverridden && point?.role === "humidity" && /^%\s*RH$/i.test(unit)) unit = "%";
     if (!point?.unitOverridden && point?.role === "brightnessSet" && !unit && point?.control?.rangeConfirmed === true && Number(point.control.min) === 0 && Number(point.control.max) === 100) unit = "%";
+    // LtVal, the live light level, is a 0–100 % value; EWS reports it without a unit.
+    if (!point?.unitOverridden && point?.role === "brightnessStatus" && !unit) unit = "%";
     return unit;
   }
 
@@ -583,7 +585,9 @@
     function updateSummary() {
       const count = filteredDevices.length;
       const shown = shownCardCount;
-      summary.textContent = devices.length ? `${count === devices.length ? count : `${count} od ${devices.length}`} kartica uređaja${shown < visibleTotal ? ` · prikazano ${shown}` : ""}${foldedTotal ? ` · ${foldedTotal} u sklopljenim prostorijama` : ""}${connection !== "connected" ? " · Očitanja se trenutačno ne osvježavaju" : ""}` : "";
+      // Lights and sensors inside group and zone cards are devices without a card of their own.
+      const cardsText = visibleTotal !== count ? ` · kartice: ${visibleTotal}` : "";
+      summary.textContent = devices.length ? `Uređaji: ${count === devices.length ? count : `${count} od ${devices.length}`}${cardsText}${shown < visibleTotal ? ` · prikazano ${shown}` : ""}${foldedTotal ? ` · ${foldedTotal} u sklopljenim prostorijama` : ""}${connection !== "connected" ? " · Očitanja se trenutačno ne osvježavaju" : ""}` : "";
     }
 
     // Lights inside their groups and sensors inside their zone: member key ->
@@ -837,7 +841,7 @@
       // and removed devices close it.
       if (openCard && (openCard.node.hidden || !topLevel.has(openCard.device.key) || cards.get(openCard.device.key) !== openCard)) closeSheet({ immediate: true });
       loadMore.hidden = shownEntries.length >= entries.length;
-      loadCount.textContent = `Prikazano ${shownDevices.length} od ${visibleTotal} uređaja`;
+      loadCount.textContent = `Prikazane kartice: ${shownDevices.length} od ${visibleTotal}`;
       loadButton.disabled = loadMore.hidden;
       selectShown.title = `Odaberi sve uređaje koji odgovaraju filtrima (${count}), uključujući one niže na popisu.`;
       selectShown.textContent = `Odaberi sve rezultate (${count})`;
@@ -1200,6 +1204,9 @@
         body.append(wrapper);
         card.bindings.push(() => {
           const point = currentPoint();
+          // The mode select already says the same; a differing mode (Automatski → Hlađenje) stays visible.
+          wrapper.hidden = point?.role === "modeStatus" && canControl(card.device) && Boolean(pointFor("modeSet"))
+            && format(point) === format(pointFor("modeSet"), simulatedValue("modeSet"));
           renderReading(value, point);
           caption.textContent = label || point?.metricLabel || roleLabels[point?.role] || point?.label || "Očitanje";
           wrapper.classList.toggle("dc-reading-warning", point?.error || [1, 2, 3, 4].includes(Number(point?.state)));
@@ -1296,7 +1303,7 @@
         card.bindings.push(() => {
           const number = numeric(simulatedValue(role));
           const on = number !== null && number > 0;
-          copy.textContent = `${on ? "Isključi" : "Uključi"}${demoMode ? " u simulaciji" : ""}`;
+          copy.textContent = `${card.device.type === "lightGroup" ? "Grupa rasvjete" : "Svjetlo"}${demoMode ? " · simulacija" : ""}`;
           button.disabled = !allowed(role) || number === null || !Number.isFinite(Number(pointFor(role)?.control?.max));
           button.title = button.disabled ? disabledReason(role) : demoMode ? "Simulacija upravljanja svjetlom." : `Šalje zadanu svjetlinu ${on ? 0 : pointFor(role).control.max} % kontroleru.`;
           button.setAttribute("aria-pressed", String(on));
@@ -1436,6 +1443,20 @@
         });
       }
 
+      // Disabled controls explain themselves only in a tooltip, which touch screens never show.
+      function controlNote() {
+        const role = { light: "brightnessSet", lightGroup: "brightnessSet", climate: "setpoint", blind: "positionSet" }[card.device.type];
+        if (!role || !pointFor(role)) return;
+        const note = el("p", "dc-control-note");
+        body.append(note);
+        card.bindings.push(() => {
+          // Pending commands and lost connection have their own status lines.
+          const reason = !allowed(role) && !pending() && connection === "connected" ? disabledReason(role) : "";
+          note.hidden = !reason;
+          note.textContent = reason ? `Upravljanje nije dostupno. ${reason}` : "";
+        });
+      }
+
       function renderBody() {
         body.replaceChildren();
         card.bindings = [];
@@ -1474,6 +1495,7 @@
             if (blindTarget("up") !== null) presets("positionSet", [[0, "Otvori"], [50, "Pola"], [100, "Zatvori"]]);
             range("slatSet", demoMode ? "Kut lamela · simulacija" : "Kut lamela");
           }
+          controlNote();
         }
         if (!body.childElementCount) {
           const list = el("div", "dc-generic-readings");

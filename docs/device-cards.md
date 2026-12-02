@@ -29,7 +29,7 @@ U prepoznatim granama Values, Points i External Bindings točan završni naziv o
 | Funkcije | Uloga | Postupak |
 | --- | --- | --- |
 | `LtPct`, `GrpPct` | Zadana svjetlina pojedinačnog svjetla ili grupe | Naredba |
-| `LtVal` | Povratno očitanje rasvjete | Prikaz |
+| `LtVal` | Povratno očitanje rasvjete (stvarna razina, 0–100 %) | Prikaz; bez jedinice iz EWS-a prikazuje se u % |
 | `BlndPos`, `BlndSlt` | Zadani položaj rolete i lamela | Naredbe s korisnički potvrđenim rasponom 0–100 % i korakom 1 % |
 | `BlndVal`, `BlndAng`, `BlndSts` | Očitani položaj, kut i stanje | Prikaz / detalji |
 | `BlndBtnUp`, `BlndBtnDn` | Signali fizičkih tipki | Detalji; ne šaljemo ih kao naredbe |
@@ -57,7 +57,11 @@ Ako više različitih naredbi dobije istu ulogu unutar jednog vlasnika, model za
 
 Prioritet tipova je: zona → roleta → klima → rasvjeta → senzor → generički uređaj. Položaj/lamela određuje roletu; setpoint, ventilator ili način rada određuju klimu; svjetlina određuje rasvjetu. `GrpPct` razlikuje grupu rasvjete.
 
-Prednja strana koristi predloške: svjetlo prikazuje povratnu razinu i kontrolu zadane razine; klima temperaturu, vlagu, CO₂, stvarni način rada i dostupne naredbe; roleta očitani položaj te naredbe položaja/lamela; senzor i zona mjerne podatke. Korisna klasifikacija ne jamči prikaz svakog podatka na prednjoj strani: primjerice stanje/kut rolete i prisutnost u grupi rasvjete dostupni su u detaljima. Predloške možemo proširivati bez promjene vezanja izvora.
+Prednja strana koristi predloške: svjetlo prikazuje povratnu razinu (`LtVal`, stvarno stanje) i kontrolu zadane razine (`LtPct`, ono što šaljemo); klima temperaturu, vlagu, CO₂, stvarni način rada i dostupne naredbe; roleta očitani položaj te naredbe položaja/lamela; senzor i zona mjerne podatke. Korisna klasifikacija ne jamči prikaz svakog podatka na prednjoj strani: primjerice stanje/kut rolete i prisutnost u grupi rasvjete dostupni su u detaljima. Predloške možemo proširivati bez promjene vezanja izvora.
+
+Prekidač svjetla nosi naziv onoga čime upravlja (**Svjetlo** ili **Grupa rasvjete**), a stanje pokazuje njegov položaj. Klima ne ponavlja stvarni način rada kad je jednak odabranom u izborniku **Način rada**; različit način (npr. odabrano Automatski, stvarno Hlađenje) ostaje vidljiv. Kad račun smije upravljati karticom, a glavna kontrola je ipak zaključana (npr. kontroler točku ne označava kao `writeable`), ispod kontrola stoji kratko upozorenje s razlogom, jer se `title` na dodirnim ekranima ne prikazuje. Upozorenje se ne prikazuje dok se naredba šalje ni kad veza nije aktivna, jer za to postoje vlastite poruke.
+
+Iznad kartica piše broj uređaja i, kad se razlikuje, broj kartica: svjetla i senzori unutar grupa i zona uređaji su bez vlastite kartice. Donji brojač (**Prikazane kartice: N od M**) broji kartice. Dok stigne prva konfiguracija, umjesto kartica stoji kostur (skeleton) s istom mrežom.
 
 ### Svjetla u grupi rasvjete
 

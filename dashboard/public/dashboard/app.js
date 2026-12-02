@@ -275,6 +275,30 @@ function scheduleDeviceMetadataRefresh() {
   deviceMetadataRefreshTimer = setTimeout(() => void refreshDeviceMetadata(), 150);
 }
 
+// shortcut: every open admin tab reads the alarm list every 5 minutes; move to a shared server cache if many admins keep the page open.
+const ALARM_CHECK_MS = 5 * 60_000;
+async function checkAlarms() {
+  const indicator = document.querySelector("#alarm-indicator");
+  if (!indicator || document.hidden) return;
+  try {
+    const response = await fetch("/api/alarms/query", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || !Array.isArray(payload.rows)) throw new Error("Alarm list unavailable.");
+    const count = payload.rows.length;
+    indicator.hidden = count === 0;
+    document.querySelector("#alarm-indicator-text").textContent = `Alarmi: ${count}${payload.moreDataAvailable === true ? "+" : ""}`;
+  } catch {
+    // The lamp only reports a known count; the alarm page shows read errors.
+    indicator.hidden = true;
+  }
+}
+
+function startAlarmChecks() {
+  void checkAlarms();
+  setInterval(() => void checkAlarms(), ALARM_CHECK_MS);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) void checkAlarms(); });
+}
+
 async function writeDeviceCommand({ widgetId, value }) {
   const response = await fetch("/api/devices/write", {
     method: "POST",
@@ -2439,6 +2463,7 @@ async function boot() {
     const config = await response.json();
     const adminLink = document.querySelector("#admin-link");
     if (adminLink) adminLink.hidden = config.isAdmin !== true;
+    if (config.isAdmin === true) startAlarmChecks();
     const readOnly = config.readOnly === true;
     if (readOnly) {
       for (const selector of ["#general-settings-open", "#refresh-pause"]) {
@@ -2563,6 +2588,9 @@ async function boot() {
     };
   } catch (error) {
     reportConsoleIssue("startup", error.message, { phase, ...(phase === "configuration" ? { endpoint: "/api/config" } : {}) });
+    // Nothing is loading any more; the error status explains why the page is empty.
+    const skeleton = document.querySelector(".dc-skeleton");
+    if (skeleton) skeleton.hidden = true;
     showStatus({ state: "offline", message: error.message });
   }
 }

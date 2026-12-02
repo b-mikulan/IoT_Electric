@@ -52,6 +52,7 @@
   --control-thumb: #FFFFFF;
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%235A646A' stroke-width='1.6'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
   --backdrop: rgba(20, 26, 30, .55);
+  --skeleton-sheen: rgba(255, 255, 255, .75);
 
   /* Muted category tones for unit and device-type icons. Not signal colours. */
   --tone-rust: #A2512A;
@@ -177,6 +178,7 @@
     --control-thumb: #11161A;
     --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%239DA8AE' stroke-width='1.6'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
     --backdrop: rgba(0, 0, 0, .65);
+    --skeleton-sheen: rgba(255, 255, 255, .1);
     --tone-rust: #E0A07F;
     --tone-rust-tint: #33241D;
     --tone-teal: #8EC0D6;
@@ -233,6 +235,7 @@
   --control-thumb: #11161A;
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%239DA8AE' stroke-width='1.6'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
   --backdrop: rgba(0, 0, 0, .65);
+  --skeleton-sheen: rgba(255, 255, 255, .1);
   --tone-rust: #E0A07F;
   --tone-rust-tint: #33241D;
   --tone-teal: #8EC0D6;
@@ -679,6 +682,24 @@ body:has(#refresh-pause.is-paused) .app-header { border-bottom-color: var(--warn
   margin-right: var(--sp-2);
 }
 .connection-dot.is-offline { background: #F06A5E; }
+
+/* Admin alarm lamp: its own class, so the header border keeps showing the connection. */
+.alarm-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+.alarm-indicator:hover { text-decoration: underline; }
+.alarm-lamp {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #F06A5E;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, .12);
+}
 
 .dashboard-shell {
   padding-top: var(--sp-5);

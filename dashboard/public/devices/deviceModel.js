@@ -231,7 +231,8 @@
     // but choosing it never adds or moves a control to another device.
     return {
       ...point, metricLabel: automatic ? defaultCaptions[point.role] || point.label : point.label,
-      unit: point.unit || (point.role === "brightnessSet" && point.control?.rangeConfirmed === true && point.control.min === 0 && point.control.max === 100 ? "%" : ""),
+      unit: point.unit || (point.role === "brightnessSet" && point.control?.rangeConfirmed === true && point.control.min === 0 && point.control.max === 100
+        || point.role === "brightnessStatus" ? "%" : ""),
       command: false, control: null, controlAvailable: false, writeAllowed: false, liveControlAvailable: false,
     };
   }
