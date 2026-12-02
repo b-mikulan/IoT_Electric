@@ -47,6 +47,8 @@ services:
       DASHBOARD_USERS_FILE: "${DASHBOARD_USERS_FILE:-/app/config/dashboard-users.json}"
       DASHBOARD_DB_FILE: "${DASHBOARD_DB_FILE:-/app/config/dashboard.sqlite}"
       DASHBOARD_SECURE_COOKIES: "${DASHBOARD_SECURE_COOKIES:-false}"
+      # "Zapamti me" session length in days; 0 hides the option.
+      DASHBOARD_REMEMBER_DAYS: "${DASHBOARD_REMEMBER_DAYS:-30}"
       TRUST_PROXY: "${DASHBOARD_TRUST_PROXY:-}"
       MIDDLEWARE_URL: "http://middleware:3000"
       MIDDLEWARE_USER: "${MIDDLEWARE_USER:-iot-electric}"

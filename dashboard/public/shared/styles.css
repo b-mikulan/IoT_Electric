@@ -385,6 +385,15 @@ fieldset.form-field select {
   font-weight: 600;
 }
 
+.dashboard-auth-panel .dashboard-auth-remember {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+  font-weight: 400;
+}
+.dashboard-auth-remember input { width: 18px; height: 18px; margin: 0; accent-color: var(--action); }
+
 .dashboard-auth-panel input:not([type="checkbox"]),
 .dashboard-auth-panel select,
 .dashboard-auth-panel button {

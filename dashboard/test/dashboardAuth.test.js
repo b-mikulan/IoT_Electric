@@ -63,7 +63,7 @@ test("dashboard sign-in protects pages, API, live streams and the admin role", a
   assert.equal(operator.headers.get("location"), "/");
   const sessionCookie = operator.headers.get("set-cookie");
   assert.match(sessionCookie, /HttpOnly/);
-  assert.match(sessionCookie, /SameSite=Strict/);
+  assert.match(sessionCookie, /SameSite=Lax/);
   const user = { headers: { cookie: sessionCookie.split(";")[0] } };
   assert.match(await (await request("/", user)).text(), /PLC vrijednosti uživo/);
   assert.equal((await (await request("/api/config", user)).json()).isAdmin, false);
@@ -373,4 +373,39 @@ test("admin manages persistent users and room permissions apply to all dashboard
   assert.equal(deleted.status, 204);
   assert.equal((await restarted("/api/config", restored)).status, 401);
   assert.equal((await login(restarted, "renamed", "updated-personal")).status, 401);
+});
+
+test("Zapamti me gives a 30-day session that renews with use; it is ticked in the app and can be turned off", async (t) => {
+  const env = { DASHBOARD_LOGIN_USER: "operator", DASHBOARD_LOGIN_PASSWORD: "test-operator" };
+  const { request } = await startDashboard(t, env);
+  const browserPage = await (await request("/login")).text();
+  assert.match(browserPage, /name="remember" type="checkbox" value="1">/);
+  const appPage = await (await request("/login", { headers: { "User-Agent": "Mozilla/5.0 IoTElectricApp/0.1" } })).text();
+  assert.match(appPage, /name="remember" type="checkbox" value="1" checked>/);
+
+  assert.match((await login(request, "operator", "test-operator")).headers.get("set-cookie"), /Max-Age=43200/);
+  const remembered = await request("/login", { method: "POST", body: new URLSearchParams({ username: "operator", password: "test-operator", remember: "1" }) });
+  const cookie = remembered.headers.get("set-cookie");
+  assert.match(cookie, /Max-Age=2592000/);
+  const user = { headers: { cookie: cookie.split(";")[0] } };
+
+  const start = Date.now();
+  const at = (days) => t.mock.method(Date, "now", () => start + days * 24 * 60 * 60 * 1000);
+  at(10);
+  const early = await request("/api/config", user);
+  assert.equal(early.status, 200);
+  assert.equal(early.headers.get("set-cookie"), null, "no renewal in the first half");
+  at(20);
+  const renewed = await request("/api/config", user);
+  assert.equal(renewed.status, 200);
+  assert.match(renewed.headers.get("set-cookie"), /Max-Age=2592000/);
+  at(49);
+  assert.equal((await request("/api/config", user)).status, 200, "renewed at day 20, so valid until day 50");
+  at(80);
+  assert.equal((await request("/api/config", user)).status, 401);
+  t.mock.restoreAll();
+
+  const { request: off } = await startDashboard(t, { ...env, DASHBOARD_REMEMBER_DAYS: "0" });
+  assert.doesNotMatch(await (await off("/login")).text(), /name="remember"/);
+  assert.throws(() => createRuntime({ DEMO_MODE: "true", ...env, DASHBOARD_REMEMBER_DAYS: "400" }), /DASHBOARD_REMEMBER_DAYS/);
 });
