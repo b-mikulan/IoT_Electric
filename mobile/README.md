@@ -63,6 +63,11 @@ The **Build Android APK** workflow runs only by hand: GitHub → Actions → Bui
 Android APK → Run workflow, then enter an existing release tag such as `v0.18.0`.
 It tests the shell, builds a signed release APK and attaches it to that release as
 `iot-electric-<tag>.apk`. Running it again for the same tag replaces the file.
+Run the workflow from the default branch and enter the desired app tag in the
+input field. The first successful publication creates the `android-latest`
+release. Later publications refresh its [permanent APK download](https://github.com/b-mikulan/IoT_Electric/releases/download/android-latest/iot-electric.apk)
+when the app version and build number are at least as recent as the published
+APK. The versioned downloads remain available on their respective releases.
 The dashboard itself is loaded from the server, so a new APK is only needed after
 changes in `mobile/`.
 

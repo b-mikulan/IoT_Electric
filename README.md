@@ -1,35 +1,38 @@
 # IoT Electric
 
-IoT Electric contains two small services: a REST middleware for Schneider EcoStruxure Web Services (EWS) and a browser dashboard for live PLC values.
+IoT Electric connects Schneider EcoStruxure Building Operation controllers to a dashboard for live readings, device control, trends and alarms. Operators can use the dashboard in a browser or through the Android app.
+
+**[Download the latest Android APK](https://github.com/b-mikulan/IoT_Electric/releases/download/android-latest/iot-electric.apk)** · [APK v0.18.1](https://github.com/b-mikulan/IoT_Electric/releases/download/v0.18.1/iot-electric-v0.18.1.apk) · [All releases](https://github.com/b-mikulan/IoT_Electric/releases)
+
+Install the APK on your phone, open **Dashboard** and enter the dashboard URL reachable from that phone. The Android publishing workflow updates the latest download link independently of Docker releases. [Android app and publishing guide](mobile/README.md#publishing-the-apk)
 
 ## What runs where
 
 | Service | Folder | Local URL | Purpose |
 | --- | --- | --- | --- |
 | Middleware | `middleware/` | `http://localhost:3000` | Converts EWS/SOAP operations into a REST API |
-| Dashboard | `dashboard/` | `http://localhost:3001` | Polls the middleware and displays live point values |
+| Dashboard | `dashboard/` | `http://localhost:3001` | Serves the UI, enforces room permissions and polls live values |
+| Android app | `mobile/` | Configured dashboard URL | Opens the same dashboard in a Capacitor WebView |
 
 The middleware exposes public health and Swagger pages at `/health` and `/api-docs`. All `/api/*` endpoints require HTTP Basic authentication. Open Swagger and use **Authorize** before trying an API endpoint.
 
 ## Architecture
 
-The dashboard backend holds the middleware credentials and shares one live-value poller across connected browsers. Browser actions use HTTP requests; readings and configuration changes arrive through Server-Sent Events (SSE).
+The dashboard backend holds the middleware credentials and shares one poller across connected clients. The browser and Android app send commands over HTTP and receive readings and configuration updates through Server-Sent Events (SSE).
 
 ```mermaid
 flowchart TD
-    Browser["Browser dashboard"]
+    Browser["Browser or Android WebView"]
     Dashboard["Dashboard backend"]
     Middleware["REST middleware"]
     Controller["EWS controller"]
-    Settings["Point and card configuration"]
-    Metadata["Saved catalog metadata"]
+    Settings["Dashboard SQLite database"]
 
     Browser -->|HTTP requests and commands| Dashboard
     Dashboard -->|SSE readings and updates| Browser
     Dashboard -->|Authenticated REST requests| Middleware
     Middleware <-->|SOAP over HTTPS| Controller
-    Dashboard <-->|Load and save JSON| Settings
-    Metadata -->|Descriptions and room labels| Dashboard
+    Dashboard <-->|Configuration, users and room permissions| Settings
 ```
 
 Live values are cached in dashboard memory. The dashboard stores configuration, user accounts and room permissions in `dashboard.sqlite` on the mounted configuration volume. The separate SQLite building catalog supports offline inventory and export. History and alarms are requested from the controller through the middleware.
@@ -58,26 +61,16 @@ For a large-building inventory independent of the dashboard, use the [offline to
 
 Import its checkpoint into the [SQLite building catalog](tools/building-catalog/README.md) with `npm run catalog -- import`. The catalog stores discovered containers, points, graph links, device groups and recognized functions in a separate database, supports local search and snapshot history, and makes no EWS requests.
 
-```text
-.
-├── middleware/                  # Express app, EWS client, API routes and OpenAPI document
-├── dashboard/                   # Independent PLC widget service and browser UI
-├── catalog/                     # SQLite building catalog, topology import and read/search layer
-├── test/                        # Middleware tests
-├── scripts/                     # Repository maintenance helpers
-├── tools/
-│   ├── building-catalog/        # Offline catalog import and search CLI
-│   ├── ews-topology/            # Resumable Python topology mapper with JSON/CSV exports
-│   ├── gpa-translator/           # Gira project name/status translator and review UI
-│   └── knx-extractor/            # KNX project extraction utility and legacy fixtures
-├── projects/                    # Ignored local GPA/KNX input projects
-├── output/                      # Ignored generated files, grouped by tool
-├── docs/local/                  # Ignored local guides
-├── .github/workflows/           # Test and Docker image automation
-├── Dockerfile                   # Middleware image
-├── docker-compose.yml           # Local/test build
-└── docker-compose.portainer.yml # Deployment with published images
-```
+| Directory | Contents |
+| --- | --- |
+| [middleware/](middleware/) | REST routes, EWS client and Swagger API definition |
+| [dashboard/](dashboard/README.md) | Dashboard backend, browser UI, SQLite storage and dashboard tests |
+| [mobile/](mobile/README.md) | Capacitor Android project, app shell and build instructions |
+| [catalog/](catalog/) | Offline SQLite building inventory and topology imports |
+| [tools/](tools/) | Building catalog CLI, EWS mapper, Cudy MAC tables, GPA translation, KNX extraction, widget grouping, deployment helpers and dashboard guide |
+| [docs/](docs/) | Dashboard user guide, device cards, UI conventions and known issues |
+| [test/](test/) and [scripts/](scripts/) | Middleware and tool tests, plus maintenance helpers |
+| [.github/workflows/](.github/workflows/) | CI checks, tagged Docker image publishing and manual signed APK builds |
 
 Local `.env`, `projects/`, `docs/local/`, `*.knxproj`, `output/`, and dependency folders are intentionally ignored. They contain credentials, local project data, generated files, or installed packages and should not be committed.
 
@@ -91,22 +84,15 @@ Local project inputs are organized as follows:
 - `output/knx-extractor/`: extracted KNX XML and settings.
 - `docs/local/UPUTE.html`: local setup and release guide.
 
-See [tools/gpa-translator/README.md](tools/gpa-translator/README.md) for the GPA tool.
+For GPA projects, see the [translation and review guide](tools/gpa-translator/README.md). The [R1 updater](tools/gpa-translator/r1_updater/README.md) also checks and repairs fan-coil, floor-heating and door-status widgets in offline archives.
 
 For new Portainer instances, see [Docker images and Portainer](#docker-images-and-portainer). The optional [tools/stack-setup/README.md](tools/stack-setup/README.md) helper prepares an instance folder for the Docker Compose CLI.
 
 ## Start locally with Docker
 
 1. Copy `.env.example` to `.env`.
-2. Install the local development and test dependencies:
-
-   ```sh
-   npm ci
-   npm ci --prefix dashboard
-   ```
-
-3. Choose the middleware credentials. With Docker Compose you can leave `MIDDLEWARE_USER` and `MIDDLEWARE_PASSWORD_HASH` out of `.env`: the middleware then generates a password for `iot-electric` in the `middleware-credentials` volume, as in the Portainer stack. For your own credentials, or for `npm start` without Docker, run `npm run auth:generate`, put the generated `MIDDLEWARE_USER` and `MIDDLEWARE_PASSWORD_HASH` in `.env` and the plaintext password in `DASHBOARD_MIDDLEWARE_PASSWORD`. Save that password in a password manager; it cannot be recovered from the hash.
-4. Add the controller connection:
+2. Choose the middleware credentials. With Docker Compose you can leave `MIDDLEWARE_USER` and `MIDDLEWARE_PASSWORD_HASH` out of `.env`: the middleware then generates a password for `iot-electric` in the `middleware-credentials` volume, as in the Portainer stack. For your own credentials, or for `npm start` without Docker, run `npm run auth:generate`, put the generated `MIDDLEWARE_USER` and `MIDDLEWARE_PASSWORD_HASH` in `.env` and the plaintext password in `DASHBOARD_MIDDLEWARE_PASSWORD`. Save that password in a password manager; it cannot be recovered from the hash.
+3. Add the controller connection:
 
    ```env
    EWS_URL=https://controller.example/EcoStruxure/DataExchange
@@ -114,13 +100,13 @@ For new Portainer instances, see [Docker images and Portainer](#docker-images-an
    EWS_PASSWORD=controller_password
    ```
 
-5. Add your [dashboard account credentials](dashboard/README.md#dashboard-accounts) to `.env`, then start both services:
+4. Add your [dashboard account credentials](dashboard/README.md#dashboard-accounts) to `.env`, then start both services:
 
    ```sh
    docker compose up --build
    ```
 
-Open `http://localhost:3000/api-docs` for the API or `http://localhost:3001` for the dashboard. Demo mode is enabled by default. See the [dashboard storage and migration instructions](dashboard/README.md#dashboard-storage) to carry over existing settings.
+Open `http://localhost:3000/api-docs` for the API or `http://localhost:3001` for the dashboard. The base local Compose file defaults to demo mode. Check `DASHBOARD_DEMO_MODE` and any Compose override to see which mode your installation uses. See the [dashboard storage and migration instructions](dashboard/README.md#dashboard-storage) to carry over existing settings.
 
 Each service uses its own credentials:
 
@@ -132,11 +118,14 @@ The dashboard needs the middleware's plaintext password because it is an API cli
 
 ## Useful commands
 
+For local Node.js development and tests, use Node.js 24+ and install dependencies with `npm ci` and `npm ci --prefix dashboard`. Docker installs its own dependencies during the build.
+
 | Command | Purpose |
 | --- | --- |
 | `npm start` | Start the middleware |
 | `npm run dev` | Start the middleware with file watching |
-| `npm test` | Run middleware, tool, and dashboard tests |
+| `npm test` | Run the middleware, Node.js tool, dashboard and mobile shell tests |
+| `npm run test:mobile` | Run the Android shell JavaScript tests |
 | `npm run test:middleware` | Run only middleware tests |
 | `npm run test:tools` | Run only development-tool tests |
 | `npm run test:dashboard` | Run only dashboard tests |
@@ -149,7 +138,7 @@ For a non-Docker dashboard preview, install its dependencies with `npm ci --pref
 
 ## Docker images and Portainer
 
-GitHub Actions tests the repository and builds both images:
+CI runs the Node.js suites, the Python topology mapper tests and Compose validation. The Docker release workflow publishes these two images:
 
 - `ghcr.io/b-mikulan/iot-electric`
 - `ghcr.io/b-mikulan/iot-electric-dashboard`

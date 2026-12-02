@@ -10,7 +10,8 @@ on:
         required: true
 
 concurrency:
-  group: android-apk-${{ inputs.tag }}
+  group: android-apk-publish
+  queue: max
 
 permissions:
   contents: write
@@ -82,3 +83,76 @@ jobs:
           apk="$RUNNER_TEMP/iot-electric-$TAG.apk"
           cp mobile/android/app/build/outputs/apk/release/app-release.apk "$apk"
           gh release upload "$TAG" "$apk" --clobber
+
+      - name: Update the permanent Android download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import json
+          import os
+          import shutil
+          import subprocess
+          from pathlib import Path
+
+          def gh(*args):
+              return subprocess.check_output(["gh", *args], text=True).strip()
+
+          tag = os.environ["TAG"]
+          run = int(os.environ["GITHUB_RUN_NUMBER"])
+          label = f"{tag} build {run}"
+          alias = "android-latest"
+          name = "iot-electric.apk"
+          repo = os.environ["GITHUB_REPOSITORY"]
+          apk = Path(os.environ["RUNNER_TEMP"]) / f"iot-electric-{tag}.apk"
+          stable = apk.with_name(name)
+          api = f"repos/{repo}/releases"
+
+          if subprocess.run(["gh", "release", "view", alias], stdout=subprocess.DEVNULL).returncode:
+              shutil.copyfile(apk, stable)
+              commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+              gh("release", "create", alias, f"{stable}#{label}", "--target", commit, "--latest=false",
+                 "--title", "Latest Android APK", "--notes", "Signed Android app. The download label shows the release version and build number.")
+          else:
+              def assets():
+                  release = json.loads(gh("api", f"{api}/tags/{alias}"))
+                  return {asset["name"]: asset for asset in release["assets"]}
+
+              def rename(asset, new_name):
+                  gh("api", "-X", "PATCH", f"{api}/assets/{asset['id']}", "-f", f"name={new_name}", "--silent")
+
+              def remove(asset):
+                  gh("api", "-X", "DELETE", f"{api}/assets/{asset['id']}", "--silent")
+
+              files = assets()
+              current = files.get(name)
+              previous = files.get("previous.apk")
+              if previous:
+                  if current:
+                      remove(previous)
+                  else:
+                      rename(previous, name)
+                      current = previous
+
+              if current:
+                  old_tag, old_run = current["label"].split(" build ")
+                  version = lambda t: tuple(map(int, t.removeprefix("v").split(".")))
+                  if version(tag) < version(old_tag) or run < int(old_run):
+                      print(f"Keeping {current['label']} at the permanent link.")
+                      raise SystemExit(0)
+
+              # Upload first so a failed transfer leaves the published APK in place.
+              staged = apk.with_name("incoming.apk")
+              shutil.copyfile(apk, staged)
+              gh("release", "upload", alias, f"{staged}#{label}", "--clobber")
+              incoming = assets()[staged.name]
+              if current:
+                  rename(current, "previous.apk")
+              try:
+                  rename(incoming, name)
+              except subprocess.CalledProcessError:
+                  if current:
+                      rename(current, name)
+                  raise
+              if current:
+                  remove(current)
