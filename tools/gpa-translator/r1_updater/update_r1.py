@@ -2,10 +2,8 @@
 
 import argparse
 import getpass
-import os
 from pathlib import Path
 import sys
-from tempfile import TemporaryDirectory
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -14,7 +12,7 @@ if __name__ == "__main__" and not __package__:
 
 from r1_updater.logic import update_logic
 from r1_updater.project import Project, field, one, require, set_user_password, update_users, update_widgets
-from gpa_translator.translate import read_archive, write_archive
+from gpa_translator.translate import read_archive, save_new_archive as save
 
 
 def update(files):
@@ -31,18 +29,6 @@ def update(files):
     promoted, deleted = update_users(project)
     project.check_removed()
     return widgets, rewired, outputs, promoted, deleted
-
-
-def save(output, files):
-    # Publish only a completely written, verified archive, without replacing
-    # an original or an output created concurrently.
-    with TemporaryDirectory(dir=output.parent) as tmp:
-        staged = Path(tmp) / "project.gpa"
-        write_archive(staged, files, [])
-        if os.name == "nt":
-            staged.rename(output)
-        else:
-            os.link(staged, output)
 
 
 def process_project(source, output, passwords):

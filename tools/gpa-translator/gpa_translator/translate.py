@@ -6,9 +6,11 @@ import argparse
 from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass, replace
 import json
+import os
 from pathlib import Path
 import re
 import sys
+from tempfile import TemporaryDirectory
 import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape
 import zipfile
@@ -259,6 +261,17 @@ def write_archive(path: Path, files: dict[str, bytes], proposals: list[Proposal]
             if archive.read(name) != content:
                 raise ValueError(f"Provjera sadržaja nije uspjela: {name}")
     return len(changes)
+
+
+def save_new_archive(output: Path, files: dict[str, bytes]) -> None:
+    """Publish a verified GPA without replacing an existing or concurrently created file."""
+    with TemporaryDirectory(dir=output.parent) as tmp:
+        staged = Path(tmp) / "project.gpa"
+        write_archive(staged, files, [])
+        if os.name == "nt":
+            staged.rename(output)
+        else:
+            os.link(staged, output)
 
 
 def main() -> int:

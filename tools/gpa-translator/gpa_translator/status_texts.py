@@ -273,6 +273,13 @@ def replace_parameter_text(
     An empty self-closing element is expanded only when necessary. Namespace
     prefixes, attributes, whitespace, comments and other parameters stay intact.
     """
+    return replace_parameter_value(raw, parameter_id, expected, new, parameter_set, text_only=True)
+
+
+def replace_parameter_value(
+    raw: bytes, parameter_id: str, expected: str, new: str, parameter_set: str = "Visu", *, text_only: bool = False,
+) -> bytes:
+    """Replace a scalar channel-view parameter without reserializing its XML."""
     validate_status_text(new)
     try:
         raw.decode("utf-8-sig")
@@ -280,9 +287,9 @@ def replace_parameter_text(
         raise ValueError("Podržan je samo UTF-8 XML projekt.") from error
     root = ET.fromstring(raw)
     matches = _parameter_nodes(root, parameter_id, parameter_set)
-    if (root.tag != NS + "ChannelView" or len(matches) != 1
-            or matches[0].tag not in FIELDS or matches[0].get("type") != "string"
-            or len(matches[0])):
+    if root.tag != NS + "ChannelView" or len(matches) != 1 or len(matches[0]):
+        raise ValueError(f"Očekuje se jedan skalarni parametar: {parameter_id}")
+    if text_only and (matches[0].tag not in FIELDS or matches[0].get("type") != "string"):
         raise ValueError(f"Očekuje se jedan postojeći tekstualni parametar: {parameter_id}")
     if (matches[0].text or "") != expected:
         raise ValueError(f"Izvorni tekst parametra se promijenio: {parameter_id}")

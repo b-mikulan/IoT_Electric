@@ -33,6 +33,29 @@ Kod neočekivane strukture (primjerice nedostaje stranica ili se XML i JSON veze
 
 Skripta uređuje aktivnu konfiguraciju. Povijesne snimke puštanja u pogon i spremljenu GPA procjenu potrošnje memorije ostavlja kakve su bile. Za provjeru u GPA-u uvezite novu arhivu, otvorite `Facade Lights` i provjerite spoj do svake predviđene svjetiljke.
 
+## Provjera i popravak AC, FH i E1 widgeta
+
+`tester.py` je zasebna naredba za klime, podno grijanje i status vrata. Iz korijena repozitorija:
+
+```powershell
+python tools/gpa-translator/r1_updater/tester.py "stan.gpa"
+python tools/gpa-translator/r1_updater/tester.py "ulaz" --only-fixes --report "pregled.txt"
+python tools/gpa-translator/r1_updater/tester.py "stan.gpa" --output "stan-popravljen.gpa"
+python tools/gpa-translator/r1_updater/tester.py "ulaz" --output "izlaz" --report "pregled.txt"
+```
+
+Opcija `--only-fixes` filtrira ispis u konzoli i datoteci. Prikazuje odstupanja po projektu, greške i završni sažetak. Bez opcije `--output` provjera samo čita GPA projekte.
+
+Uz `--datapoint BR1 BR2 WC` tester ispisuje interne i KNX točke čiji prikazani naziv počinje jednom od zadanih oznaka. Možeš navesti i jednu oznaku ili ponoviti opciju. Naziv s razmacima stavi u navodnike, npr. `--datapoint "BR1 NightMode Enable"`. Tester čita `DefaultValueInit` (Initial value), `DefaultValue` i `SaveValue` (Keep value). Svaku pronađenu točku ispisuje jednom, a za svaku oznaku bez rezultata navodi da nema odgovarajuće točke u projektu. Taj se pregled prikazuje i uz `--only-fixes`.
+
+Klime dobivaju prikaz tri brzine, granice 16–30 °C i korak od 0,5 °C. Vertikala sobnih klima ima četiri stupnja (1–4), Stop 0 i Move 255. Naziv AC1 ili AC1.x te boravak, kuhinja i blagovaonica izuzeti su od promjene vertikale. Za preimenovane klime skripta provjerava i naziv povezane KNX točke prekidača.
+
+FH widgeti dobivaju granice 16–30 °C, korak od 0,5 °C, prikaz zadane temperature (`Setpoint`), status `Mode` i rad `Heating`. Skripta povezuje `Set-Point` s FHx Setpoint i `OnOff` s FHx Enable na uređaju widgeta. Za prevedeni naziv bez broja koristi senzor `Current` i FH stranicu logike za identifikaciju zone. E1 vezan na `E1Status` dobiva Orange / „Vrata otvorena” za On i Grey / „Vrata zatvorena” za Off u hrvatskim i engleskim projektima.
+
+Na stranici `Notifications` (ili `Obavijesti`) skripta prati KNX ulaz `E1Status` do ulaza `Input` bloka `On/off delay`. U XML-u editora i izvršnom grafu postavlja `OnDelayBy` na `00:02:00`. Postojeći `OffDelayBy` se zadržava. Projekt bez logičkih stranica dobiva oznaku `[PRESKOČENO]` za tu provjeru. Nejednoznačna veza ili neslaganje editora i izvršnog grafa prijavljuje se kao greška prije spremanja projekta.
+
+Svaki red dijagnostike navodi widget ili blok, polje te spremljenu vrijednost ili promjenu. Bez `--output` skripta prikazuje prijedloge. Uz `--output` oznaku popravka prikazuje nakon spremanja. Bez `--report` dijagnostika ide u konzolu. Postojeće izlaze čuva, a kod greške prikazuje razlog i nastavlja sa sljedećim projektom.
+
 ## Testovi
 
 ```powershell

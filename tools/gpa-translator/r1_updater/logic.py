@@ -18,13 +18,14 @@ def json_bytes(obj):
     return json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
-def load_graph(project, page):
+def load_graph(project, page, node_id=None):
     files = project.files
     logic = page.split("/logicpages/")[0]
     app = logic.split("/logic/")[0]
     device = field(project.xml(page), "DeviceId")
+    name = field(project.xml(page), "LogicPageName")
     tile = one((project.xml(p) for p in project.children(logic + "/devicetiles")
-                if field(project.xml(p), "DeviceId") == device), "Uređaj stranice Facade Lights")
+                if field(project.xml(p), "DeviceId") == device), f"Uređaj stranice {name}")
     manifest_path = app + "/roots/$" + field(tile, "TableOfContents") + ".bin"
     manifest = json.loads(files[manifest_path])
     matches = []
@@ -36,12 +37,14 @@ def load_graph(project, page):
         pages = json.loads(raw)
         for graph in pages:
             if graph["PageId"] == uid(page):
+                if node_id is not None and not any(n["Id"] == node_id for n in graph["Nodes"]):
+                    continue
                 require(entry["IsActive"] is True and field(project.xml(page), "IsActive") == "True",
-                        "Stranica Facade Lights nije aktivna u oba zapisa.")
-                require(len(pages) == 1 and graph["PageName"] == field(project.xml(page), "LogicPageName")
-                        and entry["Hash"] == digest(raw), "Neusklađen JSON graf ili SHA-1 za Facade Lights.")
+                        f"Stranica {name} nije aktivna u oba zapisa.")
+                require(len(pages) == 1 and graph["PageName"] == name
+                        and entry["Hash"] == digest(raw), f"Neusklađen JSON graf ili SHA-1 za {name}.")
                 matches.append((manifest_path, manifest, entry, path, graph))
-    return one(matches, "JSON graf Facade Lights u manifestu uređaja")
+    return one(matches, f"JSON graf {name} u manifestu uređaja")
 
 
 def route(project, edge_path, start, source):
@@ -146,6 +149,11 @@ def update_logic(project, page, mode_point):
             src = send
         if src in new_indices and dst in new_indices:
             graph["Connections"].append(dict(c, SrcNode=new_indices[src], TgtNode=new_indices[dst]))
+    save_graph(project, page, manifest_path, manifest, entry, path, graph)
+    return True, len(outputs)
+
+
+def save_graph(project, page, manifest_path, manifest, entry, path, graph):
     raw = json_bytes([graph])
     entry["Hash"] = digest(raw)
     entry["Uri"] = "files/$" + str(uuid5(UUID(uid(page)), entry["Hash"]))
@@ -155,4 +163,3 @@ def update_logic(project, page, mode_point):
     project.files[manifest_path] = json_bytes(manifest)
     del project.files[path]
     project.removed.add(uid(path[:-4]))
-    return True, len(outputs)

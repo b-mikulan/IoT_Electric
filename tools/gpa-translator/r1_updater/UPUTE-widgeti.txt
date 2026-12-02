@@ -1,0 +1,39 @@
+Raspakiraj ZIP i otvori PowerShell u mapi s datotekom tester.py.
+Potreban je Python 3.10 ili noviji. U mapu ulaz stavi svoje .gpa datoteke.
+
+# Pregled u konzoli
+python tester.py ulaz
+
+# Uključi početne vrijednosti i Keep value za BR1 uz popis odstupanja
+python tester.py ulaz --datapoint BR1 --only-fixes --report pregled-br1.txt
+
+# Više oznaka odjednom
+python tester.py ulaz --datapoint BR1 BR2 WC --only-fixes
+
+# Pojedinačne nazive s razmacima stavi u navodnike
+python tester.py "ulaz/stan.gpa" --datapoint "BR1 NightMode Enable" "BR2 SensorMode Enable" --only-fixes
+
+# Samo stavke za popravak i greške (cijela mapa ili jedan projekt)
+python tester.py ulaz --only-fixes
+python tester.py "ulaz/stan.gpa" --only-fixes
+
+# Isti pregled u novoj tekstualnoj datoteci
+python tester.py ulaz --only-fixes --report pregled.txt
+
+# Popravi sve projekte i prikaži dijagnostiku u konzoli
+python tester.py ulaz --output izlaz
+
+# Alternativa: popravi projekte i spremi dijagnostiku u novu tekstualnu datoteku
+python tester.py ulaz --output izlaz --report pregled.txt
+
+# Jedan projekt (zamijeni stan.gpa imenom svoje datoteke)
+python tester.py "ulaz/stan.gpa" --output "stan-popravljen.gpa" --report "stan-pregled.txt"
+
+--report možeš koristiti i samo za pregled. Za svako pokretanje koje sprema
+rezultate odaberi slobodna izlazna imena. [OK] znači da vrijednost već odgovara,
+[ZA POPRAVAK] prikazuje prijedlog, a [POPRAVLJENO] promjenu u spremljenom GPA-u.
+[PRESKOČENO] označava izuzetu vertikalu klime ili projekt bez logičkih stranica.
+[GREŠKA] navodi projekt i razlog.
+
+U logici Notifications skripta postavlja OnDelayBy na 2 minute za blok
+On/off delay spojen na E1 Status. OffDelayBy zadržava postojeću vrijednost.
