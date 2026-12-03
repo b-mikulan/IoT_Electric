@@ -56,7 +56,23 @@ Na stranici `Notifications` (ili `Obavijesti`) skripta prati KNX ulaz `E1Status`
 
 Svaki red dijagnostike navodi widget ili blok, polje te spremljenu vrijednost ili promjenu. Bez `--output` skripta prikazuje prijedloge. Uz `--output` oznaku popravka prikazuje nakon spremanja. Bez `--report` dijagnostika ide u konzolu. Postojeće izlaze čuva, a kod greške prikazuje razlog i nastavlja sa sljedećim projektom.
 
-## Testovi
+## Grafički tester i parcijalni popravci
+
+Pokreni `python tools/gpa-translator/r1_updater/tester_gui.py` ili u prijenosnom paketu dvoklikni `GPA Tester.pyw`. GUI koristi Tkinter iz standardne instalacije Pythona. Odaberi projekt ili mapu, zatim skupine za pregled. Klik na grupu, pravilo ili nalaz odabire izmjene za spremanje. Strelica otvara grupu. Sve stavke u početku su neoznačene. Izlazna mapa dobiva odabrane projekte i tekstualni izvještaj. Prije spremanja tester ponovo čita izvor i provjerava odabrane vrijednosti.
+
+GUI i terminal učitavaju `pravila.json`. Opcija `--rules moja-pravila.json` učitava drugi profil, a `--group FH --group G1` ograničava obradu na te grupe. Projektna mapa obrađuje se rekurzivno. Odaberi izlaz izvan nje. Na primjer, `ulaz/C1/stan.gpa` postaje `izlaz/C1/stan.gpa`.
+
+U JSON-u promijeni vrijednost ili dodaj postojeći skalarni GPA parametar pod `AC`, `AC-room` (sobne klime), `FH` ili `E1`. Ime je završni dio GPA ID-a parametra, a vrijednost je tekst kako ga zapisuje GPA. Uklanjanje ključa isključuje to pravilo. Posebne obrade veza, logičkog grafa i prepoznavanja modela uređaja implementirane su u Pythonu. G1 provjerava `DeviceParameters / Visu / FloorCall.Melody` i postavlja vrijednost `2` za modele `GIG1LXKXIP` i `GIGC02LXIP`.
+
+Za datapointove se ciljno stanje zadaje po **točnom prikazanom nazivu**. Primjer samostalnog profila koji postavlja samo Keep value na jednoj točki:
+
+```json
+{"Datapoints": {"BR1 NightMode Enable": {"SaveValue": "true"}}}
+```
+
+U istom objektu mogu se zadati `DefaultValueInit` (`none` ili `defaultvalue`) i binarni `DefaultValue` (`0` ili `1`). Pri prelasku s prazne zadane vrijednosti na `defaultvalue` označi i novu zadanu vrijednost. Izostavljena polja se zadržavaju. Opcija `--datapoint` i dalje služi za informativnu pretragu po početku naziva. U GUI-u „Postavke točke…” postavlja ove ciljeve za trenutni pregled, a „Spremi pravila kao…” sprema ih za ponovnu uporabu.
+
+## Pokretanje testova
 
 ```powershell
 python -B -m unittest discover -s tools/gpa-translator/r1_updater/tests -t tools/gpa-translator

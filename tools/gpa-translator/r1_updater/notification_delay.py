@@ -11,7 +11,7 @@ EVENT = "LogicModule.Nodes.DatapointEvent"
 DELAY = "LogicModule.Nodes.OnOffDelay"
 
 
-def repair_notification_delay(project):
+def repair_notification_delay(project, wanted=ON_DELAY):
     pages = [k[:-4] for k in project.files if k.endswith(".xml") and k.rsplit("/", 2)[-2] == "logicpages"]
     if not pages:
         return None
@@ -54,12 +54,12 @@ def repair_notification_delay(project):
     require(wire["SrcNode"] == str(by_id[source]) and wire["SrcPort"] == "Output"
             and all(e["TgtPort"] != "OnDelayBy" for e in incoming),
             "Notifications: izvršna veza E1 timera razlikuje se od XML-a.")
-    if before != ON_DELAY:
+    if before != wanted:
         path = f"{page}/logicnodes/${timer}.xml"
         pattern = rb'(<conf:Parameter\b(?=[^>]*\sName="OnDelayBy")[^>]*?\sValue=")' + re.escape(before.encode()) + b'"'
-        raw, count = re.subn(pattern, lambda m: m[1] + ON_DELAY.encode() + b'"', project.files[path])
+        raw, count = re.subn(pattern, lambda m: m[1] + wanted.encode() + b'"', project.files[path])
         require(count == 1, "Notifications: neprepoznat XML zapis OnDelayBy.")
         project.files[path] = raw
-        block["Config"]["OnDelayBy"] = ON_DELAY
+        block["Config"]["OnDelayBy"] = wanted
         save_graph(project, page, *record)
     return before

@@ -10,22 +10,14 @@ import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape
 
 from gpa_translator.status_texts import replace_parameter_value
-from .notification_delay import ON_DELAY, repair_notification_delay
+from .notification_delay import repair_notification_delay
+from .rule_config import GROUPS, group, load_rules
 from .project import NS, Project, field, one, require, uid, xml_field
 
 
 AC = "de.gira.schema.channels.KNX.FanCoil"
 FH = "de.gira.schema.channels.KNX.HeatingCoolingSwitchable"
 BINARY = "de.gira.schema.channels.Binary"
-RANGE = {"SetPointRangeMin": "16", "SetPointRangeMax": "30"}
-FAN = {"ShowFanSpeedLevel": "True", "FanSpeedLevel": "3", **RANGE,"StepSize":"0.5"}
-VERTICAL = {
-    "ShowFanUpDownLevel": "True", "ShowFanUpDownStopMove": "True", "FanUpDownLevel": "4",
-    "FanUpDownLevelStop": "0", "FanUpDownLevelMove": "255",
-    **{f"FanUpDownLevel{i}": str(i) for i in range(1, 5)},
-}
-HEATING = {**RANGE, "StepSize":"0.5","TileViewTemperature": "Setpoint", "StatusType": "Mode", "HeatCool": "Heating"}
-DOOR = {"OnColor": "Orange", "OffColor": "Grey", "OnText": "Vrata otvorena", "OffText": "Vrata zatvorena"}
 
 
 @dataclass(frozen=True)
@@ -34,33 +26,53 @@ class Check:
     setting: str
     old: str
     wanted: str
+    entity: str = ""
+    rule: str = ""
+
+    @property
+    def key(self):
+        return self.entity, self.rule
 
     @property
     def changed(self):
         return self.old != self.wanted
 
 
-def set_parameters(p, widget, label, prefix, settings, checks):
-    nodes = p.xml(widget).findall(f"{NS}FunctionParameters[@ParameterSet='Visu']/*")
+def set_parameters(p, widget, label, prefix, settings, checks, section="", device=False):
+    if not settings:
+        return
+    container = "DeviceParameters" if device else "FunctionParameters"
+    nodes = p.xml(widget).findall(f"{NS}{container}[@ParameterSet='Visu']/*")
     for key, wanted in settings.items():
-        parameter = prefix + "." + key
+        parameter = f"{prefix}.{key}" if prefix else key
         node = one((x for x in nodes if x.get("id") == parameter), parameter)
         old = node.text or ""
         value_type = node.get("type")
+        require(value_type in ("enum", "float", "integer", "bool", "string"),
+                f"{parameter}: nepodržan tip parametra {value_type}.")
         if value_type == "enum":
             require(wanted in node.get("values", "").split(";"), f"{parameter}: nepodržana opcija {wanted}.")
         equivalent = old == wanted
         if value_type in ("float", "integer"):
             try:
-                equivalent = Decimal(old) == Decimal(wanted)
+                value = Decimal(wanted)
+                require(value.is_finite() and (value_type != "integer" or value == value.to_integral_value()),
+                        f"{parameter}: neispravan broj {wanted}.")
+                for bound in ("min", "max"):
+                    if node.get(bound):
+                        limit = Decimal(node.get(bound))
+                        require(value >= limit if bound == "min" else value <= limit,
+                                f"{parameter}: {wanted} izvan granice {bound}={limit}.")
+                equivalent = Decimal(old) == value
             except InvalidOperation as exc:
                 raise ValueError(f"{parameter}: neispravna brojčana vrijednost {old!r}.") from exc
         elif value_type == "bool":
+            require(wanted.lower() in ("true", "false"), f"{parameter}: očekuje se True ili False.")
             equivalent = old.lower() == wanted.lower()
         if not equivalent:
             path = widget + ".xml"
-            p.files[path] = replace_parameter_value(p.files[path], parameter, old, wanted)
-        checks.append(Check(label, parameter, old, old if equivalent else wanted))
+            p.files[path] = replace_parameter_value(p.files[path], parameter, old, wanted, device=device)
+        checks.append(Check(label, parameter, old, old if equivalent else wanted, widget, f"{section}.{key}"))
 
 
 def pin(p, widget, logical_name):
@@ -154,7 +166,7 @@ def bind(p, slot, target, label, checks):
     wanted_name = field(p.xml(target), "EntityName")
     if old and old != target and old_name == wanted_name:
         old_name += f" [{uid(old)}]"
-    checks.append(Check(label, slot_name, old_name, wanted_name))
+    checks.append(Check(label, slot_name, old_name, wanted_name, slot, f"FH.{slot_name}"))
     if old == target:
         return
     if old:
@@ -191,17 +203,81 @@ def fh_targets(p):
     return targets
 
 
-def repair(files):
+def datapoint_rules(p, rules, selected, checks, notes):
+    names = {name.casefold(): name for name in rules}
+    found = set()
+    for path in p.files:
+        if not path.endswith(".xml") or path.rsplit("/", 2)[-2] not in ("internaldatapoints", "knxdatapoints"):
+            continue
+        entity = path[:-4]
+        node = p.xml(entity)
+        name = names.get(field(node, "EntityName").strip().casefold())
+        if name is None:
+            continue
+        require(name not in found, f"Datapoints: više točaka ima naziv {name!r}.")
+        found.add(name)
+        changes = {}
+        for key, wanted in rules[name].items():
+            rule = "Datapoints." + key
+            if selected is not None and (entity, rule) not in selected:
+                continue
+            old = one(node.findall(NS + key), f"{name}: {key}").text or ""
+            checks.append(Check(name, key, old, wanted, entity, rule))
+            if old != wanted:
+                changes[key] = (old, wanted)
+        if not changes:
+            continue
+        if "DefaultValue" in changes:
+            require(field(node, "ValueTypeUrn").endswith(".Binary") and changes["DefaultValue"][1] in ("", "0", "1"),
+                    f"{name}: podržane zadane vrijednosti su 0 i 1 za binarne točke ili prazno polje.")
+        initial = changes.get("DefaultValueInit", (None, field(node, "DefaultValueInit")))[1]
+        default = changes.get("DefaultValue", (None, field(node, "DefaultValue")))[1]
+        require(initial != "defaultvalue" or default != "", f"{name}: početna vrijednost Default traži i zadanu vrijednost.")
+        raw = p.files[path]
+        for key, (old, wanted) in changes.items():
+            if not old:
+                raw = re.sub(fr"<conf:{key}\s*/>".encode(), f"<conf:{key}></conf:{key}>".encode(), raw)
+            raw = xml_field(raw, key, escape(old), escape(wanted))
+        p.files[path] = raw
+    for name in rules:
+        if name not in found:
+            notes.append(f"Datapoints | {name}: nema odgovarajuće točke.")
+
+
+def repair(files, config=None, groups=None, selected=None):
+    config = load_rules() if config is None else config
+    groups = set(GROUPS if groups is None else groups)
+    rules = {section: settings for section, settings in config.items() if group(section) in groups}
+    selected_rules = None if selected is None else {rule for _, rule in selected}
+
+    def settings(section, entity=None):
+        prefix = group(section) + "."
+        return {key: value for key, value in rules.get(section, {}).items()
+                if selected is None or (prefix + key in selected_rules and
+                    (entity is None or (entity, prefix + key) in selected))}
+
     p = Project(files)
-    targets = fh_targets(p)
+    targets = fh_targets(p) if settings("FH-links") else {}
     checks, notes = [], []
-    for w in p.children(p.base + "/channelviews"):
+    kinds = set()
+    selected_widgets = None if selected is None else {entity.split("/datapointviews/")[0] for entity, _ in selected}
+    if settings("AC") or settings("AC-room"):
+        kinds.add(AC)
+    if settings("FH") or settings("FH-links"):
+        kinds.add(FH)
+    if settings("E1"):
+        kinds.add(BINARY)
+    for w in (p.children(p.base + "/channelviews") if kinds else []):
+        if selected_widgets is not None and w not in selected_widgets:
+            continue
         widget = p.xml(w)
         name, kind = field(widget, "EntityName"), field(widget, "ChannelTypeUrn")
-        if kind not in (AC, FH, BINARY):
+        if kind not in kinds:
             continue
         try:
             if kind == BINARY:
+                if not settings("E1", w):
+                    continue
                 named_e1 = name.strip().casefold() in {"e1", "vrata status"}
                 slots = [s for s in p.children(w + "/datapointviews") if field(p.xml(s), "LogicalName") == "Binary"]
                 if not named_e1 and not any(field(p.xml(s), "DataPointUrn").endswith(":E1Status") for s in slots):
@@ -211,13 +287,15 @@ def repair(files):
                 dest = p.target(one(p.links(slot, "knxdatapoints"), "KNX veza E1"), slot)
                 require(urn.endswith(":E1Status") and field(p.xml(dest), "LogicalName") == "E1Status",
                         "Nepodudarna točka E1Status.")
-                set_parameters(p, w, name, "BinaryStatus", DOOR, checks)
+                set_parameters(p, w, name, "BinaryStatus", settings("E1", w), checks, "E1")
                 continue
             room = p.target(one(p.links(w, "locations"), "Prostorija widgeta"), w)
             room_name = field(p.xml(room), "EntityName")
             label = f"{name} ({room_name})"
             if kind == AC:
-                set_parameters(p, w, label, "KNX.FanCoil", FAN, checks)
+                set_parameters(p, w, label, "KNX.FanCoil", settings("AC", w), checks, "AC")
+                if not settings("AC-room", w):
+                    continue
                 skip_vertical = vertical_exempt(name, room_name)
                 if not skip_vertical and not re.match(r"^AC\s*\d+", name, re.I):
                     switch = pin(p, w, "OnOff")
@@ -227,19 +305,44 @@ def repair(files):
                 if skip_vertical:
                     notes.append(f"{label} | vertikalno usmjeravanje: izuzeto")
                 else:
-                    set_parameters(p, w, label, "KNX.FanCoil", VERTICAL, checks)
+                    set_parameters(p, w, label, "KNX.FanCoil", settings("AC-room", w), checks, "AC")
             elif kind == FH:
-                zone = fh_number(p, w, name)
-                device = p.target(one(p.links(w, "devices"), "Uređaj FH widgeta"), w)
-                set_parameters(p, w, label, "KNX.Heating", HEATING, checks)
-                for slot_name, suffix in (("Set-Point", "setpoint"), ("OnOff", "enable")):
-                    target = one(targets[device, zone, suffix], f"Odredište FH{zone} {suffix}")
-                    bind(p, pin(p, w, slot_name), target, label, checks)
+                set_parameters(p, w, label, "KNX.Heating", settings("FH", w), checks, "FH")
+                links = {}
+                for slot_name, suffix in settings("FH-links").items():
+                    slot = pin(p, w, slot_name)
+                    if selected is None or (slot, f"FH.{slot_name}") in selected:
+                        links[slot] = suffix.lower()
+                if links:
+                    zone = fh_number(p, w, name)
+                    device = p.target(one(p.links(w, "devices"), "Uređaj FH widgeta"), w)
+                    for slot, suffix in links.items():
+                        target = one(targets[device, zone, suffix], f"Odredište FH{zone} {suffix}")
+                        bind(p, slot, target, label, checks)
         except ValueError as exc:
             raise ValueError(f"{name} [{uid(w)}]: {exc}") from exc
-    delay = repair_notification_delay(p)
-    if delay is None:
-        notes.append("Notifications | projekt nema stranica logike")
-    else:
-        checks.append(Check("Notifications (E1 Status → On/off delay)", "OnDelayBy", delay, ON_DELAY))
+    if settings("Notifications", p.base):
+        wanted = rules["Notifications"]["OnDelayBy"]
+        delay = repair_notification_delay(p, wanted)
+        if delay is None:
+            notes.append("Notifications | projekt nema stranica logike")
+        else:
+            checks.append(Check("Notifications (E1 Status → On/off delay)", "OnDelayBy", delay, wanted,
+                                p.base, "Notifications.OnDelayBy"))
+    if settings("G1"):
+        devices = [path[:-4] for path in files if path.endswith(".xml") and path.rsplit("/", 2)[-2] == "devices"]
+        found = False
+        for device in devices:
+            node = p.xml(device)
+            model = field(node, "DeviceType")
+            if model not in ("GIG1LXKXIP", "GIGC02LXIP"):
+                continue
+            found = True
+            sub = one((s for s in p.children(device + "/subdevices") if field(p.xml(s), "LogicalName") == model),
+                      "G1 poduređaj " + model)
+            set_parameters(p, sub, field(node, "EntityName"), "", settings("G1", sub), checks, "G1", device=True)
+        if not found:
+            notes.append("G1 | nema podržanog G1 uređaja")
+    if rules.get("Datapoints"):
+        datapoint_rules(p, rules["Datapoints"], selected, checks, notes)
     return checks, notes

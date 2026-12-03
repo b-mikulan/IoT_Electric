@@ -1,0 +1,50 @@
+{
+  "AC": {
+    "ShowFanSpeedLevel": "True",
+    "FanSpeedLevel": "3",
+    "SetPointRangeMin": "16",
+    "SetPointRangeMax": "30",
+    "StepSize": "0.5"
+  },
+  "AC-room": {
+    "ShowFanUpDownLevel": "True",
+    "ShowFanUpDownStopMove": "True",
+    "FanUpDownLevel": "4",
+    "FanUpDownLevelStop": "0",
+    "FanUpDownLevelMove": "255",
+    "FanUpDownLevel1": "1",
+    "FanUpDownLevel2": "2",
+    "FanUpDownLevel3": "3",
+    "FanUpDownLevel4": "4"
+  },
+  "FH": {
+    "SetPointRangeMin": "16",
+    "SetPointRangeMax": "30",
+    "StepSize": "0.5",
+    "TileViewTemperature": "Setpoint",
+    "StatusType": "Mode",
+    "HeatCool": "Heating"
+  },
+  "FH-links": {"Set-Point": "Setpoint", "OnOff": "Enable"},
+  "E1": {"OnColor": "Orange", "OffColor": "Grey", "OnText": "Vrata otvorena", "OffText": "Vrata zatvorena"},
+  "Notifications": {"OnDelayBy": "00:02:00"},
+  "G1": {"FloorCall.Melody": "2"},
+  "Datapoints": {},
+  "_primjeri": {
+    "uputa": "Za uključivanje kopiraj željenu točku iz ovog primjera u gornji Datapoints. Koristi puni naziv iz GPA-a. Polja koja izostaviš zadržavaju postojeću vrijednost.",
+    "Datapoints": {
+      "BR1 NightMode Enable": {
+        "DefaultValueInit": "defaultvalue",
+        "DefaultValue": "1",
+        "SaveValue": "true"
+      },
+      "BR1 SensorMode Enable": {
+        "SaveValue": "true"
+      },
+      "BR2 NightMode Enable": {
+        "DefaultValueInit": "none",
+        "SaveValue": "false"
+      }
+    }
+  }
+}
