@@ -110,8 +110,8 @@ jobs:
 
           if subprocess.run(["gh", "release", "view", alias], stdout=subprocess.DEVNULL).returncode:
               shutil.copyfile(apk, stable)
-              commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-              gh("release", "create", alias, f"{stable}#{label}", "--target", commit, "--latest=false",
+              # No --target: the token may not tag a commit whose workflows differ from the default branch (HTTP 403).
+              gh("release", "create", alias, f"{stable}#{label}", "--latest=false",
                  "--title", "Latest Android APK", "--notes", "Signed Android app. The download label shows the release version and build number.")
           else:
               def assets():
