@@ -4,7 +4,6 @@ const fs = require("node:fs");
 
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
-const INVALID_CODES = new Set(["UNREGISTERED", "INVALID_ARGUMENT"]);
 const RETRY = { ok: false, invalidToken: false, retry: true };
 
 const b64 = (value) => Buffer.from(typeof value === "string" ? value : JSON.stringify(value)).toString("base64url");
@@ -102,9 +101,13 @@ class FcmSender {
       if (res.status === 200) return { ok: true };
       if (res.status === 404) return { ok: false, invalidToken: true, retry: false };
       if (res.status === 400) {
-        const data = await res.json().catch(() => null);
-        const invalid = data?.error?.details?.some((d) => INVALID_CODES.has(d?.errorCode));
-        return { ok: false, invalidToken: Boolean(invalid), retry: false };
+        // Only a 400 that names the token removes it; any other INVALID_ARGUMENT drops this message only.
+        const error = (await res.json().catch(() => null))?.error;
+        const details = Array.isArray(error?.details) ? error.details : [];
+        const invalid = details.some((d) => d?.errorCode === "UNREGISTERED"
+          || (Array.isArray(d?.fieldViolations) && d.fieldViolations.some((v) => v?.field === "message.token")))
+          || /registration token/i.test(String(error?.message ?? ""));
+        return { ok: false, invalidToken: invalid, retry: false };
       }
       if (res.status === 429 || res.status >= 500) return RETRY;
       return { ok: false, invalidToken: false, retry: false };

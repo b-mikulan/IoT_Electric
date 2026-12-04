@@ -77,8 +77,22 @@ test("invalid token is reported", async () => {
   assert.deepEqual(await notFound.sender.send("t", msg), { ok: false, invalidToken: true, retry: false });
   const unreg = makeSender([json(400, { error: { details: [{ errorCode: "UNREGISTERED" }] } })]);
   assert.deepEqual(await unreg.sender.send("t", msg), { ok: false, invalidToken: true, retry: false });
-  const bad = makeSender([json(400, { error: { details: [{ errorCode: "INVALID_ARGUMENT" }] } })]);
-  assert.equal((await bad.sender.send("t", msg)).invalidToken, true);
+});
+
+test("INVALID_ARGUMENT removes the token only when it concerns the token", async () => {
+  const rejected = { ok: false, invalidToken: false, retry: false };
+  const invalid = { ok: false, invalidToken: true, retry: false };
+  const fieldViolation = { "@type": "type.googleapis.com/google.rpc.BadRequest", fieldViolations: [{ field: "message.token", description: "Invalid" }] };
+  for (const [body, expected] of [
+    [{ error: { status: "INVALID_ARGUMENT", message: "Bad", details: [{ errorCode: "INVALID_ARGUMENT" }, fieldViolation] } }, invalid],
+    [{ error: { status: "INVALID_ARGUMENT", message: "The registration token is not a valid FCM registration token", details: [{ errorCode: "INVALID_ARGUMENT" }] } }, invalid],
+    [{ error: { status: "INVALID_ARGUMENT", message: "Request contains an invalid argument.", details: [{ errorCode: "INVALID_ARGUMENT" }] } }, rejected],
+    [{ error: { details: [{ fieldViolations: [{ field: "message.notification.body" }] }] } }, rejected],
+    [null, rejected],
+  ]) {
+    const { sender } = makeSender([json(400, body)]);
+    assert.deepEqual(await sender.send("t", msg), expected, JSON.stringify(body));
+  }
 });
 
 test("retryable errors", async () => {
