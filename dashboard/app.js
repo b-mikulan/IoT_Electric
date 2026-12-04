@@ -333,14 +333,17 @@ function createApp({
   });
   app.post("/api/push/settings", requireJson, express.json({ limit: "64kb" }), (request, response) => {
     const { enabled, types, maxPriority, notifyNormal } = request.body || {};
-    // Only a list the controller actually returned restricts the choice.
+    const username = sessionUser(response);
+    // Only a list the controller actually returned restricts the choice. Types the user
+    // already saved stay valid after the controller stops reporting them.
     const known = alarmTypesCache?.types || [];
+    const saved = push.store.getFilter(username).types;
     if (typeof enabled !== "boolean" || typeof notifyNormal !== "boolean" || !Array.isArray(types) || types.length > 100
-      || types.some(type => typeof type !== "string" || type.length > 128 || known.length && !known.includes(type))
+      || types.some(type => typeof type !== "string" || type.length > 128
+        || known.length && !known.includes(type) && !saved.includes(type))
       || maxPriority !== null && !(Number.isInteger(maxPriority) && maxPriority >= 0 && maxPriority <= 1000)) {
       return response.status(400).json({ error: "Postavke obavijesti nisu ispravne.", code: "INVALID_PUSH_FILTER" });
     }
-    const username = sessionUser(response);
     push.store.saveFilter(username, { enabled, types, maxPriority, notifyNormal });
     return response.json({ filter: push.store.getFilter(username) });
   });

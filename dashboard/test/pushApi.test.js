@@ -130,6 +130,24 @@ test("unknown alarm types are not cached and do not restrict the filter", async 
   assert.equal((await post("/api/push/settings", { ...largest, types: ["Nema"] }, operator)).status, 400);
 });
 
+test("a saved alarm type the controller no longer reports can still be saved", async t => {
+  const { login, post, get, middleware } = await startDashboard(t);
+  const operator = await login("operator", "test-operator");
+  middleware.state.typesFail = true;
+  await get("/api/push/settings", operator);
+  const stale = { enabled: true, types: ["Dizalica topline"], maxPriority: null, notifyNormal: false };
+  assert.equal((await post("/api/push/settings", stale, operator)).status, 200);
+
+  middleware.state.typesFail = false;
+  assert.deepEqual((await get("/api/push/settings", operator)).types, ["Alarm", "Kvar"]);
+  const off = { ...stale, enabled: false, types: ["Dizalica topline", "Alarm"] };
+  assert.equal((await post("/api/push/settings", off, operator)).status, 200);
+  assert.deepEqual((await get("/api/push/settings", operator)).filter, off);
+  assert.equal((await post("/api/push/settings", { ...off, types: ["Nema"] }, operator)).status, 400);
+  const admin = await login("admin", "test-admin");
+  assert.equal((await post("/api/push/settings", stale, admin)).status, 400, "only the user's own saved types are accepted");
+});
+
 test("logout removes only that session's phone", async t => {
   const { request, login, get, register } = await startDashboard(t);
   const admin = await login("admin", "test-admin");
