@@ -1,0 +1,118 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { PushDispatcher, matchesFilter, formatMessage } = require("../lib/push/pushDispatcher");
+
+const silent = { log() {}, warn() {}, error() {} };
+const alarm = (id, over = {}) => ({ id, source: "L2300", message: "Lamp failure", type: "Lighting", priority: 4, ...over });
+const raised = (id, over) => ({ kind: "raised", alarm: alarm(id, over) });
+const normal = (id, over) => ({ kind: "normal", alarm: alarm(id, over) });
+const ALL = { enabled: true, types: [], maxPriority: null, notifyNormal: false };
+
+function setup({ filter = ALL, tokens = ["t1"], results = [] } = {}) {
+  let t = 1000000;
+  const sent = [];
+  const removed = [];
+  const store = {
+    subscribers: () => [{ username: "ana", filter }],
+    tokensFor: () => tokens,
+    removeToken: token => removed.push(token),
+  };
+  const sender = {
+    async send(token, message) {
+      sent.push({ token, message });
+      return results.shift() || { ok: true };
+    },
+  };
+  const d = new PushDispatcher({ store, sender, now: () => t, log: silent });
+  return { d, sent, removed, advance: ms => { t += ms; } };
+}
+
+test("dispatch filter by type and priority", () => {
+  const f = { types: ["Lighting"], maxPriority: 9, notifyNormal: false };
+  assert.equal(matchesFilter(f, raised("a")), true);
+  assert.equal(matchesFilter(f, raised("a", { priority: 100 })), false);
+  assert.equal(matchesFilter(f, raised("a", { type: "System", priority: 2 })), false);
+  assert.equal(matchesFilter({ types: [], maxPriority: null }, raised("a", { type: "X", priority: "900" })), true);
+});
+
+test("dispatch normal only with notifyNormal", () => {
+  assert.equal(matchesFilter({ types: [], maxPriority: null, notifyNormal: false }, normal("a")), false);
+  assert.equal(matchesFilter({ types: [], maxPriority: null, notifyNormal: true }, normal("a")), true);
+});
+
+test("dispatch flapping alarm queues one raised and one normal", () => {
+  const { d } = setup({ filter: { ...ALL, notifyNormal: true } });
+  d.handle([raised("a"), normal("a"), raised("a")]);
+  assert.deepEqual(d.users.get("ana").queue.map(e => e.kind), ["raised", "normal"]);
+});
+
+test("dispatch one message per user per minute", async () => {
+  const { d, sent, advance } = setup();
+  d.handle([raised("a")]);
+  await d.flush();
+  d.handle([raised("b")]);
+  await d.flush();
+  assert.equal(sent.length, 1);
+  advance(60000);
+  await d.flush();
+  assert.equal(sent.length, 2);
+});
+
+test("dispatch summary above three", () => {
+  const evs = [raised("a"), raised("b", { priority: 2, message: "Urgent" }), raised("c"), raised("d")];
+  const m = formatMessage(evs);
+  assert.equal(m.title, "4 nova alarma");
+  assert.match(m.body, /^Urgent/);
+  assert.equal(formatMessage([...evs, raised("e")]).title, "5 novih alarma");
+  assert.equal(formatMessage(Array.from({ length: 21 }, (_, i) => raised(`x${i}`))).title, "21 novi alarm");
+  assert.equal(formatMessage(Array.from({ length: 12 }, (_, i) => raised(`x${i}`))).title, "12 novih alarma");
+});
+
+test("dispatch message text", () => {
+  const m = formatMessage([raised("a")]);
+  assert.equal(m.title, "Alarm: Lighting (P4)");
+  assert.equal(m.body, "Lamp failure — L2300");
+  assert.equal(m.path, "/trends.html#alarmi");
+  assert.equal(formatMessage([normal("a")]).title, "Normalizirano: Lighting");
+  assert.equal(formatMessage([raised("a", { message: "x".repeat(5000) })]).body.length, 1000);
+});
+
+test("dispatch invalid token is removed", async () => {
+  const { d, sent, removed } = setup({ tokens: ["t1", "t2"], results: [{ ok: false, invalidToken: true, retry: false }] });
+  d.handle([raised("a")]);
+  await d.flush();
+  assert.deepEqual(removed, ["t1"]);
+  assert.deepEqual(sent.map(s => s.token), ["t1", "t2"]);
+});
+
+test("dispatch retry once then drop", async () => {
+  const fail = { ok: false, invalidToken: false, retry: true };
+  const { d, sent, advance } = setup({ tokens: ["t1", "t2"], results: [fail, { ok: true }, fail] });
+  d.handle([raised("a")]);
+  await d.flush();
+  advance(60000);
+  await d.flush();
+  assert.deepEqual(sent.map(s => s.token), ["t1", "t2", "t1"]); // retry only the failed token
+  advance(60000);
+  await d.flush();
+  assert.equal(sent.length, 3);
+});
+
+test("dispatch non-retryable failure is dropped; sendTest bypasses throttling", async () => {
+  const { d, sent, advance } = setup({ results: [{ ok: false, invalidToken: false, retry: false }] });
+  d.handle([raised("a")]);
+  await d.flush();
+  advance(60000);
+  await d.flush();
+  assert.equal(sent.length, 1);
+  assert.deepEqual(await d.sendTest("ana"), { sent: 1 });
+  assert.equal(sent[1].message.title, "Probna obavijest");
+  assert.equal(sent[1].message.body, "Obavijesti s ovog servera stižu na ovaj telefon.");
+});
+
+test("dispatch concurrent flush does not double-send", async () => {
+  const { d, sent } = setup();
+  d.handle([raised("a")]);
+  await Promise.all([d.flush(), d.flush()]);
+  assert.equal(sent.length, 1);
+});

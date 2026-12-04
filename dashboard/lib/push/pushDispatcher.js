@@ -1,0 +1,110 @@
+// Filters alarm events per subscriber, throttles them and sends FCM pushes.
+const ALARM_COOLDOWN_MS = 600000;
+const USER_INTERVAL_MS = 60000;
+const SUMMARY_THRESHOLD = 3;
+const MAX_BODY = 1000;
+const PATH = "/trends.html#alarmi";
+
+function matchesFilter(filter, event) {
+  if (event.kind === "normal" && !filter.notifyNormal) return false;
+  if (filter.types?.length && !filter.types.includes(event.alarm.type)) return false;
+  return filter.maxPriority == null || Number(event.alarm.priority) <= filter.maxPriority;
+}
+
+function pluralAlarms(n) {
+  const d = n % 10;
+  const dd = n % 100;
+  if (d >= 2 && d <= 4 && !(dd >= 12 && dd <= 14)) return `${n} nova alarma`;
+  if (d === 1 && dd !== 11) return `${n} novi alarm`;
+  return `${n} novih alarma`;
+}
+
+function formatMessage(events) {
+  const urgent = events.reduce((a, e) => (Number(e.alarm.priority) < Number(a.alarm.priority) ? e : a));
+  const { type, priority, message, source } = urgent.alarm;
+  const many = events.length > SUMMARY_THRESHOLD;
+  const title = many ? pluralAlarms(events.length) : urgent.kind === "normal" ? `Normalizirano: ${type}` : `Alarm: ${type} (P${priority})`;
+  const body = [message, source].filter(Boolean).join(" — ").slice(0, MAX_BODY);
+  return { title, body, path: PATH };
+}
+
+class PushDispatcher {
+  constructor({ store, sender, now = Date.now, log = console }) {
+    Object.assign(this, { store, sender, now, log });
+    this.seen = new Map(); // `${user}|${kind}:${id}` -> last queued time
+    this.users = new Map(); // username -> { queue, retry, lastSent }
+    this.flushing = false;
+  }
+
+  state(username) {
+    if (!this.users.has(username)) this.users.set(username, { queue: [], retry: null, lastSent: -Infinity });
+    return this.users.get(username);
+  }
+
+  handle(events) {
+    try {
+      const t = this.now();
+      for (const [key, at] of this.seen) if (t - at >= ALARM_COOLDOWN_MS) this.seen.delete(key);
+      for (const { username, filter } of this.store.subscribers()) {
+        if (!filter?.enabled) continue;
+        for (const event of events) {
+          if (!matchesFilter(filter, event)) continue;
+          const key = `${username}|${event.kind}:${event.alarm.id}`;
+          if (this.seen.has(key)) continue;
+          this.seen.set(key, t);
+          this.state(username).queue.push(event);
+        }
+      }
+    } catch (err) {
+      this.log.error?.("push dispatch failed", err);
+    }
+  }
+
+  // Returns the tokens that failed with a retryable error.
+  async deliver(username, message, tokens) {
+    const retry = [];
+    for (const token of tokens) {
+      let r;
+      try {
+        r = await this.sender.send(token, message);
+      } catch (err) {
+        r = { ok: false, invalidToken: false, retry: true };
+      }
+      if (r.ok) continue;
+      if (r.invalidToken) this.store.removeToken(token);
+      else if (r.retry) retry.push(token);
+      else this.log.warn?.(`push to ${username} dropped`);
+    }
+    return retry;
+  }
+
+  async flush() {
+    if (this.flushing) return;
+    this.flushing = true;
+    try {
+      for (const [username, st] of this.users) {
+        if (this.now() - st.lastSent < USER_INTERVAL_MS) continue;
+        const batch = st.retry || (st.queue.length ? { events: st.queue, tokens: null, retried: false } : null);
+        if (!batch) continue;
+        if (batch === st.retry) st.retry = null;
+        else st.queue = [];
+        st.lastSent = this.now();
+        const tokens = batch.tokens || this.store.tokensFor(username);
+        const failed = await this.deliver(username, formatMessage(batch.events), tokens);
+        if (failed.length && !batch.retried) st.retry = { events: batch.events, tokens: failed, retried: true };
+        else if (failed.length) this.log.warn?.(`push to ${username} failed twice, dropped`);
+      }
+    } finally {
+      this.flushing = false;
+    }
+  }
+
+  async sendTest(username) {
+    const message = { title: "Probna obavijest", body: "Obavijesti s ovog servera stižu na ovaj telefon.", path: PATH };
+    const tokens = this.store.tokensFor(username);
+    await this.deliver(username, message, tokens);
+    return { sent: tokens.length };
+  }
+}
+
+module.exports = { PushDispatcher, matchesFilter, formatMessage, ALARM_COOLDOWN_MS, USER_INTERVAL_MS, SUMMARY_THRESHOLD };
