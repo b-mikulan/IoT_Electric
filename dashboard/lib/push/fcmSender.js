@@ -1,0 +1,112 @@
+// Sends FCM HTTP v1 messages using a service-account JWT; no external dependencies.
+const crypto = require("node:crypto");
+const fs = require("node:fs");
+
+const TOKEN_URL = "https://oauth2.googleapis.com/token";
+const SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
+const INVALID_CODES = new Set(["UNREGISTERED", "INVALID_ARGUMENT"]);
+const RETRY = { ok: false, invalidToken: false, retry: true };
+
+const b64 = (value) => Buffer.from(typeof value === "string" ? value : JSON.stringify(value)).toString("base64url");
+
+function missingFields(credentials) {
+  return ["project_id", "client_email", "private_key"].filter((k) => typeof credentials?.[k] !== "string" || !credentials[k]);
+}
+
+class FcmSender {
+  constructor({ credentials, fetchImpl = fetch, now = Date.now }) {
+    const missing = missingFields(credentials);
+    if (missing.length) throw new Error(`FCM credentials are missing: ${missing.join(", ")}`);
+    this.credentials = credentials;
+    this.fetchImpl = fetchImpl;
+    this.now = now;
+    this.cached = null; // { promise, expiresAt }
+  }
+
+  static fromFile(file) {
+    let credentials;
+    try {
+      credentials = JSON.parse(fs.readFileSync(file, "utf8"));
+    } catch {
+      throw new Error("FCM credentials file cannot be read or is not valid JSON");
+    }
+    return new FcmSender({ credentials });
+  }
+
+  assertion() {
+    const iat = Math.floor(this.now() / 1000);
+    const input = `${b64({ alg: "RS256", typ: "JWT" })}.${b64({
+      iss: this.credentials.client_email, scope: SCOPE, aud: TOKEN_URL, iat, exp: iat + 3600
+    })}`;
+    const signature = crypto.createSign("RSA-SHA256").update(input).sign(this.credentials.private_key);
+    return `${input}.${signature.toString("base64url")}`;
+  }
+
+  async requestToken() {
+    const res = await this.fetchImpl(TOKEN_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: this.assertion() }).toString()
+    });
+    if (res.status !== 200) throw new Error(`OAuth token request failed with status ${res.status}`);
+    const data = await res.json();
+    if (!data?.access_token) throw new Error("OAuth token response has no access_token");
+    return { accessToken: data.access_token, expiresAt: this.now() + (Number(data.expires_in || 0) - 60) * 1000 };
+  }
+
+  // The promise is cached so concurrent sends share one request; failures are dropped.
+  accessToken() {
+    if (!this.cached || this.cached.expiresAt <= this.now()) {
+      const entry = { expiresAt: Infinity };
+      entry.promise = this.requestToken().then((t) => {
+        entry.expiresAt = t.expiresAt;
+        return t.accessToken;
+      }, (err) => {
+        if (this.cached === entry) this.cached = null;
+        throw err;
+      });
+      this.cached = entry;
+    }
+    return this.cached.promise;
+  }
+
+  async post(token, { title, body, path }) {
+    const accessToken = await this.accessToken();
+    return this.fetchImpl(`https://fcm.googleapis.com/v1/projects/${this.credentials.project_id}/messages:send`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: {
+          token,
+          notification: { title, body },
+          data: { path },
+          android: { priority: "HIGH", notification: { channel_id: "alarms" } }
+        }
+      })
+    });
+  }
+
+  async send(token, message) {
+    try {
+      let res = await this.post(token, message);
+      if (res.status === 401) {
+        this.cached = null;
+        res = await this.post(token, message);
+        if (res.status === 401) return { ok: false, invalidToken: false, retry: false };
+      }
+      if (res.status === 200) return { ok: true };
+      if (res.status === 404) return { ok: false, invalidToken: true, retry: false };
+      if (res.status === 400) {
+        const data = await res.json().catch(() => null);
+        const invalid = data?.error?.details?.some((d) => INVALID_CODES.has(d?.errorCode));
+        return { ok: false, invalidToken: Boolean(invalid), retry: false };
+      }
+      if (res.status === 429 || res.status >= 500) return RETRY;
+      return { ok: false, invalidToken: false, retry: false };
+    } catch {
+      return RETRY;
+    }
+  }
+}
+
+module.exports = { FcmSender };
