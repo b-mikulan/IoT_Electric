@@ -61,8 +61,7 @@ matter later, and the smallest fix if the decision changes.
 
 ## 11. Unused code in the middleware
 
-- **Where:** `middleware/ewsClient.js`: `getUpdatedAlarmEvents`,
-  `acknowledgeAlarmEvents`, `forceValues`, `unforceValues`, their
+- **Where:** `middleware/ewsClient.js`: `acknowledgeAlarmEvents`, `forceValues`, `unforceValues`, their
   `build...Body` functions and `SOAP_ACTIONS` entries, and
   `formatXmlForDisplay`. `middleware/routes/dataRoutes.js`: `GET
   /api/values/test`, which reads six hard-coded `01/ES/Test4EWS/...` points
