@@ -61,14 +61,15 @@ matter later, and the smallest fix if the decision changes.
 
 ## 11. Unused code in the middleware
 
-- **Where:** `middleware/ewsClient.js`: `acknowledgeAlarmEvents`, `forceValues`, `unforceValues`, their
-  `build...Body` functions and `SOAP_ACTIONS` entries, and
-  `formatXmlForDisplay`. `middleware/routes/dataRoutes.js`: `GET
+- **Where:** `middleware/ewsClient.js`: `acknowledgeAlarmEvents`,
+  `forceValues`, `unforceValues`, their `build...Body` functions and
+  `SOAP_ACTIONS` entries, and `formatXmlForDisplay`.
+  `middleware/routes/dataRoutes.js`: `GET
   /api/values/test`, which reads six hard-coded `01/ES/Test4EWS/...` points
   (also listed in `middleware/swaggerDocument.js`).
 - **Behaviour:** No route, test or tool calls these functions. They are kept as
   a starting point for future alarm acknowledgement and value forcing.
-- **Risk:** About 230 lines that are not covered by tests. Force, unforce and
+- **Risk:** Code that is not covered by tests. Force, unforce and
   acknowledge are write operations; if a route is ever added for them, it needs
   the same validation and tests as `/api/values/write` first.
 - **If this changes:** Delete the functions, the test route and its Swagger
