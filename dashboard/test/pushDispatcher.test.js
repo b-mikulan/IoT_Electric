@@ -77,6 +77,14 @@ test("dispatch message text", () => {
   assert.equal(formatMessage([raised("a", { message: "x".repeat(5000) })]).body.length, 1000);
 });
 
+test("dispatch two events list both lines; tie prefers raised", () => {
+  const m = formatMessage([raised("a"), normal("b", { type: "Heating", message: "Back", source: "H1" })]);
+  assert.equal(m.title, "Alarm: Lighting (P4)");
+  assert.equal(m.body, "Alarm: Lighting (P4): Lamp failure — L2300\nNormalizirano: Heating: Back — H1");
+  const tie = formatMessage([normal("n"), raised("r", { type: "Heating" })]);
+  assert.equal(tie.title, "Alarm: Heating (P4)");
+});
+
 test("dispatch invalid token is removed", async () => {
   const { d, sent, removed } = setup({ tokens: ["t1", "t2"], results: [{ ok: false, invalidToken: true, retry: false }] });
   d.handle([raised("a")]);

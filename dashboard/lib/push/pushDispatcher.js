@@ -19,13 +19,23 @@ function pluralAlarms(n) {
   return `${n} novih alarma`;
 }
 
+const text = ({ message, source }) => [message, source].filter(Boolean).join(" — ");
+const heading = ({ kind, alarm }) => (kind === "normal" ? `Normalizirano: ${alarm.type}` : `Alarm: ${alarm.type} (P${alarm.priority})`);
+
 function formatMessage(events) {
-  const urgent = events.reduce((a, e) => (Number(e.alarm.priority) < Number(a.alarm.priority) ? e : a));
-  const { type, priority, message, source } = urgent.alarm;
+  // Most urgent: lowest priority; ties prefer raised, then the earliest.
+  const rank = e => [Number(e.alarm.priority), e.kind === "raised" ? 0 : 1];
+  const urgent = events.reduce((a, e) => {
+    const [pa, ka] = rank(a);
+    const [pe, ke] = rank(e);
+    return pe < pa || (pe === pa && ke < ka) ? e : a;
+  });
   const many = events.length > SUMMARY_THRESHOLD;
-  const title = many ? pluralAlarms(events.length) : urgent.kind === "normal" ? `Normalizirano: ${type}` : `Alarm: ${type} (P${priority})`;
-  const body = [message, source].filter(Boolean).join(" — ").slice(0, MAX_BODY);
-  return { title, body, path: PATH };
+  const title = many ? pluralAlarms(events.length) : heading(urgent);
+  const body = events.length === 1 || many
+    ? text(urgent.alarm)
+    : events.map(e => `${heading(e)}: ${text(e.alarm)}`).join("\n");
+  return { title, body: body.slice(0, MAX_BODY), path: PATH };
 }
 
 class PushDispatcher {
