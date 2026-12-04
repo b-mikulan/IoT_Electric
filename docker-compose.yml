@@ -66,10 +66,15 @@ services:
       # Daily SQLite copy outside the config volume; empty disables it.
       DASHBOARD_BACKUP_DIR: "${DASHBOARD_BACKUP_DIR-/app/backups}"
       DASHBOARD_BACKUP_KEEP: "${DASHBOARD_BACKUP_KEEP:-14}"
+      # Alarm pushes to the Android app stay off without a Firebase service-account
+      # key. To enable, mount the key read-only (volume line below) and uncomment:
+      # DASHBOARD_FCM_CREDENTIALS_FILE: "${DASHBOARD_FCM_CREDENTIALS_FILE:-/run/secrets/fcm-service-account.json}"
+      # DASHBOARD_PUSH_ALARM_INTERVAL_MS: "${DASHBOARD_PUSH_ALARM_INTERVAL_MS:-15000}"
     volumes:
       - "${DASHBOARD_CONFIG_SOURCE:-./dashboard/config}:/app/config:rw"
       - "${DASHBOARD_BACKUP_SOURCE:-dashboard-backups}:/app/backups:rw"
       - "middleware-credentials:/run/iot-electric:ro"
+      # - "/opt/iot-electric/fcm-service-account.json:/run/secrets/fcm-service-account.json:ro"
     depends_on:
       middleware:
         condition: service_healthy

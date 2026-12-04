@@ -16,8 +16,9 @@ const maxFailures = 20;
 // Checked for unknown usernames, so they take as long as known ones.
 const dummyHash = `scrypt:${"0".repeat(32)}:${"0".repeat(128)}`;
 
-const viewerEndpoints = new Set(["/api/config", "/api/devices/settings", "/api/devices/metadata", "/api/snapshot", "/api/history/catalog"]);
-const userPostEndpoints = new Set(["/api/devices/write", "/api/dashboard/refresh-scope", "/api/history/query", "/api/history/browse", "/api/alarms/query"]);
+const viewerEndpoints = new Set(["/api/config", "/api/devices/settings", "/api/devices/metadata", "/api/snapshot", "/api/history/catalog", "/api/push/settings"]);
+const userPostEndpoints = new Set(["/api/devices/write", "/api/dashboard/refresh-scope", "/api/history/query", "/api/history/browse", "/api/alarms/query",
+  "/api/push/devices", "/api/push/settings", "/api/push/devices/remove", "/api/push/test"]);
 
 function sendPage(response, title, content, status = 200, script = "") {
   return response.status(status).set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; form-action 'self'").send(`<!doctype html>
@@ -82,7 +83,7 @@ function sendPasswordSetup(response, message = "", status = 200) {
     <form method="post" action="/logout"><button type="submit">Odjava</button></form>`, status);
 }
 
-function createDashboardAuth(env, users) {
+function createDashboardAuth(env, users, { onLogout } = {}) {
   const router = express.Router();
   const sessions = new Map();
   const failuresByIp = new Map();
@@ -199,7 +200,13 @@ function createDashboardAuth(env, users) {
   });
 
   router.post("/logout", (request, response) => {
-    endSession(response.locals.dashboardSessionId);
+    const id = response.locals.dashboardSessionId;
+    // A stale cookie (expired, or from before a restart) still names that session's phones.
+    if (id && onLogout) {
+      try { onLogout(id, response.locals.dashboardSession?.username); }
+      catch (error) { console.warn(`Logout hook failed: ${error.message}`); }
+    }
+    endSession(id);
     response.clearCookie(cookieName, cookieOptions);
     return response.redirect(303, "/login");
   });

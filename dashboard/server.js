@@ -14,6 +14,11 @@ const { createDashboardAuth } = require("./lib/auth/dashboardAuth");
 const { DashboardUsers } = require("./lib/auth/dashboardUsers");
 const { BuildingScan } = require("./lib/catalog/buildingScan");
 const { startScheduledBackups } = require("./lib/storage/scheduledBackup");
+const { TelemetryClient } = require("./lib/telemetry/telemetry");
+const { PushStore, sessionHash } = require("./lib/push/pushStore");
+const { PushDispatcher } = require("./lib/push/pushDispatcher");
+const { FcmSender } = require("./lib/push/fcmSender");
+const { AlarmWatcher } = require("./lib/push/alarmWatcher");
 
 const configDirectory = path.join(__dirname, "config");
 
@@ -83,8 +88,21 @@ function createRuntime(env = process.env, { databaseFile = env.DASHBOARD_DB_FILE
   }
 }
 
+// Phones and filters need the database; sending also needs the FCM key.
+function createPush(config, database) {
+  if (!database || config.demoMode) return undefined;
+  const store = new PushStore(database);
+  let sender;
+  if (config.fcmCredentialsFile) {
+    try { sender = FcmSender.fromFile(config.fcmCredentialsFile); }
+    catch (error) { console.warn(`Alarm push notifications are off: ${error.message}`); }
+  }
+  return { store, configured: Boolean(sender), ...(sender && { dispatcher: new PushDispatcher({ store, sender }) }) };
+}
+
 function startRuntime(env, config, users, database, storageRoot) {
-  const dashboardAuth = createDashboardAuth(env, users);
+  const push = createPush(config, database);
+  const dashboardAuth = createDashboardAuth(env, users, { onLogout: id => push?.store.removeSession(sessionHash(id)) });
   const poller = new PointPoller({
     middlewareUrl: config.middlewareUrl,
     username: config.username,
@@ -106,19 +124,33 @@ function startRuntime(env, config, users, database, storageRoot) {
   const deviceMetadata = new DeviceMetadataClient(config, { catalog: database?.readDocument("metadata") });
   const buildingScan = new BuildingScan({ directory: path.join(storageRoot, "building-scans"), config, poller,
     ...(env.DASHBOARD_SCAN_PYTHON && { python: env.DASHBOARD_SCAN_PYTHON }), caFile: env.DASHBOARD_SCAN_CA_FILE || undefined });
-  const app = createApp({ poller, config, dashboardAuth, widgetStore, deviceWidgetStore, dashboardSettings, dashboardTransfer, deviceMetadata, buildingScan, database });
+  const telemetry = new TelemetryClient(config);
+  const app = createApp({ poller, config, dashboardAuth, widgetStore, deviceWidgetStore, dashboardSettings, dashboardTransfer, deviceMetadata, buildingScan, database, telemetry, push });
+  if (push?.configured) {
+    push.watcher = new AlarmWatcher({
+      telemetry, controllerWork: app.locals.controllerWork, intervalMs: config.pushAlarmIntervalMs,
+      isActive: () => push.configured && push.store.subscribers().length > 0,
+      onEvents: events => push.dispatcher.handle(events),
+    });
+  }
 
-  return { app, config, poller, widgetStore, deviceWidgetStore, database, buildingScan };
+  return { app, config, poller, widgetStore, deviceWidgetStore, database, buildingScan, push };
 }
 
 if (require.main === module) {
   const widgetsFile = legacyWidgetFile(process.env);
   const databaseFile = process.env.DASHBOARD_DB_FILE?.trim() || path.join(widgetsFile ? path.dirname(path.resolve(widgetsFile)) : configDirectory, "dashboard.sqlite");
-  const { app, config, poller, database, buildingScan } = createRuntime(process.env, { databaseFile });
+  const { app, config, poller, database, buildingScan, push } = createRuntime(process.env, { databaseFile });
   let shuttingDown = false;
+  let flushTimer;
   const server = app.listen(config.port, "0.0.0.0", () => {
     console.log(`PLC dashboard listening on port ${config.port}`);
     poller.start();
+    if (push?.watcher) {
+      push.watcher.start();
+      // Its own timer, so a slow FCM send never stalls alarm watching and queued events leave once the user's minute ends.
+      flushTimer = setInterval(() => push.dispatcher.flush().catch(error => console.warn(`Alarm push flush failed: ${error.message}`)), 15_000).unref();
+    }
   });
   const stopBackups = config.demoMode ? () => {} : startScheduledBackups(database, process.env);
 
@@ -126,6 +158,8 @@ if (require.main === module) {
     if (shuttingDown) return;
     shuttingDown = true;
     poller.stop();
+    push?.watcher?.stop();
+    clearInterval(flushTimer);
     stopBackups();
     await buildingScan.shutdown();
     server.close(() => {

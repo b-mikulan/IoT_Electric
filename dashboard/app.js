@@ -15,6 +15,7 @@ const { buildHistoryCatalog } = require("./lib/telemetry/historyCatalog");
 const { sendEvent, sendHeartbeat } = require("./lib/http/eventStream");
 const { createStaticAssets } = require("./lib/http/staticAssets");
 const { trackDashboardStream } = require("./lib/auth/dashboardAuth");
+const { sessionHash } = require("./lib/push/pushStore");
 const { createRoomIndex, scopeRooms } = require("./lib/auth/roomAccess");
 const { proposeOrganization, applyOrganizationSelection } = require("./lib/devices/organizationProposal");
 const { controllerCheck, systemStatus, sendDatabaseBackup } = require("./lib/http/systemStatus");
@@ -132,6 +133,7 @@ function createApp({
   dashboardSettings = new DashboardSettingsStore(config),
   buildingScan,
   database,
+  push,
   version = process.env.APP_VERSION?.trim(),
   secureCookies = process.env.DASHBOARD_SECURE_COOKIES === "true",
 }) {
@@ -183,6 +185,8 @@ function createApp({
     activeScanConflicts++;
     try { return await operation(); } finally { activeScanConflicts--; }
   }
+  // The alarm watcher reads the controller through the same gate.
+  app.locals.controllerWork = controllerWork;
 
   function currentRoomIndex(metadata = demo || deviceMetadata.groupingMetadata?.()) {
     return createRoomIndex([...(demo?.widgets || []), ...config.widgets], {
@@ -222,6 +226,12 @@ function createApp({
     return next();
   });
 
+  const pushUnavailable = response => response.status(503).json({ error: "Obavijesti na telefon nisu postavljene na ovom serveru.", code: "PUSH_NOT_CONFIGURED" });
+  // Phone bookkeeping is logged, never allowed to fail an account change that already happened.
+  const pushHook = (action, ...args) => {
+    try { push?.store?.[action](...args); } catch (error) { console.warn(`Push ${action} failed: ${error.message}`); }
+  };
+
   if (dashboardAuth) {
     const { users, revoke, listSessions } = dashboardAuth;
     app.use("/api/admin", (request, response, next) => {
@@ -244,6 +254,10 @@ function createApp({
         id: room.id, name: room.name, floor: floorNames.get(room.floorId) || null,
       })) });
     });
+    app.get("/api/admin/push/devices", (request, response) => {
+      if (!push?.store) return pushUnavailable(response);
+      return response.json({ devices: push.store.listDevices() });
+    });
     app.get("/api/admin/sessions", (request, response) => {
       return response.json(listSessions(response.locals.dashboardSessionId));
     });
@@ -255,7 +269,10 @@ function createApp({
       const user = users.find(username);
       if (!user) return response.status(404).json({ error: "Korisnik više ne postoji." });
       if (user.role !== "user") return response.status(403).json({ error: "Ovdje se mogu odjaviti samo obični korisnici." });
-      return response.json({ revoked: revoke(username) });
+      const revoked = revoke(username);
+      // Only this explicit sign-out stops the user's phones; revoke() alone keeps them.
+      pushHook("removeUser", user.username);
+      return response.json({ revoked });
     });
     app.post("/api/admin/users", requireJson, express.json({ limit: "512kb" }), async (request, response) => {
       const previous = request.body?.previousUsername;
@@ -265,6 +282,7 @@ function createApp({
         if (!response.locals.isSessionActive()) return response.status(401).json({ code: "LOGIN_REQUIRED" });
         const user = users.save(previous, request.body, currentRoomIndex(metadata).rooms);
         revoke(previous);
+        if (previous && previous !== user.username) pushHook("renameUser", previous, user.username);
         return response.status(previous === null ? 201 : 200).json({ user });
       } catch (error) { return sendOperationError(response, error, "USER_SAVE_FAILED", error.status ? error.message : "Korisnika nije moguće spremiti."); }
     });
@@ -273,10 +291,69 @@ function createApp({
         const username = request.body?.username;
         users.remove(username);
         revoke(username);
+        pushHook("removeUser", username);
         return response.sendStatus(204);
       } catch (error) { return sendOperationError(response, error, "USER_DELETE_FAILED", error.status ? error.message : "Korisnika nije moguće izbrisati."); }
     });
   }
+
+  // Phone registrations and alarm filters are not dashboard configuration, so
+  // they sit before the import gate below.
+  const hourMs = 60 * 60 * 1000;
+  let alarmTypesCache = null;
+  async function alarmTypes() {
+    if (alarmTypesCache && Date.now() - alarmTypesCache.at < hourMs) return alarmTypesCache.types;
+    try {
+      const types = await controllerWork(() => telemetry.alarmTypes());
+      alarmTypesCache = { types, at: Date.now() };
+      return types;
+    } catch { return []; }
+  }
+  const sessionUser = response => response.locals.dashboardSession.username;
+  app.use("/api/push", (request, response, next) => push?.store ? next() : pushUnavailable(response));
+  app.post("/api/push/devices", requireJson, express.json({ limit: "8kb" }), (request, response) => {
+    const { token, label, notificationsAllowed } = request.body || {};
+    if (typeof token !== "string" || !token || token.length > 4096 || typeof label !== "string" || label.length > 128
+      || typeof notificationsAllowed !== "boolean") {
+      return response.status(400).json({ error: "Podaci o telefonu nisu ispravni.", code: "INVALID_PUSH_DEVICE" });
+    }
+    return response.json(push.store.registerDevice({
+      token, label, notificationsAllowed, username: sessionUser(response),
+      sessionHash: sessionHash(response.locals.dashboardSessionId),
+    }));
+  });
+  app.get("/api/push/settings", async (request, response) => {
+    const username = sessionUser(response);
+    return response.json({
+      configured: push.configured === true, filter: push.store.getFilter(username),
+      devices: push.store.listDevices(username), types: await alarmTypes(),
+    });
+  });
+  app.post("/api/push/settings", requireJson, express.json({ limit: "8kb" }), (request, response) => {
+    const { enabled, types, maxPriority, notifyNormal } = request.body || {};
+    // Only a list the controller actually returned restricts the choice.
+    const known = alarmTypesCache?.types || [];
+    if (typeof enabled !== "boolean" || typeof notifyNormal !== "boolean" || !Array.isArray(types) || types.length > 100
+      || types.some(type => typeof type !== "string" || type.length > 128 || known.length && !known.includes(type))
+      || maxPriority !== null && !(Number.isInteger(maxPriority) && maxPriority >= 0 && maxPriority <= 1000)) {
+      return response.status(400).json({ error: "Postavke obavijesti nisu ispravne.", code: "INVALID_PUSH_FILTER" });
+    }
+    const username = sessionUser(response);
+    push.store.saveFilter(username, { enabled, types, maxPriority, notifyNormal });
+    return response.json({ filter: push.store.getFilter(username) });
+  });
+  app.post("/api/push/devices/remove", requireJson, express.json({ limit: "4kb" }), (request, response) => {
+    const id = request.body?.id;
+    const session = response.locals.dashboardSession;
+    const removed = typeof id === "string" && push.store.removeDevice(id, session.role === "admin" ? undefined : session.username);
+    if (!removed) return response.status(404).json({ error: "Telefon nije pronađen.", code: "PUSH_DEVICE_NOT_FOUND" });
+    return response.json({ removed: true });
+  });
+  app.post("/api/push/test", requireJson, express.json({ limit: "4kb" }), async (request, response) => {
+    if (!push.configured) return pushUnavailable(response);
+    try { return response.json(await push.dispatcher.sendTest(sessionUser(response))); }
+    catch (error) { return sendOperationError(response, error, "PUSH_TEST_FAILED", "Probnu obavijest nije moguće poslati."); }
+  });
 
   // Hold configuration writes and reads that synchronize settings during an
   // import. Existing HTTP operations must finish before the import can start.
