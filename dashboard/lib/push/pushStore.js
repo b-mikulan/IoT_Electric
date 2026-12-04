@@ -4,7 +4,8 @@ const sha256 = value => createHash("sha256").update(String(value)).digest("hex")
 const deviceId = token => sha256(token).slice(0, 16);
 const sessionHash = sessionId => sha256(sessionId);
 
-const DEFAULT_FILTER = () => ({ enabled: false, types: [], maxPriority: null, notifyNormal: false });
+const MAX_DEVICES = 10;
+const DEFAULT_FILTER =() => ({ enabled: false, types: [], maxPriority: null, notifyNormal: false });
 const toFilter = row => ({
   enabled: Boolean(row.enabled), types: JSON.parse(row.types),
   maxPriority: row.max_priority, notifyNormal: Boolean(row.notify_normal),
@@ -17,12 +18,20 @@ class PushStore {
 
   registerDevice({ token, username, sessionHash: session = null, label = "", notificationsAllowed = true, now = Date.now() }) {
     const at = new Date(now).toISOString();
-    this.#db.prepare(`
-      INSERT INTO dashboard_push_devices (token, username, session_hash, label, notifications_allowed, registered_at, last_seen_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT (token) DO UPDATE SET username = excluded.username, session_hash = excluded.session_hash,
-        label = excluded.label, notifications_allowed = excluded.notifications_allowed, last_seen_at = excluded.last_seen_at
-    `).run(token, username, session, label, Number(notificationsAllowed === true), at, at);
+    this.#db.transaction(() => {
+      this.#db.prepare(`
+        INSERT INTO dashboard_push_devices (token, username, session_hash, label, notifications_allowed, registered_at, last_seen_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (token) DO UPDATE SET username = excluded.username, session_hash = excluded.session_hash,
+          label = excluded.label, notifications_allowed = excluded.notifications_allowed, last_seen_at = excluded.last_seen_at
+      `).run(token, username, session, label, Number(notificationsAllowed === true), at, at);
+      // At most MAX_DEVICES per user: the registering phone plus the most recently seen others.
+      this.#db.prepare(`
+        DELETE FROM dashboard_push_devices WHERE token IN (
+          SELECT token FROM dashboard_push_devices WHERE username = ? AND token <> ?
+          ORDER BY last_seen_at DESC, token DESC LIMIT -1 OFFSET ?)
+      `).run(username, token, MAX_DEVICES - 1);
+    });
     return { id: deviceId(token) };
   }
 

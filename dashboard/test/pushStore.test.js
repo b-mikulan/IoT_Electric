@@ -31,6 +31,20 @@ test("register upserts by token and keeps registered_at", t => {
   assert.deepEqual(store.tokensFor("ana"), ["tok"]);
 });
 
+test("a user keeps at most 10 phones, dropping the least recently seen", t => {
+  const { store } = open(t);
+  for (let i = 0; i < 10; i += 1) reg(store, `t${i}`, "ana", `s${i}`, 1000 + i);
+  reg(store, "bob1", "bob", "b", 1);
+  reg(store, "t0", "ana", "s0", 2000); // seen again: now the newest
+  reg(store, "t10", "ana", "s10", 3000);
+  assert.deepEqual(store.tokensFor("ana").sort(), ["t0", "t10", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9"]);
+  assert.deepEqual(store.tokensFor("bob"), ["bob1"]);
+  // Ties on last-seen never evict the phone that is registering.
+  for (let i = 11; i < 14; i += 1) reg(store, `t${i}`, "ana", `s${i}`, 1);
+  assert.equal(store.tokensFor("ana").length, 10);
+  assert.ok(store.tokensFor("ana").includes("t13"));
+});
+
 test("removeSession only removes that session", t => {
   const { store } = open(t);
   reg(store, "t1", "ana", "s1");
