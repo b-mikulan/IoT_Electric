@@ -84,8 +84,11 @@
     renderDevices(data.devices);
   }
   async function load() {
+    // Stay locked until a successful render, so a failed or pending load cannot be saved over the real filter.
+    for (const control of controls) control.disabled = true;
     types.replaceChildren();
     typeBoxes = [];
+    element("push-devices").replaceChildren();
     try { render(await call("/api/push/settings")); } catch (error) { say(error.message, true); }
   }
   all.addEventListener("change", () => { if (all.checked) for (const box of typeBoxes) box.checked = false; });
@@ -98,6 +101,7 @@
   element("push-close").addEventListener("click", () => dialog.close());
   element("push-form").addEventListener("submit", async event => {
     event.preventDefault();
+    if (element("push-save").disabled) return;
     const priority = element("push-priority").value.trim();
     try {
       await call("/api/push/settings", {
