@@ -83,13 +83,18 @@
     types.replaceChildren(...labels);
     renderDevices(data.devices);
   }
+  let generation = 0;
   async function load() {
+    const mine = ++generation;
     // Stay locked until a successful render, so a failed or pending load cannot be saved over the real filter.
     for (const control of controls) control.disabled = true;
     types.replaceChildren();
     typeBoxes = [];
     element("push-devices").replaceChildren();
-    try { render(await call("/api/push/settings")); } catch (error) { say(error.message, true); }
+    try {
+      const data = await call("/api/push/settings");
+      if (mine === generation) render(data); // a superseded load must not overwrite newer state
+    } catch (error) { if (mine === generation) say(error.message, true); }
   }
   all.addEventListener("change", () => { if (all.checked) for (const box of typeBoxes) box.checked = false; });
   open.addEventListener("click", () => {

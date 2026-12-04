@@ -28,13 +28,14 @@ class Element {
 const ids = ["push-open", "push-dialog", "push-close", "push-form", "push-enabled", "push-all", "push-types", "push-priority",
   "push-normal", "push-devices", "push-test", "push-save", "push-status", "push-unconfigured"];
 
-function pushUi({ userAgent = appAgent, settings, devices = [], fail } = {}) {
+function pushUi({ userAgent = appAgent, settings, devices = [], fail, queue } = {}) {
   const nodes = new Map(ids.map(id => [id, new Element()]));
   const calls = [];
   const state = settings || { configured: true, filter: { enabled: true, types: [], maxPriority: null, notifyNormal: false }, devices, types: ["System alarm", "Lighting"] };
   const document = { getElementById: id => nodes.get(id) || null, createElement: tag => new Element(tag) };
   const fetch = async (url, options = {}) => {
     calls.push({ url, method: options.method || "GET", headers: options.headers, body: options.body && JSON.parse(options.body) });
+    if (queue && !options.method) return new Promise(resolve => queue.push(filter => resolve({ ok: true, status: 200, json: async () => ({ configured: true, filter, devices: [], types: [] }) })));
     if (fail === "hang" && !options.method) return new Promise(() => {});
     if (fail === "error" && !options.method) return { ok: false, status: 500, json: async () => ({}) };
     if (url === "/api/push/settings" && !options.method) return { ok: true, status: 200, json: async () => state };
@@ -95,6 +96,20 @@ test("save stays disabled while loading and after a failed load, and sends nothi
   await tick();
   assert.equal(failed.calls.some(call => call.method === "POST"), false);
   assert.match(failed.el("status").textContent, /nije uspio/);
+});
+
+test("a superseded load is ignored even when it resolves last", async () => {
+  const queue = [];
+  const { el } = pushUi({ queue });
+  el("open").emit("click");
+  el("open").emit("click");
+  const filter = priority => ({ enabled: true, types: [], maxPriority: priority, notifyNormal: false });
+  queue[1](filter(5));
+  await tick();
+  queue[0](filter(99));
+  await tick();
+  assert.equal(el("priority").value, 5);
+  assert.equal(el("save").disabled, false);
 });
 
 test("a successful load enables the controls", async () => {
