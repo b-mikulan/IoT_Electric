@@ -63,6 +63,8 @@ so nothing is registered. The file is ignored by git and must never be committed
 
 CI: add the repository secret `GOOGLE_SERVICES_JSON_BASE64` (the file as base64,
 as for the keystore below). Without it the workflow builds an APK without push.
+The file must be for the Android app `hr.iotelectric.dashboard`; a file for another
+package name fails the build instead of only turning push off.
 
 Manual checks, **not yet run** (need an emulator or a phone with Google Play
 services; never trigger alarms on real equipment for this):
@@ -92,6 +94,7 @@ services; never trigger alarms on real equipment for this):
 | `npm run sync` | Copy `www/` and plugin config into `android/`. |
 | `npm run android` | Build and run on a connected device or emulator. |
 | `cd android && ./gradlew assembleDebug` | Build `app/build/outputs/apk/debug/app-debug.apk`. |
+| `cd android && ./gradlew testDebugUnitTest` | JVM unit tests for the native code (`PushRegistrar`). |
 
 `android/local.properties` is ignored. Create it with `sdk.dir=C:/Users/<you>/AppData/Local/Android/Sdk`
 (forward slashes) if Gradle cannot find the SDK.
