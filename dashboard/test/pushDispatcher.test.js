@@ -13,8 +13,10 @@ function setup({ filter = ALL, tokens = ["t1"], results = [] } = {}) {
   const sent = [];
   const removed = [];
   const store = {
-    subscribers: () => [{ username: "ana", filter }],
-    tokensFor: () => tokens,
+    filter,
+    tokens,
+    subscribers: () => (store.filter ? [{ username: "ana", filter: store.filter }] : []),
+    tokensFor: () => store.tokens,
     removeToken: token => removed.push(token),
   };
   const sender = {
@@ -24,7 +26,7 @@ function setup({ filter = ALL, tokens = ["t1"], results = [] } = {}) {
     },
   };
   const d = new PushDispatcher({ store, sender, now: () => t, log: silent });
-  return { d, sent, removed, advance: ms => { t += ms; } };
+  return { d, sent, removed, store, advance: ms => { t += ms; } };
 }
 
 test("dispatch filter by type and priority", () => {
@@ -62,7 +64,7 @@ test("dispatch summary above three", () => {
   const evs = [raised("a"), raised("b", { priority: 2, message: "Urgent" }), raised("c"), raised("d")];
   const m = formatMessage(evs);
   assert.equal(m.title, "4 nova alarma");
-  assert.match(m.body, /^Urgent/);
+  assert.equal(m.body, "Alarm: Lighting (P2): Urgent — L2300");
   assert.equal(formatMessage([...evs, raised("e")]).title, "5 novih alarma");
   assert.equal(formatMessage(Array.from({ length: 21 }, (_, i) => raised(`x${i}`))).title, "21 novi alarm");
   assert.equal(formatMessage(Array.from({ length: 12 }, (_, i) => raised(`x${i}`))).title, "12 novih alarma");
@@ -113,7 +115,7 @@ test("dispatch non-retryable failure is dropped; sendTest bypasses throttling", 
   advance(60000);
   await d.flush();
   assert.equal(sent.length, 1);
-  assert.deepEqual(await d.sendTest("ana"), { sent: 1 });
+  assert.deepEqual(await d.sendTest("ana"), { sent: 1, total: 1 });
   assert.equal(sent.length, 2);
   assert.equal(sent[1].message.title, "Probna obavijest");
   assert.equal(sent[1].message.body, "Obavijesti s ovog servera stižu na ovaj telefon.");
@@ -126,7 +128,7 @@ test("sendTest counts only successful sends and logs each failure without the to
   ] });
   const warnings = [];
   d.log = { warn: message => warnings.push(message), error: message => warnings.push(message) };
-  assert.deepEqual(await d.sendTest("ana"), { sent: 1 });
+  assert.deepEqual(await d.sendTest("ana"), { sent: 1, total: 4 });
   assert.equal(warnings.length, 3);
   assert.ok(warnings.every(message => typeof message === "string" && !message.includes("secret")), warnings.join(" | "));
 });
@@ -136,7 +138,7 @@ test("sendTest counts a throwing sender as not sent", async () => {
   d.sender = { send: async () => { throw new Error("boom secret-token"); } };
   const warnings = [];
   d.log = { warn: message => warnings.push(message) };
-  assert.deepEqual(await d.sendTest("ana"), { sent: 0 });
+  assert.deepEqual(await d.sendTest("ana"), { sent: 0, total: 1 });
   assert.equal(warnings.length, 1);
   assert.doesNotMatch(warnings[0], /secret/);
 });
@@ -146,4 +148,48 @@ test("dispatch concurrent flush does not double-send", async () => {
   d.handle([raised("a")]);
   await Promise.all([d.flush(), d.flush()]);
   assert.equal(sent.length, 1);
+});
+
+test("summary title counts raised and normal events separately", () => {
+  const many = (n, make) => Array.from({ length: n }, (_, i) => make(`x${i}`));
+  const titles = n => formatMessage(many(n, normal)).title;
+  assert.equal(titles(4), "4 alarma vraćena u normalu");
+  assert.equal(titles(5), "5 alarma vraćeno u normalu");
+  assert.equal(titles(12), "12 alarma vraćeno u normalu");
+  assert.equal(titles(21), "21 alarm vraćen u normalu");
+  assert.equal(titles(22), "22 alarma vraćena u normalu");
+  const mixed = formatMessage([...many(3, raised), normal("n1", { priority: 1, message: "Back" }), normal("n2")]);
+  assert.equal(mixed.title, "3 nova alarma, 2 u normalu");
+  assert.equal(mixed.body, "Normalizirano: Lighting: Back — L2300");
+  assert.equal(formatMessage([...many(4, raised), normal("n")]).title, "4 nova alarma, 1 u normalu");
+});
+
+test("flush drops a queue when the user stopped subscribing", async () => {
+  const { d, sent, store } = setup();
+  d.handle([raised("a")]);
+  store.filter = null;
+  await d.flush();
+  assert.equal(sent.length, 0);
+  store.filter = ALL;
+  await d.flush();
+  assert.equal(sent.length, 0, "the dropped queue is not sent later");
+});
+
+test("retry only goes to phones still registered and stops after unsubscribing", async () => {
+  const fail = { ok: false, invalidToken: false, retry: true };
+  const { d, sent, store, advance } = setup({ tokens: ["t1", "t2"], results: [fail, fail] });
+  d.handle([raised("a")]);
+  await d.flush();
+  store.tokens = ["t2", "t3"];
+  advance(60000);
+  await d.flush();
+  assert.deepEqual(sent.map(s => s.token), ["t1", "t2", "t2"]);
+
+  const second = setup({ results: [fail] });
+  second.d.handle([raised("a")]);
+  await second.d.flush();
+  second.store.filter = { ...ALL, enabled: false };
+  second.advance(60000);
+  await second.d.flush();
+  assert.equal(second.sent.length, 1);
 });

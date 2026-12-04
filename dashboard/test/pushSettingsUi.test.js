@@ -28,7 +28,7 @@ class Element {
 const ids = ["push-open", "push-dialog", "push-close", "push-form", "push-enabled", "push-all", "push-types", "push-priority",
   "push-normal", "push-devices", "push-test", "push-save", "push-status", "push-unconfigured"];
 
-function pushUi({ userAgent = appAgent, settings, devices = [], fail, queue } = {}) {
+function pushUi({ userAgent = appAgent, settings, devices = [], fail, queue, testResult = { sent: 1, total: 2 } } = {}) {
   const nodes = new Map(ids.map(id => [id, new Element()]));
   const calls = [];
   const state = settings || { configured: true, filter: { enabled: true, types: [], maxPriority: null, notifyNormal: false }, devices, types: ["System alarm", "Lighting"] };
@@ -40,7 +40,7 @@ function pushUi({ userAgent = appAgent, settings, devices = [], fail, queue } = 
     if (fail === "error" && !options.method) return { ok: false, status: 500, json: async () => ({}) };
     if (url === "/api/push/settings" && !options.method) return { ok: true, status: 200, json: async () => state };
     if (url === "/api/push/settings") return { ok: true, status: 200, json: async () => ({ filter: {} }) };
-    if (url === "/api/push/test") return { ok: true, status: 200, json: async () => ({ sent: 1 }) };
+    if (url === "/api/push/test") return { ok: true, status: 200, json: async () => testResult };
     return { ok: true, status: 200, json: async () => ({ removed: true }) };
   };
   const context = vm.createContext({ document, navigator: { userAgent }, fetch, Date, Number, JSON });
@@ -148,7 +148,18 @@ test("the test notification reports how many phones got it", async () => {
   el("test").emit("click");
   await tick();
   assert.equal(calls.at(-1).url, "/api/push/test");
-  assert.match(el("status").textContent, /1/);
+  assert.equal(el("status").textContent, "Poslano na 1 od 2 telefona.");
+  for (const [testResult, message] of [
+    [{ sent: 0, total: 2 }, "Poslano na 0 od 2 telefona."],
+    [{ sent: 0, total: 0 }, "Probna obavijest nije poslana: nijedan telefon nije registriran."],
+  ]) {
+    const other = pushUi({ testResult });
+    other.el("open").emit("click");
+    await tick();
+    other.el("test").emit("click");
+    await tick();
+    assert.equal(other.el("status").textContent, message);
+  }
 });
 
 test("pages register the script and the app menu entry", () => {

@@ -121,7 +121,9 @@
   element("push-test").addEventListener("click", async () => {
     try {
       const result = await call("/api/push/test", {});
-      say(result?.sent ? `Probna obavijest poslana na ${result.sent} telefona.` : "Probna obavijest nije poslana: nijedan telefon nije dostupan.", !result?.sent);
+      const { sent = 0, total = 0 } = result || {};
+      if (total) say(`Poslano na ${sent} od ${total} telefona.`, sent < total);
+      else say("Probna obavijest nije poslana: nijedan telefon nije registriran.", true);
     } catch (error) { say(error.message, true); }
   });
 })();

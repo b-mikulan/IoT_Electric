@@ -11,12 +11,22 @@ function matchesFilter(filter, event) {
   return filter.maxPriority == null || Number(event.alarm.priority) <= filter.maxPriority;
 }
 
-function pluralAlarms(n) {
+// Croatian plural: 1, 21… / 2–4, 22–24… / everything else, with 11–14 in the last group.
+function plural(n, one, few, many) {
   const d = n % 10;
   const dd = n % 100;
-  if (d >= 2 && d <= 4 && !(dd >= 12 && dd <= 14)) return `${n} nova alarma`;
-  if (d === 1 && dd !== 11) return `${n} novi alarm`;
-  return `${n} novih alarma`;
+  if (d >= 2 && d <= 4 && !(dd >= 12 && dd <= 14)) return `${n} ${few}`;
+  if (d === 1 && dd !== 11) return `${n} ${one}`;
+  return `${n} ${many}`;
+}
+
+function summaryTitle(events) {
+  const raised = events.filter(e => e.kind === "raised").length;
+  const normal = events.length - raised;
+  const raisedPart = plural(raised, "novi alarm", "nova alarma", "novih alarma");
+  if (!normal) return raisedPart;
+  if (!raised) return `${plural(normal, "alarm vraćen", "alarma vraćena", "alarma vraćeno")} u normalu`;
+  return `${raisedPart}, ${normal} u normalu`;
 }
 
 const text = ({ message, source }) => [message, source].filter(Boolean).join(" — ");
@@ -31,10 +41,10 @@ function formatMessage(events) {
     return pe < pa || (pe === pa && ke < ka) ? e : a;
   });
   const many = events.length > SUMMARY_THRESHOLD;
-  const title = many ? pluralAlarms(events.length) : heading(urgent);
-  const body = events.length === 1 || many
-    ? text(urgent.alarm)
-    : events.map(e => `${heading(e)}: ${text(e.alarm)}`).join("\n");
+  const title = many ? summaryTitle(events) : heading(urgent);
+  const body = events.length === 1 ? text(urgent.alarm)
+    : many ? `${heading(urgent)}: ${text(urgent.alarm)}`
+      : events.map(e => `${heading(e)}: ${text(e.alarm)}`).join("\n");
   return { title, body: body.slice(0, MAX_BODY), path: PATH };
 }
 
@@ -97,14 +107,18 @@ class PushDispatcher {
     if (this.flushing) return;
     this.flushing = true;
     try {
+      // Re-checked here: the user may have turned notifications off or removed phones since handle().
+      const active = new Set(this.store.subscribers().filter(s => s.filter?.enabled).map(s => s.username));
       for (const [username, st] of this.users) {
+        if (!active.has(username)) { st.queue = []; st.retry = null; continue; }
         if (this.now() - st.lastSent < USER_INTERVAL_MS) continue;
         const batch = st.retry || (st.queue.length ? { events: st.queue, tokens: null, retried: false } : null);
         if (!batch) continue;
         if (batch === st.retry) st.retry = null;
         else st.queue = [];
         st.lastSent = this.now();
-        const tokens = batch.tokens || this.store.tokensFor(username);
+        const current = this.store.tokensFor(username);
+        const tokens = batch.tokens ? batch.tokens.filter(token => current.includes(token)) : current;
         const { retry: failed } = await this.deliver(username, formatMessage(batch.events), tokens);
         if (failed.length && !batch.retried) st.retry = { events: batch.events, tokens: failed, retried: true };
         else if (failed.length) this.log.warn?.(`push to ${username} failed twice, dropped`);
@@ -116,8 +130,9 @@ class PushDispatcher {
 
   async sendTest(username) {
     const message = { title: "Probna obavijest", body: "Obavijesti s ovog servera stižu na ovaj telefon.", path: PATH };
-    const { sent } = await this.deliver(username, message, this.store.tokensFor(username));
-    return { sent };
+    const tokens = this.store.tokensFor(username);
+    const { sent } = await this.deliver(username, message, tokens);
+    return { sent, total: tokens.length };
   }
 }
 
