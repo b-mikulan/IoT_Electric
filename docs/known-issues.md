@@ -13,12 +13,17 @@ matter later, and the smallest fix if the decision changes.
   regular user's assigned rooms. The four trend and alarm routes do not look at
   rooms, so any logged-in user can list every trend, query any trend by ID,
   browse the controller's container tree and read every alarm.
+- **Alarm push:** Phone notifications are not limited by room either. Every
+  user who turns them on gets building-wide alarms, including the alarm text,
+  and that text passes through Google's FCM servers to each subscribed phone.
 - **Decision:** Accepted. All dashboard users may see building-wide history and
   alarms; this is read-only data and not treated as a security risk.
 - **If this changes:** For role `user`, keep only catalog items whose device is
   in `roomAccess.devices`, accept a `historyItemId` only from that filtered
   list, and remove browse and alarms from `userPostEndpoints` (or filter alarms
-  by `sourceId`). Add a test with a one-room user.
+  by `sourceId`). Filter push events by room in `pushDispatcher.handle` (in
+  `dashboard/lib/push/pushDispatcher.js`) as well. Add a test with a one-room
+  user.
 
 ## 9. Middleware image runs as root
 
