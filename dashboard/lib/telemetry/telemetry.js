@@ -44,8 +44,7 @@ function xmlBoolean(value, optional = false) {
   throw failure("Middleware je vratio neispravnu XML oznaku nastavka ili osvježavanja.");
 }
 
-function normalizeResponse(kind, payload) {
-  const prefix = kind === "history" ? "GetHistory" : "GetAlarmEvents";
+function normalizeResponse(kind, payload, prefix = kind === "history" ? "GetHistory" : "GetAlarmEvents") {
   const status = payload?.[`${prefix}ResponseStatus`];
   const errors = asArray(payload?.[`${prefix}ErrorResults`]?.ErrorResult);
   if (errors.length) {
@@ -72,7 +71,8 @@ function normalizeResponse(kind, payload) {
   return {
     ...common,
     needsRefresh: xmlBoolean(status.NeedsRefresh, true),
-    rows: asArray(payload.GetAlarmEventsAlarmEvents?.AlarmEvent).map((row) => ({
+    lastUpdate: String(status.LastUpdate ?? ""),
+    rows: asArray(payload[`${prefix}AlarmEvents`]?.AlarmEvent).map((row) => ({
       id: String(row.ID ?? ""), sourceId: String(row.SourceID ?? ""),
       source: String(row.SourceName ?? ""), message: String(row.Message ?? ""),
       occurredAt: String(row.TimeStampOccurrence ?? ""), timestamp: String(row.TimeStampTransition ?? ""),
@@ -145,6 +145,19 @@ class TelemetryClient {
       }] };
     }
     return normalizeResponse(kind, await this.request(`/api/${kind === "history" ? "history" : "alarms"}/query`, options));
+  }
+
+  // Alarm changes since a previous LastUpdate token (EWS GetUpdatedAlarmEvents).
+  async alarmUpdates({ lastUpdate, moreDataRef } = {}) {
+    if (this.config.demoMode) return { rows: [], moreDataAvailable: false, moreDataRef: null, needsRefresh: false, lastUpdate: "demo" };
+    const body = { lastUpdate, ...(moreDataRef ? { moreDataRef } : {}) };
+    return normalizeResponse("alarms", await this.request("/api/alarms/updates", body), "GetUpdatedAlarmEvents");
+  }
+
+  async alarmTypes() {
+    if (this.config.demoMode) return ["Demo"];
+    const payload = await this.request("/api/alarm-event-types");
+    return asArray(payload?.GetAlarmEventTypesTypes?.Type).map(String);
   }
 }
 
