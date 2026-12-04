@@ -21,7 +21,7 @@ class DashboardDatabase {
           this.#db.exec(fs.readFileSync(path.join(__dirname, "dashboardSchema.sql"), "utf8"));
           return;
         }
-        if (application !== 1229935684 || ![1, 2, 3, 4].includes(version)) {
+        if (application !== 1229935684 || ![1, 2, 3, 4, 5].includes(version)) {
           throw new Error("DASHBOARD_DB_FILE nije podržana baza dashboarda.");
         }
         if (version === 1) {
@@ -42,6 +42,30 @@ class DashboardDatabase {
             PRAGMA user_version = 4;
           `);
         }
+        if (version < 5) {
+          // No FK to dashboard_users: saveUsers() deletes and reinserts every user.
+          this.#db.exec(`
+            CREATE TABLE dashboard_push_devices (
+              token TEXT PRIMARY KEY,
+              username TEXT NOT NULL,
+              session_hash TEXT,
+              label TEXT NOT NULL DEFAULT '',
+              notifications_allowed INTEGER NOT NULL DEFAULT 1 CHECK (notifications_allowed IN (0, 1)),
+              registered_at TEXT NOT NULL,
+              last_seen_at TEXT NOT NULL
+            ) STRICT;
+            CREATE INDEX dashboard_push_devices_username ON dashboard_push_devices (username);
+            CREATE INDEX dashboard_push_devices_session ON dashboard_push_devices (session_hash);
+            CREATE TABLE dashboard_push_filters (
+              username TEXT PRIMARY KEY,
+              enabled INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0, 1)),
+              types TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(types)),
+              max_priority INTEGER CHECK (max_priority IS NULL OR max_priority BETWEEN 0 AND 1000),
+              notify_normal INTEGER NOT NULL DEFAULT 0 CHECK (notify_normal IN (0, 1))
+            ) STRICT;
+            PRAGMA user_version = 5;
+          `);
+        }
       });
     } catch (error) {
       this.close();
@@ -53,6 +77,9 @@ class DashboardDatabase {
 
   // Online copy of the whole database, consistent even while it is in use.
   backup(destination) { return backup(this.#db, destination); }
+
+  // Prepared statement for stores that own their tables (PushStore).
+  prepare(sql) { return this.#db.prepare(sql); }
 
   transaction(operation) {
     if (this.#transactionActive) return operation();
