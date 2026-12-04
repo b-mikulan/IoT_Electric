@@ -114,8 +114,31 @@ test("dispatch non-retryable failure is dropped; sendTest bypasses throttling", 
   await d.flush();
   assert.equal(sent.length, 1);
   assert.deepEqual(await d.sendTest("ana"), { sent: 1 });
+  assert.equal(sent.length, 2);
   assert.equal(sent[1].message.title, "Probna obavijest");
   assert.equal(sent[1].message.body, "Obavijesti s ovog servera stižu na ovaj telefon.");
+});
+
+test("sendTest counts only successful sends and logs each failure without the token", async () => {
+  const { d } = setup({ tokens: ["secret-a", "secret-b", "secret-c", "secret-d"], results: [
+    { ok: true }, { ok: false, invalidToken: true, retry: false }, { ok: false, invalidToken: false, retry: true },
+    { ok: false, invalidToken: false, retry: false },
+  ] });
+  const warnings = [];
+  d.log = { warn: message => warnings.push(message), error: message => warnings.push(message) };
+  assert.deepEqual(await d.sendTest("ana"), { sent: 1 });
+  assert.equal(warnings.length, 3);
+  assert.ok(warnings.every(message => typeof message === "string" && !message.includes("secret")), warnings.join(" | "));
+});
+
+test("sendTest counts a throwing sender as not sent", async () => {
+  const { d } = setup();
+  d.sender = { send: async () => { throw new Error("boom secret-token"); } };
+  const warnings = [];
+  d.log = { warn: message => warnings.push(message) };
+  assert.deepEqual(await d.sendTest("ana"), { sent: 0 });
+  assert.equal(warnings.length, 1);
+  assert.doesNotMatch(warnings[0], /secret/);
 });
 
 test("dispatch concurrent flush does not double-send", async () => {

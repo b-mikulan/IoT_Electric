@@ -104,6 +104,25 @@ test("controller error keeps watching", async () => {
   assert.equal(events.length, 0);
 });
 
+test("catalog scan pauses watching without losing alarm state", async () => {
+  let scanning = false;
+  const warnings = [];
+  const scanError = Object.assign(new Error("scan"), { code: "CATALOG_SCAN_ACTIVE" });
+  const { w, events, next, calls } = setup({ controllerWork: fn => { if (scanning) throw scanError; return fn(); } });
+  w.log = { warn: message => warnings.push(message) };
+  await w.tick();
+  scanning = true;
+  await w.tick();
+  await w.tick();
+  assert.equal(warnings.length, 1, "one warning per scan");
+  scanning = false;
+  next.updates.push(page([row("n", 1)], { lastUpdate: "u2" }));
+  await w.tick();
+  assert.equal(calls.query.length, 1, "no rebaseline after the scan");
+  assert.deepEqual(events.map(e => [e.kind, e.alarm.id]), [["raised", "n"]]);
+  assert.equal(calls.updates[0].lastUpdate, "u1");
+});
+
 test("stop clears timer", async () => {
   const { w, calls } = setup();
   w.start();

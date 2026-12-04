@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
 const { once } = require("node:events");
 const fs = require("node:fs/promises");
 const http = require("node:http");
@@ -149,6 +150,9 @@ test("admin revoke removes phones, admin save keeps them", async t => {
   const operator = await login("operator", "test-operator");
   await register(operator, "token-operator");
   const adminPhone = await register(admin, "token-admin");
+  const filter = { enabled: true, types: ["Kvar"], maxPriority: 20, notifyNormal: true };
+  await get("/api/push/settings", operator);
+  assert.equal((await post("/api/push/settings", filter, operator)).status, 200);
   const devices = async () => (await get("/api/admin/push/devices", admin)).devices;
   assert.equal((await request("/api/admin/push/devices", { headers: operator })).status, 403);
 
@@ -161,6 +165,7 @@ test("admin revoke removes phones, admin save keeps them", async t => {
   assert.deepEqual((await devices()).map(device => device.id), [adminPhone]);
 
   const again = await login("operator", "test-operator");
+  assert.deepEqual((await get("/api/push/settings", again)).filter, filter, "revoke keeps the filter");
   await register(again, "token-operator-2");
   assert.equal((await post("/api/admin/users/delete", { username: "operator" }, admin)).status, 204);
   assert.deepEqual((await devices()).map(device => device.id), [adminPhone]);
@@ -177,6 +182,22 @@ test("rename moves phones", async t => {
   const renamed = await post("/api/admin/users", { previousUsername: "operator", username: "dispecer", password: "", roomIds: null }, admin);
   assert.equal(renamed.status, 200);
   assert.deepEqual((await get("/api/admin/push/devices", admin)).devices.map(device => [device.id, device.username]), [[id, "dispecer"]]);
+  const renamedUser = await login("dispecer", "test-operator");
+  assert.deepEqual((await get("/api/push/settings", renamedUser)).filter, filter);
+});
+
+test("push routes stay available during a catalog scan", async t => {
+  const { request, login, post, get, runtime } = await startDashboard(t);
+  const operator = await login("operator", "test-operator");
+  Object.defineProperty(runtime.buildingScan, "busy", { value: true, configurable: true });
+  assert.equal((await post("/api/alarms/query", {}, operator)).status, 409, "the scan gate still holds controller work");
+  assert.equal((await post("/api/push/devices", { token: "t-scan", label: "x", notificationsAllowed: true }, operator)).status, 200);
+  const filter = { enabled: true, types: [], maxPriority: null, notifyNormal: false };
+  assert.equal((await post("/api/push/settings", filter, operator)).status, 200);
+  const settings = await get("/api/push/settings", operator);
+  assert.deepEqual(settings.types, []);
+  assert.equal(settings.devices.length, 1);
+  assert.equal((await request("/api/push/test", { method: "POST", headers: { ...operator, "Content-Type": "application/json" }, body: "{}" })).status, 503);
 });
 
 test("user cannot remove another user's phone", async t => {
@@ -201,9 +222,12 @@ test("user cannot remove another user's phone", async t => {
 });
 
 test("push routes answer 503 when FCM is not configured", async t => {
+  const warn = t.mock.method(console, "warn", () => {});
   const { login, post, get, runtime } = await startDashboard(t, { DASHBOARD_FCM_CREDENTIALS_FILE: path.join(os.tmpdir(), "missing-fcm-key.json") });
   assert.equal(runtime.push.configured, false);
   assert.equal(runtime.push.watcher, undefined);
+  assert.equal(warn.mock.callCount(), 1);
+  assert.match(warn.mock.calls[0].arguments[0], /Alarm push notifications are off/);
   const operator = await login("operator", "test-operator");
   const test503 = await post("/api/push/test", {}, operator);
   assert.equal(test503.status, 503);
@@ -229,11 +253,24 @@ test("configured push builds the alarm watcher but createRuntime starts no timer
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "dashboard-push-key-"));
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
   const keyFile = path.join(directory, "fcm.json");
-  await fs.writeFile(keyFile, JSON.stringify({ project_id: "test", client_email: "test@example.invalid", private_key: "not-a-real-key" }));
+  const { privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048, privateKeyEncoding: { type: "pkcs8", format: "pem" }, publicKeyEncoding: { type: "spki", format: "pem" } });
+  await fs.writeFile(keyFile, JSON.stringify({ project_id: "test", client_email: "test@example.invalid", private_key: privateKey }));
   const { runtime } = await startDashboard(t, { DASHBOARD_FCM_CREDENTIALS_FILE: keyFile, DASHBOARD_PUSH_ALARM_INTERVAL_MS: "20000" });
   assert.equal(runtime.push.configured, true);
   assert.equal(runtime.push.watcher.intervalMs, 20000);
   assert.equal(runtime.push.watcher.stopped, true);
   assert.equal(runtime.push.watcher.controllerWork, runtime.app.locals.controllerWork);
   assert.equal(runtime.push.watcher.isActive(), false);
+});
+
+test("an unusable FCM key leaves push unconfigured", async t => {
+  const warn = t.mock.method(console, "warn", () => {});
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "dashboard-push-key-"));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  const keyFile = path.join(directory, "fcm.json");
+  await fs.writeFile(keyFile, JSON.stringify({ project_id: "test", client_email: "test@example.invalid", private_key: "not-a-real-key" }));
+  const { runtime } = await startDashboard(t, { DASHBOARD_FCM_CREDENTIALS_FILE: keyFile });
+  assert.equal(runtime.push.configured, false);
+  assert.equal(warn.mock.callCount(), 1);
+  assert.doesNotMatch(warn.mock.calls[0].arguments[0], /not-a-real-key/);
 });

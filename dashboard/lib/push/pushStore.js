@@ -56,6 +56,9 @@ class PushStore {
 
   removeSession(hash) { return Number(this.#db.prepare("DELETE FROM dashboard_push_devices WHERE session_hash = ?").run(hash).changes); }
 
+  // Signs the user's phones out but keeps their filter for the next sign-in.
+  removeDevicesOf(username) { this.#db.prepare("DELETE FROM dashboard_push_devices WHERE username = ?").run(username); }
+
   removeUser(username) {
     this.#db.transaction(() => {
       this.#db.prepare("DELETE FROM dashboard_push_devices WHERE username = ?").run(username);

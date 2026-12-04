@@ -70,22 +70,27 @@ class PushDispatcher {
     }
   }
 
-  // Returns the tokens that failed with a retryable error.
+  // Returns the tokens that failed with a retryable error and the number sent.
+  // Failures are logged by outcome only: never the token, key or JWT.
   async deliver(username, message, tokens) {
     const retry = [];
+    let sent = 0;
     for (const token of tokens) {
       let r;
+      let outcome;
       try {
         r = await this.sender.send(token, message);
-      } catch (err) {
+      } catch {
         r = { ok: false, invalidToken: false, retry: true };
+        outcome = "sender error";
       }
-      if (r.ok) continue;
+      if (r.ok) { sent += 1; continue; }
       if (r.invalidToken) this.store.removeToken(token);
       else if (r.retry) retry.push(token);
-      else this.log.warn?.(`push to ${username} dropped`);
+      outcome ??= r.invalidToken ? "invalid token removed" : r.retry ? "temporary failure" : "rejected";
+      this.log.warn?.(`push to ${username} failed: ${outcome}`);
     }
-    return retry;
+    return { retry, sent };
   }
 
   async flush() {
@@ -100,7 +105,7 @@ class PushDispatcher {
         else st.queue = [];
         st.lastSent = this.now();
         const tokens = batch.tokens || this.store.tokensFor(username);
-        const failed = await this.deliver(username, formatMessage(batch.events), tokens);
+        const { retry: failed } = await this.deliver(username, formatMessage(batch.events), tokens);
         if (failed.length && !batch.retried) st.retry = { events: batch.events, tokens: failed, retried: true };
         else if (failed.length) this.log.warn?.(`push to ${username} failed twice, dropped`);
       }
@@ -111,9 +116,8 @@ class PushDispatcher {
 
   async sendTest(username) {
     const message = { title: "Probna obavijest", body: "Obavijesti s ovog servera stižu na ovaj telefon.", path: PATH };
-    const tokens = this.store.tokensFor(username);
-    await this.deliver(username, message, tokens);
-    return { sent: tokens.length };
+    const { sent } = await this.deliver(username, message, this.store.tokensFor(username));
+    return { sent };
   }
 }
 

@@ -69,6 +69,17 @@ test("removeUser removes devices and filter", t => {
   assert.deepEqual(store.getFilter("ana"), { enabled: false, types: [], maxPriority: null, notifyNormal: false });
 });
 
+test("removeDevicesOf removes only that user's devices and keeps the filter", t => {
+  const { store } = open(t);
+  const on = { enabled: true, types: [], maxPriority: null, notifyNormal: false };
+  reg(store, "t1", "ana", "s1");
+  reg(store, "t2", "bob", "s2");
+  store.saveFilter("ana", on);
+  store.removeDevicesOf("ana");
+  assert.deepEqual(store.listDevices().map(device => device.username), ["bob"]);
+  assert.deepEqual(store.getFilter("ana"), on);
+});
+
 test("subscribers lists only enabled users with devices", t => {
   const { store } = open(t);
   const on = { enabled: true, types: [], maxPriority: 10, notifyNormal: false };

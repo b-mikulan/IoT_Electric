@@ -45,12 +45,14 @@ class AlarmWatcher {
       if (!this.isActive()) { this.states = null; return; }
       if (!this.states) {
         const r = await this.readAll(ref => this.telemetry.query("alarms", { moreDataRef: ref }));
+        this.scanPaused = false;
         if (r.needsRefresh) return;
         this.states = new Map(r.rows.map(a => [a.id, Number(a.state)]));
         this.lastUpdate = r.lastUpdate;
         return;
       }
       const r = await this.readAll(ref => this.telemetry.alarmUpdates({ lastUpdate: this.lastUpdate, moreDataRef: ref }));
+      this.scanPaused = false;
       if (r.needsRefresh) { this.states = null; this.log.warn("Alarm watcher: controller requested refresh, rebaselining"); return; }
       const events = [];
       for (const alarm of r.rows) {
@@ -63,6 +65,12 @@ class AlarmWatcher {
       this.lastUpdate = r.lastUpdate;
       if (events.length) await this.onEvents(events);
     } catch (error) {
+      // A catalog scan only defers reading: keep the known states and resume from lastUpdate afterwards.
+      if (error?.code === "CATALOG_SCAN_ACTIVE") {
+        if (!this.scanPaused) this.log.warn("Alarm watcher: paused while the catalog scan runs");
+        this.scanPaused = true;
+        return;
+      }
       this.states = null;
       this.log.warn(`Alarm watcher: ${error.message}`);
     } finally {

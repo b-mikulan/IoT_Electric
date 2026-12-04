@@ -17,6 +17,8 @@ class FcmSender {
   constructor({ credentials, fetchImpl = fetch, now = Date.now, timeoutMs = 10000 }) {
     const missing = missingFields(credentials);
     if (missing.length) throw new Error(`FCM credentials are missing: ${missing.join(", ")}`);
+    try { crypto.createPrivateKey(credentials.private_key); }
+    catch { throw new Error("FCM credentials private_key is not a usable private key"); }
     this.credentials = credentials;
     this.fetchImpl = fetchImpl;
     this.now = now;

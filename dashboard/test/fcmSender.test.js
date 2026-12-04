@@ -114,6 +114,8 @@ test("missing fields fail without leaking the key", () => {
   fs.writeFileSync(file, JSON.stringify({ project_id: "p1", private_key: privateKey }));
   assert.throws(() => FcmSender.fromFile(file), (e) => !e.message.includes("BEGIN PRIVATE KEY") && /client_email/.test(e.message));
   assert.throws(() => FcmSender.fromFile(path.join(dir, "nope.json")), (e) => !e.message.includes("BEGIN PRIVATE KEY"));
+  fs.writeFileSync(file, JSON.stringify({ ...credentials, private_key: "not-a-real-key" }));
+  assert.throws(() => FcmSender.fromFile(file), (e) => /private_key/.test(e.message) && !e.message.includes("not-a-real-key"));
   fs.writeFileSync(file, JSON.stringify(credentials));
   assert.ok(FcmSender.fromFile(file) instanceof FcmSender);
   fs.rmSync(dir, { recursive: true });

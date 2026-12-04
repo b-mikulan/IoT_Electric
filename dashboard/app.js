@@ -170,7 +170,9 @@ function createApp({
   // Reserve dashboard/controller access for one paced topology reader. Existing
   // requests drain before start; cached pages and SSE remain available.
   app.use("/api", (request, response, next) => {
-    if (["/admin/catalog/status", "/admin/catalog/start", "/admin/catalog/pause", "/dashboard/events"].includes(request.path.replace(/\/$/, ""))) return next();
+    // Push routes never reach the controller except the settings types read, which falls back to [].
+    if (["/admin/catalog/status", "/admin/catalog/start", "/admin/catalog/pause", "/dashboard/events"].includes(request.path.replace(/\/$/, ""))
+      || request.path.startsWith("/push/")) return next();
     if (buildingScan?.busy && !["GET", "HEAD"].includes(request.method)) return response.status(409).json({ error: "Skeniranje kataloga je u tijeku. Za upravljanje ili promjenu postavki najprije pauziraj skeniranje.", code: "CATALOG_SCAN_ACTIVE" });
     countUntilDone(response, change => { activeScanConflicts += change; });
     return next();
@@ -271,7 +273,7 @@ function createApp({
       if (user.role !== "user") return response.status(403).json({ error: "Ovdje se mogu odjaviti samo obični korisnici." });
       const revoked = revoke(username);
       // Only this explicit sign-out stops the user's phones; revoke() alone keeps them.
-      pushHook("removeUser", user.username);
+      pushHook("removeDevicesOf", user.username);
       return response.json({ revoked });
     });
     app.post("/api/admin/users", requireJson, express.json({ limit: "512kb" }), async (request, response) => {
