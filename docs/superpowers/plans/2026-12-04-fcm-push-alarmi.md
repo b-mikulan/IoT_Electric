@@ -62,7 +62,7 @@ Pročitaj ga prije svakog zadatka.
 
 ---
 
-### Zadatak 1: Middleware ruta `POST /api/alarms/updates`
+### Task 1: Middleware ruta `POST /api/alarms/updates`
 
 **Datoteke:**
 - Izmjena: `middleware/routes/alarmRoutes.js`, `middleware/swaggerDocument.js`, `docs/known-issues.md`
@@ -89,7 +89,7 @@ test("alarm updates route passes lastUpdate and rejects a missing one", async ()
 - [ ] **Korak 4:** pokreni `npm run test:middleware`. Očekivano: sve PROLAZI, uključujući provjeru swaggera ako postoji.
 - [ ] **Korak 5: Commit** `feat(middleware): route for updated alarm events`
 
-### Zadatak 2: Telemetrija: `LastUpdate`, promjene alarma i tipovi
+### Task 2: Telemetrija: `LastUpdate`, promjene alarma i tipovi
 
 **Datoteke:**
 - Izmjena: `dashboard/lib/telemetry/telemetry.js`
@@ -112,7 +112,7 @@ test("alarm updates route passes lastUpdate and rejects a missing one", async ()
 - [ ] **Korak 4:** ponovi naredbu. Očekivano: PROLAZI.
 - [ ] **Korak 5: Commit** `feat(dashboard): read alarm updates and types through telemetry`
 
-### Zadatak 3: `PushStore` i migracija baze na verziju 5
+### Task 3: `PushStore` i migracija baze na verziju 5
 
 **Datoteke:**
 - Izrada: `dashboard/lib/push/pushStore.js`
@@ -148,7 +148,7 @@ test("alarm updates route passes lastUpdate and rejects a missing one", async ()
 - [ ] **Korak 4:** ponovi naredbu, a zatim pokreni cijeli `npm run test:dashboard`. Očekivano: PROLAZI.
 - [ ] **Korak 5: Commit** `feat(dashboard): store push devices and alarm filters`
 
-### Zadatak 4: `AlarmWatcher`
+### Task 4: `AlarmWatcher`
 
 **Datoteke:**
 - Izrada: `dashboard/lib/push/alarmWatcher.js`
@@ -186,7 +186,7 @@ Ponašanje (`tick`):
 - [ ] **Korak 4:** ponovi naredbu. Očekivano: PROLAZI.
 - [ ] **Korak 5: Commit** `feat(dashboard): watch controller alarms for transitions`
 
-### Zadatak 5: `PushDispatcher` (filtar, ograničenja, tekst)
+### Task 5: `PushDispatcher` (filtar, ograničenja, tekst)
 
 **Datoteke:**
 - Izrada: `dashboard/lib/push/pushDispatcher.js`
@@ -224,7 +224,7 @@ Pravila:
 - [ ] **Korak 4:** ponovi naredbu. Očekivano: PROLAZI.
 - [ ] **Korak 5: Commit** `feat(dashboard): filter, throttle and format alarm pushes`
 
-### Zadatak 6: `FcmSender`
+### Task 6: `FcmSender`
 
 **Datoteke:**
 - Izrada: `dashboard/lib/push/fcmSender.js`
@@ -260,7 +260,7 @@ Postupak:
 - [ ] **Korak 4:** ponovi naredbu. Očekivano: PROLAZI.
 - [ ] **Korak 5: Commit** `feat(dashboard): send FCM messages without extra dependencies`
 
-### Zadatak 7: Povezivanje: konfiguracija, API rute, odjava i admin
+### Task 7: Povezivanje: konfiguracija, API rute, odjava i admin
 
 **Datoteke:**
 - Izmjena:
@@ -322,7 +322,7 @@ Postupak:
 - [ ] **Korak 4:** pokreni `npm run test:dashboard`. Očekivano: sve PROLAZI.
 - [ ] **Korak 5: Commit** `feat(dashboard): push API, logout and admin hooks, runtime wiring`
 
-### Zadatak 8: Dashboard UI: dijalog „Obavijesti” (samo u aplikaciji) i admin popis telefona
+### Task 8: Dashboard UI: dijalog „Obavijesti” (samo u aplikaciji) i admin popis telefona
 
 **Datoteke:**
 - Izrada: `dashboard/public/shared/pushSettings.js` (ili prema konvenciji mape `shared/`)
@@ -356,7 +356,7 @@ Izgled je kao u skici iz spec §7:
 - [ ] **Korak 4:** pokreni `npm run test:dashboard`. Očekivano: PROLAZI. Zatim otvori dashboard u Browser pane s mobilnim viewportom i UA koji sadrži `IoTElectricApp/` te provjeri dijalog vizualno.
 - [ ] **Korak 5: Commit** `feat(dashboard): in-app alarm notification settings`
 
-### Zadatak 9: Android: Firebase Messaging, registracija, kanal i dodir
+### Task 9: Android: Firebase Messaging, registracija, kanal i dodir
 
 **Datoteke:**
 - Izrada:
@@ -402,7 +402,7 @@ Ponašanje (spec §6):
   Rezultate zapiši u `mobile/README.md`.
 - [ ] **Korak 5: Commit** `feat(mobile): FCM registration, alarm channel and tap-through`
 
-### Zadatak 10: Dokumentacija i završna provjera
+### Task 10: Dokumentacija i završna provjera
 
 **Datoteke:**
 - Izmjena:
