@@ -14,12 +14,13 @@ function missingFields(credentials) {
 }
 
 class FcmSender {
-  constructor({ credentials, fetchImpl = fetch, now = Date.now }) {
+  constructor({ credentials, fetchImpl = fetch, now = Date.now, timeoutMs = 10000 }) {
     const missing = missingFields(credentials);
     if (missing.length) throw new Error(`FCM credentials are missing: ${missing.join(", ")}`);
     this.credentials = credentials;
     this.fetchImpl = fetchImpl;
     this.now = now;
+    this.timeoutMs = timeoutMs;
     this.cached = null; // { promise, expiresAt }
   }
 
@@ -45,6 +46,7 @@ class FcmSender {
   async requestToken() {
     const res = await this.fetchImpl(TOKEN_URL, {
       method: "POST",
+      signal: AbortSignal.timeout(this.timeoutMs),
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: this.assertion() }).toString()
     });
@@ -74,6 +76,7 @@ class FcmSender {
     const accessToken = await this.accessToken();
     return this.fetchImpl(`https://fcm.googleapis.com/v1/projects/${this.credentials.project_id}/messages:send`, {
       method: "POST",
+      signal: AbortSignal.timeout(this.timeoutMs),
       headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         message: {

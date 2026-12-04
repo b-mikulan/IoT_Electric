@@ -118,3 +118,24 @@ test("missing fields fail without leaking the key", () => {
   assert.ok(FcmSender.fromFile(file) instanceof FcmSender);
   fs.rmSync(dir, { recursive: true });
 });
+
+const hang = (init) => new Promise((_, reject) => init.signal.addEventListener("abort", () => reject(init.signal.reason)));
+
+test("hung token request times out, is retryable and is not reused", async () => {
+  let tokenCallCount = 0;
+  const fetchImpl = async (url, init) => {
+    if (url.includes("oauth2")) return ++tokenCallCount === 1 ? hang(init) : json(200, { access_token: "x", expires_in: 3600 });
+    return json(200, {});
+  };
+  const sender = new FcmSender({ credentials, fetchImpl, timeoutMs: 20 });
+  assert.deepEqual(await sender.send("t", msg), { ok: false, invalidToken: false, retry: true });
+  assert.deepEqual(await sender.send("t", msg), { ok: true });
+  assert.equal(tokenCallCount, 2);
+});
+
+test("hung FCM request times out and is retryable", async () => {
+  const fetchImpl = async (url, init) =>
+    url.includes("oauth2") ? json(200, { access_token: "x", expires_in: 3600 }) : hang(init);
+  const sender = new FcmSender({ credentials, fetchImpl, timeoutMs: 20 });
+  assert.deepEqual(await sender.send("t", msg), { ok: false, invalidToken: false, retry: true });
+});
