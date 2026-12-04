@@ -53,14 +53,60 @@ test("acknowledged state is only remembered", async () => {
   assert.deepEqual(events.map(e => e.kind), ["raised"]);
 });
 
-test("rebaseline sends nothing", async () => {
-  const { w, events, next } = setup({ baseline: [row("a", 3)] });
+test("refresh request resyncs and reports the difference", async () => {
+  const { w, events, next, calls } = setup({ baseline: [row("a", 3), row("b", 1), row("c", 1)] });
   await w.tick();
   next.updates.push(page([], { needsRefresh: true }));
   await w.tick();
-  next.query.push(page([row("a", 1)]));
+  next.query.push(page([row("a", 1), row("b", 3), row("c", 1), row("d", 3)], { lastUpdate: "u9" }));
   await w.tick();
-  assert.equal(events.length, 0);
+  assert.deepEqual(events.map(e => [e.kind, e.alarm.id]), [["raised", "a"], ["normal", "b"], ["raised", "d"]]);
+  assert.equal(calls.query.length, 2);
+  next.updates.push(page([]));
+  await w.tick();
+  assert.equal(calls.updates.at(-1).lastUpdate, "u9");
+  assert.deepEqual([...w.states], [["a", 1], ["b", 3], ["c", 1], ["d", 3]]);
+});
+
+test("an unknown alarm first seen back in normal is raised", async () => {
+  const { w, events, next } = setup();
+  await w.tick();
+  next.updates.push(page([row("x", 3)]));
+  await w.tick();
+  assert.deepEqual(events.map(e => [e.kind, e.alarm.id]), [["raised", "x"]]);
+});
+
+test("an ordinary error keeps the states and resyncs on the next tick", async () => {
+  let fail = false;
+  const warnings = [];
+  const { w, events, next, calls } = setup({ baseline: [row("a", 1)], controllerWork: fn => { if (fail) throw new Error("timeout"); return fn(); } });
+  w.log = { warn: message => warnings.push(message) };
+  await w.tick();
+  fail = true;
+  await w.tick();
+  await w.tick();
+  assert.equal(warnings.length, 1, "one warning until the resync succeeds");
+  assert.deepEqual([...w.states], [["a", 1]]);
+  fail = false;
+  next.query.push(page([], { needsRefresh: true }));
+  await w.tick();
+  next.query.push(page([row("a", 3), row("n", 1)], { lastUpdate: "u5" }));
+  await w.tick();
+  assert.deepEqual(events.map(e => [e.kind, e.alarm.id]), [["normal", "a"], ["raised", "n"]]);
+  assert.equal(calls.updates.length, 0, "no update read while resyncing");
+  next.updates.push(page([]));
+  await w.tick();
+  assert.equal(calls.updates[0].lastUpdate, "u5");
+});
+
+test("reading stops at 100 pages and resyncs", async () => {
+  const { w, calls } = setup({ baseline: [row("a", 1)] });
+  await w.tick();
+  w.telemetry.alarmUpdates = async args => { calls.updates.push(args); return page([], { moreDataAvailable: true, moreDataRef: "r" }); };
+  await w.tick();
+  assert.equal(calls.updates.length, 100);
+  assert.deepEqual([...w.states], [["a", 1]]);
+  assert.equal(w.resync, true);
 });
 
 test("reads all pages", async () => {
