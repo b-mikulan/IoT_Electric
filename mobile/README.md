@@ -37,6 +37,45 @@ dashboard adds `viewport-fit=cover` from `theme.js` inside the app only. The
 Status: **spike**. See `docs/superpowers/specs/2026-11-26-mobilna-aplikacija-procjena.md`
 for the assessment and the spike findings.
 
+### Alarm notifications (FCM)
+
+The app receives alarm push messages from the dashboard through Firebase Cloud
+Messaging (`firebase-messaging`, no Capacitor push plugin and no JS bridge
+surface). Push is active only when `android/app/google-services.json` exists;
+without it the app builds and runs as before and `FirebaseApp.getApps()` is empty,
+so nothing is registered. The file is ignored by git and must never be committed.
+
+- `PushRegistrar` registers the phone with `POST {serverOrigin}/api/push/devices`
+  (token, `Build.MODEL`, notification permission) using the WebView's
+  `iot_dashboard_session` cookie. It runs on every finished page of the saved
+  server except `/login` and `/setup-password`, on resume and on a new FCM token,
+  on a background thread with a 10 s timeout. It posts again only when the server,
+  token, session or permission changed, or after 24 h. Only a SHA-256 fingerprint
+  of these is stored, never the cookie or the token.
+- Android 13+ asks for the notification permission once, on the first signed-in
+  dashboard page. A refusal is still registered as `notificationsAllowed: false`.
+- Notifications use the channel "Alarmi" (`alarms`, high importance), created at
+  start. In the foreground `AlarmMessagingService` shows the same title and body.
+- A tap opens `serverOrigin + path` from the message data, only when `path` starts
+  with `/` and not `//`.
+- Changing or forgetting the server makes the next registration go to the new
+  server; the old server keeps the phone until a user or admin removes it.
+
+CI: add the repository secret `GOOGLE_SERVICES_JSON_BASE64` (the file as base64,
+as for the keystore below). Without it the workflow builds an APK without push.
+
+Manual checks, **not yet run** (need an emulator or a phone with Google Play
+services; never trigger alarms on real equipment for this):
+
+1. Build without `google-services.json`, open the dashboard: no crash, only
+   informational logcat lines.
+2. With `google-services.json` and the server's FCM key: sign in, the phone
+   appears in the dashboard's "Obavijesti" dialog.
+3. "Pošalji probnu obavijest" arrives, in the foreground and in the background.
+4. Swipe the app away from recents: the test notification still arrives.
+5. Tapping it opens `/trends.html#alarmi` on the saved server.
+6. Sign out, then a test notification sent by another user does not reach this phone.
+
 ## Requirements
 
 - Node.js 24+ and npm

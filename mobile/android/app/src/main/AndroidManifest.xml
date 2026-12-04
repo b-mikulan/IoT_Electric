@@ -33,6 +33,21 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+
+        <!-- Alarm push: foreground display and new tokens. Background messages use these defaults. -->
+        <service
+            android:name=".AlarmMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_alarm" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="alarms" />
     </application>
 
     <!-- Permissions -->
@@ -40,4 +55,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Short taps of feedback from navigator.vibrate() in the app and the dashboard. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Alarm notifications (Android 13+ asks once after sign-in). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>

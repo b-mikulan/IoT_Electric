@@ -1,5 +1,6 @@
 package hr.iotelectric.dashboard;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.webkit.CookieManager;
 import android.webkit.WebResourceRequest;
@@ -22,7 +23,14 @@ public class MainActivity extends BridgeActivity {
         bridge.setWebViewClient(new BridgeWebViewClient(bridge) {
             @Override
             public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {}
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                PushRegistrar.maybeRegister(MainActivity.this, url);
+            }
         });
+        AlarmMessagingService.createChannel(this);
 
         // Back returns to the home screen from every other page, the dashboard
         // included, like the "← Početna" bar. WebView history is not used: entries
@@ -50,6 +58,24 @@ public class MainActivity extends BridgeActivity {
         if (!url.equals(local) && !url.startsWith(local + "/")) return false;
         String path = url.substring(local.length()).replaceAll("[?#].*$", "");
         return path.isEmpty() || path.equals("/") || path.equals("/index.html");
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        PushRegistrar.maybeRegister(this, bridge.getWebView().getUrl());
+    }
+
+    // A tapped alarm notification carries "path" (FCM puts a background message's data
+    // in the extras). BridgeActivity.load() passes the launch intent here as well, after
+    // the start page has begun loading, so a tap that starts the app lands here too.
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent == null || bridge == null || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+        String url = PushRegistrar.notificationUrl(PushRegistrar.savedOrigin(this), intent.getStringExtra("path"));
+        intent.removeExtra("path");
+        if (url != null) bridge.getWebView().loadUrl(url);
     }
 
     // WebView writes cookies to disk only periodically; without this a session

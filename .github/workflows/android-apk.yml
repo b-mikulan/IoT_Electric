@@ -63,6 +63,18 @@ jobs:
           npm test
           npx cap sync android
 
+      - name: Add the Firebase config for alarm push
+        working-directory: mobile/android
+        env:
+          GOOGLE_SERVICES: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          # Optional: without the secret the APK builds and runs without push.
+          if [[ -n "$GOOGLE_SERVICES" ]]; then
+            echo "$GOOGLE_SERVICES" | base64 --decode > app/google-services.json
+          else
+            echo "::notice::GOOGLE_SERVICES_JSON_BASE64 is not set; building without alarm push."
+          fi
+
       - name: Build the signed release APK
         working-directory: mobile/android
         env:
