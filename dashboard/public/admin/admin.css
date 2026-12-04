@@ -145,3 +145,6 @@
   .admin-system-heading { align-items: start; flex-direction: column; }
   .admin-page #admin-room-field { padding: 12px; }
 }
+.admin-push-list { padding: var(--sp-4); }
+.admin-push-list h3 { margin: 0 0 var(--sp-2); font-size: var(--fs-base); }
+.admin-push-list p { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin: 0 0 var(--sp-2); color: var(--ink-2); font-size: var(--fs-sm); }

@@ -110,7 +110,36 @@
       status.classList.add("is-error");
     } finally { button.disabled = demoMode; }
   });
-  function loadSystem() { void Promise.all([loadHealth(), loadSessions(), loadSettings(), loadTransfer(), loadInstallation()]); }
+  // Phones that registered for alarm pushes; the section stays hidden when push is unavailable (503).
+  async function loadPush() {
+    try {
+      const { devices } = await request("/api/admin/push/devices");
+      const byUser = Map.groupBy(devices, device => device.username);
+      const rows = [...byUser].sort(([a], [b]) => a.localeCompare(b, "hr")).map(([username, phones]) => {
+        const block = document.createElement("div");
+        const heading = document.createElement("h3");
+        heading.textContent = `${username} · telefona: ${phones.length}`;
+        block.append(heading, ...phones.map(device => {
+          const row = document.createElement("p");
+          const remove = document.createElement("button");
+          remove.type = "button"; remove.className = "admin-button secondary"; remove.textContent = "Ukloni";
+          remove.setAttribute("aria-label", `Ukloni telefon ${device.label} korisnika ${username}`);
+          remove.addEventListener("click", async () => {
+            try { await request("/api/push/devices/remove", { id: device.id }); await loadPush(); }
+            catch (error) { element("admin-push-status").textContent = error.message; }
+          });
+          const seen = new Date(device.lastSeenAt);
+          row.append(`${device.label} · zadnje javljanje ${Number.isFinite(seen.getTime()) ? seen.toLocaleString("hr-HR") : "nepoznato"} `, remove);
+          return row;
+        }));
+        return block;
+      });
+      element("admin-push-devices").replaceChildren(...rows);
+      element("admin-push-status").textContent = rows.length ? "" : "Nijedan telefon nije registriran.";
+      element("push").hidden = false;
+    } catch { element("push").hidden = true; }
+  }
+  function loadSystem() { void Promise.all([loadHealth(), loadSessions(), loadSettings(), loadTransfer(), loadInstallation(), loadPush()]); }
   element("admin-system-retry").addEventListener("click", loadSystem);
   document.addEventListener("admin-sessions-refresh", loadSessions);
   const events = new EventSource("/api/dashboard/events");

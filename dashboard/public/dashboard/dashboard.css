@@ -139,3 +139,9 @@
 :root[data-app="mobile"] .page-header .page-header-description { margin: 0; font-size: var(--fs-sm); }
 /* The page title stays for screen readers only. */
 :root[data-app="mobile"] #page-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.push-form { display: grid; gap: var(--sp-4); }
+.push-row { display: flex; align-items: center; gap: var(--sp-2); }
+.push-fieldset { display: grid; gap: var(--sp-2); border: 0; padding: 0; }
+.push-types { display: grid; gap: var(--sp-2); }
+.push-device { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.push-device .settings-context { flex-basis: 100%; margin: 0; }
