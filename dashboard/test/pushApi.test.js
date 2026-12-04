@@ -10,9 +10,11 @@ const { createRuntime } = require("../server");
 // A stand-in middleware so no test reaches a real controller.
 async function fakeMiddleware(t) {
   const calls = [];
+  const state = { typesFail: false };
   const server = http.createServer((request, response) => {
     calls.push(request.url);
     response.setHeader("Content-Type", "application/json");
+    if (request.url === "/api/alarm-event-types" && state.typesFail) { response.statusCode = 500; return response.end("{}"); }
     if (request.url === "/api/alarm-event-types") return response.end(JSON.stringify({ GetAlarmEventTypesTypes: { Type: ["Alarm", "Kvar"] } }));
     response.statusCode = 404;
     return response.end("{}");
@@ -20,7 +22,7 @@ async function fakeMiddleware(t) {
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }));
-  return { url: `http://127.0.0.1:${server.address().port}`, calls };
+  return { url: `http://127.0.0.1:${server.address().port}`, calls, state };
 }
 
 async function startDashboard(t, env = {}) {
@@ -111,6 +113,20 @@ test("push settings validation rejects invalid filters and stores valid ones", a
   const all = { ...valid, types: [], maxPriority: null };
   assert.equal((await post("/api/push/settings", all, operator)).status, 200);
   assert.deepEqual((await get("/api/push/settings", operator)).filter, all);
+});
+
+test("unknown alarm types are not cached and do not restrict the filter", async t => {
+  const { login, post, get, middleware } = await startDashboard(t);
+  const operator = await login("operator", "test-operator");
+  middleware.state.typesFail = true;
+  assert.deepEqual((await get("/api/push/settings", operator)).types, []);
+  const types = Array.from({ length: 100 }, (_, index) => `${index}`.padEnd(128, "č"));
+  const largest = { enabled: true, types, maxPriority: null, notifyNormal: false };
+  assert.equal((await post("/api/push/settings", largest, operator)).status, 200);
+
+  middleware.state.typesFail = false;
+  assert.deepEqual((await get("/api/push/settings", operator)).types, ["Alarm", "Kvar"]);
+  assert.equal((await post("/api/push/settings", { ...largest, types: ["Nema"] }, operator)).status, 400);
 });
 
 test("logout removes only that session's phone", async t => {

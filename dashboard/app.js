@@ -329,7 +329,7 @@ function createApp({
       devices: push.store.listDevices(username), types: await alarmTypes(),
     });
   });
-  app.post("/api/push/settings", requireJson, express.json({ limit: "8kb" }), (request, response) => {
+  app.post("/api/push/settings", requireJson, express.json({ limit: "64kb" }), (request, response) => {
     const { enabled, types, maxPriority, notifyNormal } = request.body || {};
     // Only a list the controller actually returned restricts the choice.
     const known = alarmTypesCache?.types || [];
