@@ -129,7 +129,7 @@ This release raises the database schema to version 5. An older dashboard image r
 
 ### Before enabling push on a site
 
-Do not set `DASHBOARD_FCM_CREDENTIALS_FILE` on a site until both checks are done and recorded:
+Do not turn push on for a site's users until both checks are done and recorded. Run the phone checks against a test dashboard that has the FCM key, not against a site in use.
 
 1. One passive read of middleware `POST /api/alarms/updates` against the real controller (read only; do not trigger alarms on equipment). Confirm the response keys the watcher reads, that `LastUpdate` is present, and that the state codes mean what the watcher assumes (`1` raised, `3` back to normal).
 2. The manual phone checks listed under "Alarm notifications (FCM)" in [mobile/README.md](../mobile/README.md).

@@ -93,6 +93,8 @@ test("INVALID_ARGUMENT removes the token only when it concerns the token", async
     const { sender } = makeSender([json(400, body)]);
     assert.deepEqual(await sender.send("t", msg), expected, JSON.stringify(body));
   }
+  const notJson = makeSender([{ status: 400, ok: false, json: async () => { throw new SyntaxError("bad json"); } }]);
+  assert.deepEqual(await notJson.sender.send("t", msg), rejected);
 });
 
 test("retryable errors", async () => {
