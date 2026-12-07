@@ -120,12 +120,13 @@
 :root[data-app="mobile"] .app-menu-panel .btn { width: 100%; }
 :root[data-app="mobile"] .logout-form { display: none; }
 :root[data-app="mobile"] .app-footer { display: none; }
-/* The third column keeps room for the ⋮ menu (positioned over it) whether or not a status shows. */
-:root[data-app="mobile"] .page-header-inner { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto var(--control-h); align-items: center; gap: var(--sp-3) var(--sp-2); padding-block: var(--sp-2) var(--sp-3); }
+/* The third column keeps room for the ⋮ menu (positioned over it) whether or not a status shows.
+   The first never narrows below the arrow and mark, so a long status wraps instead of covering them. */
+:root[data-app="mobile"] .page-header-inner { position: relative; display: grid; grid-template-columns: minmax(min-content, 1fr) auto var(--control-h); align-items: center; gap: var(--sp-3) var(--sp-2); padding-block: var(--sp-2) var(--sp-3); }
 /* One top line: back arrow, mark, last check, demo label and menu. The actions take the second line. */
 :root[data-app="mobile"] .page-header-side { display: contents; }
 :root[data-app="mobile"] .page-header-copy { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: var(--sp-2); min-width: 0; min-height: var(--control-h); }
-:root[data-app="mobile"] .page-header-copy .last-sync { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-app="mobile"] .page-header-copy .last-sync { flex: 1 1 0; width: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root[data-app="mobile"] .page-header-status { grid-column: 2; grid-row: 1; }
 :root[data-app="mobile"] .page-header-actions { grid-column: 1 / -1; }
 :root[data-app="mobile"] .demo-badge { padding: 4px 8px; font-size: var(--fs-xs); }
