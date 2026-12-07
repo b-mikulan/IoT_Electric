@@ -234,6 +234,29 @@ function createApp({
     try { push?.store?.[action](...args); } catch (error) { console.warn(`Push ${action} failed: ${error.message}`); }
   };
 
+  const hourMs = 60 * 60 * 1000;
+  let alarmTypesCache = null;
+  async function alarmTypes() {
+    if (alarmTypesCache && Date.now() - alarmTypesCache.at < hourMs) return alarmTypesCache.types;
+    try {
+      const types = await controllerWork(() => telemetry.alarmTypes());
+      alarmTypesCache = { types, at: Date.now() };
+      return types;
+    } catch { return []; }
+  }
+  // Only a list the controller actually returned restricts the choice. Types the user
+  // already saved stay valid after the controller stops reporting them.
+  function parsePushFilter(body, savedTypes) {
+    const { enabled, types, maxPriority, notifyNormal } = body || {};
+    const known = alarmTypesCache?.types || [];
+    if (typeof enabled !== "boolean" || typeof notifyNormal !== "boolean" || !Array.isArray(types) || types.length > 100
+      || types.some(type => typeof type !== "string" || type.length > 128
+        || known.length && !known.includes(type) && !savedTypes.includes(type))
+      || maxPriority !== null && !(Number.isInteger(maxPriority) && maxPriority >= 0 && maxPriority <= 1000)) return null;
+    return { enabled, types, maxPriority, notifyNormal };
+  }
+  const invalidPushFilter = response => response.status(400).json({ error: "Postavke obavijesti nisu ispravne.", code: "INVALID_PUSH_FILTER" });
+
   if (dashboardAuth) {
     const { users, revoke, listSessions } = dashboardAuth;
     app.use("/api/admin", (request, response, next) => {
@@ -242,7 +265,7 @@ function createApp({
       // general configuration gate, so account operations participate here.
       // System checks and backups read only; a backup download must not hold off an import.
       if (!request.path.startsWith("/organization") && !request.path.startsWith("/catalog/")
-        && !request.path.startsWith("/system") && request.path !== "/backup") {
+        && !request.path.startsWith("/system") && !request.path.startsWith("/push/") && request.path !== "/backup") {
         if (transferBusy) return response.status(409).json({ error: "Promjena konfiguracije je u tijeku.", code: "TRANSFER_IN_PROGRESS" });
         countUntilDone(response, change => { activeConfigurationRequests += change; });
       }
@@ -256,9 +279,34 @@ function createApp({
         id: room.id, name: room.name, floor: floorNames.get(room.floorId) || null,
       })) });
     });
-    app.get("/api/admin/push/devices", (request, response) => {
+    app.get("/api/admin/push/devices", async (request, response) => {
       if (!push?.store) return pushUnavailable(response);
-      return response.json({ devices: push.store.listDevices() });
+      const devices = push.store.listDevices();
+      const filters = Object.fromEntries([...new Set(devices.map(device => device.username))].map(name => [name, push.store.getFilter(name)]));
+      return response.json({ devices, configured: push.configured === true, types: await alarmTypes(), filters });
+    });
+    const pushTarget = (request, response) => {
+      const username = request.body?.username;
+      const user = typeof username === "string" && users.find(username);
+      if (!user) response.status(404).json({ error: "Korisnik više ne postoji." });
+      return user || null;
+    };
+    app.post("/api/admin/push/settings", requireJson, express.json({ limit: "64kb" }), (request, response) => {
+      if (!push?.store) return pushUnavailable(response);
+      const user = pushTarget(request, response);
+      if (!user) return undefined;
+      const filter = parsePushFilter(request.body, push.store.getFilter(user.username).types);
+      if (!filter) return invalidPushFilter(response);
+      push.store.saveFilter(user.username, filter);
+      return response.json({ filter: push.store.getFilter(user.username) });
+    });
+    app.post("/api/admin/push/test", requireJson, express.json({ limit: "4kb" }), async (request, response) => {
+      if (!push?.store) return pushUnavailable(response);
+      const user = pushTarget(request, response);
+      if (!user) return undefined;
+      if (!push.configured) return pushUnavailable(response);
+      try { return response.json(await push.dispatcher.sendTest(user.username)); }
+      catch (error) { return sendOperationError(response, error, "PUSH_TEST_FAILED", "Probnu obavijest nije moguće poslati."); }
     });
     app.get("/api/admin/sessions", (request, response) => {
       return response.json(listSessions(response.locals.dashboardSessionId));
@@ -301,16 +349,6 @@ function createApp({
 
   // Phone registrations and alarm filters are not dashboard configuration, so
   // they sit before the import gate below.
-  const hourMs = 60 * 60 * 1000;
-  let alarmTypesCache = null;
-  async function alarmTypes() {
-    if (alarmTypesCache && Date.now() - alarmTypesCache.at < hourMs) return alarmTypesCache.types;
-    try {
-      const types = await controllerWork(() => telemetry.alarmTypes());
-      alarmTypesCache = { types, at: Date.now() };
-      return types;
-    } catch { return []; }
-  }
   const sessionUser = response => response.locals.dashboardSession.username;
   app.use("/api/push", (request, response, next) => push?.store ? next() : pushUnavailable(response));
   app.post("/api/push/devices", requireJson, express.json({ limit: "8kb" }), (request, response) => {
@@ -332,19 +370,10 @@ function createApp({
     });
   });
   app.post("/api/push/settings", requireJson, express.json({ limit: "64kb" }), (request, response) => {
-    const { enabled, types, maxPriority, notifyNormal } = request.body || {};
     const username = sessionUser(response);
-    // Only a list the controller actually returned restricts the choice. Types the user
-    // already saved stay valid after the controller stops reporting them.
-    const known = alarmTypesCache?.types || [];
-    const saved = push.store.getFilter(username).types;
-    if (typeof enabled !== "boolean" || typeof notifyNormal !== "boolean" || !Array.isArray(types) || types.length > 100
-      || types.some(type => typeof type !== "string" || type.length > 128
-        || known.length && !known.includes(type) && !saved.includes(type))
-      || maxPriority !== null && !(Number.isInteger(maxPriority) && maxPriority >= 0 && maxPriority <= 1000)) {
-      return response.status(400).json({ error: "Postavke obavijesti nisu ispravne.", code: "INVALID_PUSH_FILTER" });
-    }
-    push.store.saveFilter(username, { enabled, types, maxPriority, notifyNormal });
+    const filter = parsePushFilter(request.body, push.store.getFilter(username).types);
+    if (!filter) return invalidPushFilter(response);
+    push.store.saveFilter(username, filter);
     return response.json({ filter: push.store.getFilter(username) });
   });
   app.post("/api/push/devices/remove", requireJson, express.json({ limit: "4kb" }), (request, response) => {

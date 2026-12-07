@@ -292,3 +292,77 @@ test("an unusable FCM key leaves push unconfigured", async t => {
   assert.equal(warn.mock.callCount(), 1);
   assert.doesNotMatch(warn.mock.calls[0].arguments[0], /not-a-real-key/);
 });
+
+test("admin reads and saves another user's push filter", async t => {
+  const { login, post, get, register } = await startDashboard(t);
+  const operator = await login("operator", "test-operator");
+  const admin = await login("admin", "test-admin");
+  await register(operator, "tok-op", "Pixel");
+  const list = await get("/api/admin/push/devices", admin);
+  assert.deepEqual(list.types, ["Alarm", "Kvar"]);
+  assert.equal(list.configured, false);
+  assert.deepEqual(list.filters, { operator: { enabled: false, types: [], maxPriority: null, notifyNormal: false } });
+  const filter = { enabled: true, types: ["Kvar"], maxPriority: 50, notifyNormal: true };
+  const saved = await post("/api/admin/push/settings", { username: "operator", ...filter }, admin);
+  assert.equal(saved.status, 200);
+  assert.deepEqual(await saved.json(), { filter });
+  assert.deepEqual((await get("/api/push/settings", operator)).filter, filter, "the user sees the admin's change");
+  assert.equal((await post("/api/admin/push/settings", { username: "operator", ...filter, maxPriority: 1001 }, admin)).status, 400);
+  const gone = await post("/api/admin/push/settings", { username: "nema", ...filter }, admin);
+  assert.equal(gone.status, 404);
+  assert.equal((await gone.json()).error, "Korisnik više ne postoji.");
+});
+
+test("admin push routes are admin only", async t => {
+  const { login, post, request } = await startDashboard(t);
+  const operator = await login("operator", "test-operator");
+  assert.equal((await request("/api/admin/push/devices", { headers: operator })).status, 403);
+  assert.equal((await post("/api/admin/push/settings", { username: "operator", enabled: true, types: [], maxPriority: null, notifyNormal: false }, operator)).status, 403);
+  assert.equal((await post("/api/admin/push/test", { username: "operator" }, operator)).status, 403);
+});
+
+test("admin save accepts the target user's stale types, not the admin's", async t => {
+  const { login, post, get, middleware } = await startDashboard(t);
+  const operator = await login("operator", "test-operator");
+  const admin = await login("admin", "test-admin");
+  middleware.state.typesFail = true;
+  await get("/api/push/settings", operator);
+  const base = { enabled: true, maxPriority: null, notifyNormal: false };
+  assert.equal((await post("/api/push/settings", { ...base, types: ["Dizalica topline"] }, operator)).status, 200);
+  assert.equal((await post("/api/push/settings", { ...base, types: ["Samo admin"] }, admin)).status, 200);
+
+  middleware.state.typesFail = false;
+  assert.deepEqual((await get("/api/push/settings", operator)).types, ["Alarm", "Kvar"]);
+  const stale = await post("/api/admin/push/settings", { username: "operator", ...base, types: ["Dizalica topline", "Alarm"] }, admin);
+  assert.equal(stale.status, 200);
+  const adminOnly = await post("/api/admin/push/settings", { username: "operator", ...base, types: ["Samo admin"] }, admin);
+  assert.equal(adminOnly.status, 400);
+});
+
+test("admin push test answers 503 without FCM and 404 for an unknown user", async t => {
+  t.mock.method(console, "warn", () => {});
+  const { login, post, get } = await startDashboard(t, { DASHBOARD_FCM_CREDENTIALS_FILE: path.join(os.tmpdir(), "missing-fcm-key.json") });
+  const admin = await login("admin", "test-admin");
+  const off = await post("/api/admin/push/test", { username: "operator" }, admin);
+  assert.equal(off.status, 503);
+  assert.equal((await off.json()).code, "PUSH_NOT_CONFIGURED");
+  assert.equal((await post("/api/admin/push/test", { username: "nema" }, admin)).status, 404);
+  assert.equal((await post("/api/admin/push/test", {}, admin)).status, 404);
+  const filter = { enabled: true, types: [], maxPriority: 10, notifyNormal: false };
+  assert.equal((await post("/api/admin/push/settings", { username: "operator", ...filter }, admin)).status, 200);
+  assert.deepEqual((await get("/api/admin/push/devices", admin)).configured, false);
+});
+
+test("admin push routes answer 503 without a push store in demo mode", async t => {
+  const { request, login, post } = await startDashboard(t, { DEMO_MODE: "true" });
+  const admin = await login("admin", "test-admin");
+  const filter = { username: "operator", enabled: true, types: [], maxPriority: null, notifyNormal: false };
+  for (const response of [
+    await request("/api/admin/push/devices", { headers: admin }),
+    await post("/api/admin/push/settings", filter, admin),
+    await post("/api/admin/push/test", { username: "operator" }, admin),
+  ]) {
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).code, "PUSH_NOT_CONFIGURED");
+  }
+});
