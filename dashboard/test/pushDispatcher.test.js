@@ -87,6 +87,16 @@ test("dispatch two events list both lines; tie prefers raised", () => {
   assert.equal(tie.title, "Alarm: Heating (P4)");
 });
 
+test("a new alarm outranks a more urgent return to normal in the headline", () => {
+  const m = formatMessage([normal("n", { priority: 1 }), raised("r", { type: "Heating", priority: 40 }), raised("s", { priority: 120 })]);
+  assert.equal(m.title, "Alarm: Heating (P40)");
+  assert.equal(m.body, [
+    "Alarm: Heating (P40): Lamp failure — L2300",
+    "Alarm: Lighting (P120): Lamp failure — L2300",
+    "Normalizirano: Lighting: Lamp failure — L2300",
+  ].join("\n"));
+});
+
 test("dispatch invalid token is removed", async () => {
   const { d, sent, removed } = setup({ tokens: ["t1", "t2"], results: [{ ok: false, invalidToken: true, retry: false }] });
   d.handle([raised("a")]);
@@ -160,7 +170,7 @@ test("summary title counts raised and normal events separately", () => {
   assert.equal(titles(22), "22 alarma vraćena u normalu");
   const mixed = formatMessage([...many(3, raised), normal("n1", { priority: 1, message: "Back" }), normal("n2")]);
   assert.equal(mixed.title, "3 nova alarma, 2 u normalu");
-  assert.equal(mixed.body, "Normalizirano: Lighting: Back — L2300");
+  assert.equal(mixed.body, "Alarm: Lighting (P4): Lamp failure — L2300");
   assert.equal(formatMessage([...many(4, raised), normal("n")]).title, "4 nova alarma, 1 u normalu");
 });
 

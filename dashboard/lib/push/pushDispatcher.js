@@ -33,18 +33,16 @@ const text = ({ message, source }) => [message, source].filter(Boolean).join(" â
 const heading = ({ kind, alarm }) => (kind === "normal" ? `Normalizirano: ${alarm.type}` : `Alarm: ${alarm.type} (P${alarm.priority})`);
 
 function formatMessage(events) {
-  // Most urgent: lowest priority; ties prefer raised, then the earliest.
-  const rank = e => [Number(e.alarm.priority), e.kind === "raised" ? 0 : 1];
-  const urgent = events.reduce((a, e) => {
-    const [pa, ka] = rank(a);
-    const [pe, ke] = rank(e);
-    return pe < pa || (pe === pa && ke < ka) ? e : a;
-  });
+  // Most urgent: a new alarm before a return to normal, then the lowest priority, then the earliest.
+  // Listed lines follow the same order, so a collapsed notification shows the headline event first.
+  const rank = e => (e.kind === "raised" ? 0 : 1e9) + Number(e.alarm.priority);
+  const ordered = [...events].sort((a, b) => rank(a) - rank(b));
+  const urgent = ordered[0];
   const many = events.length > SUMMARY_THRESHOLD;
   const title = many ? summaryTitle(events) : heading(urgent);
   const body = events.length === 1 ? text(urgent.alarm)
     : many ? `${heading(urgent)}: ${text(urgent.alarm)}`
-      : events.map(e => `${heading(e)}: ${text(e.alarm)}`).join("\n");
+      : ordered.map(e => `${heading(e)}: ${text(e.alarm)}`).join("\n");
   return { title, body: body.slice(0, MAX_BODY), path: PATH };
 }
 
