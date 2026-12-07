@@ -153,6 +153,8 @@
     normal.checked = filter.notifyNormal;
     const test = button("Pošalji probnu obavijest", "button");
     const save = button("Spremi", "submit");
+    test.setAttribute("aria-label", `Pošalji probnu obavijest korisniku ${username}`);
+    save.setAttribute("aria-label", `Spremi postavke obavijesti korisnika ${username}`);
     const status = document.createElement("div");
     status.className = "admin-status"; status.setAttribute("role", "status"); status.setAttribute("aria-live", "polite");
     const say = (message, isError = false) => { status.textContent = message; status.classList.toggle("is-error", isError); };
@@ -187,6 +189,7 @@
     const details = document.createElement("details");
     const summary = document.createElement("summary");
     summary.textContent = "Postavke obavijesti";
+    summary.setAttribute("aria-label", `Postavke obavijesti korisnika ${username}`);
     details.append(summary, form);
     return details;
   }
@@ -211,7 +214,7 @@
           const seen = new Date(device.lastSeenAt);
           row.append(`${device.label} · zadnje javljanje ${Number.isFinite(seen.getTime()) ? seen.toLocaleString("hr-HR") : "nepoznato"} `, remove);
           return row;
-        }), pushSettingsForm(username, index, { configured, types, filter: filters[username] }));
+        }), pushSettingsForm(username, index, { configured, types, filter: filters[username] ?? { enabled: false, types: [], maxPriority: null, notifyNormal: false } }));
         return block;
       });
       element("admin-push-devices").replaceChildren(...rows);

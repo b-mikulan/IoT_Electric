@@ -218,6 +218,17 @@ test("push routes stay available during a catalog scan", async t => {
   assert.equal((await request("/api/push/test", { method: "POST", headers: { ...operator, "Content-Type": "application/json" }, body: "{}" })).status, 503);
 });
 
+test("admin push routes stay available during a catalog scan", async t => {
+  const { login, post, get, runtime } = await startDashboard(t);
+  const admin = await login("admin", "test-admin");
+  Object.defineProperty(runtime.buildingScan, "busy", { value: true, configurable: true });
+  assert.equal((await post("/api/alarms/query", {}, admin)).status, 409, "the scan gate still holds controller work");
+  assert.deepEqual((await get("/api/admin/push/devices", admin)).filters, {});
+  const filter = { enabled: true, types: [], maxPriority: null, notifyNormal: false };
+  assert.equal((await post("/api/admin/push/settings", { username: "operator", ...filter }, admin)).status, 200);
+  assert.equal((await post("/api/admin/push/test", { username: "operator" }, admin)).status, 503);
+});
+
 test("user cannot remove another user's phone", async t => {
   const { login, post, get, register } = await startDashboard(t);
   const admin = await login("admin", "test-admin");
@@ -279,6 +290,21 @@ test("configured push builds the alarm watcher but createRuntime starts no timer
   assert.equal(runtime.push.watcher.stopped, true);
   assert.equal(runtime.push.watcher.controllerWork, runtime.app.locals.controllerWork);
   assert.equal(runtime.push.watcher.isActive(), false);
+});
+
+test("admin test route sends to the named user when push is configured", async t => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "dashboard-push-key-"));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  const keyFile = path.join(directory, "fcm.json");
+  const { privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048, privateKeyEncoding: { type: "pkcs8", format: "pem" }, publicKeyEncoding: { type: "spki", format: "pem" } });
+  await fs.writeFile(keyFile, JSON.stringify({ project_id: "test", client_email: "test@example.invalid", private_key: privateKey }));
+  const { runtime, login, post } = await startDashboard(t, { DASHBOARD_FCM_CREDENTIALS_FILE: keyFile });
+  const sendTest = t.mock.method(runtime.push.dispatcher, "sendTest", async () => ({ sent: 1, total: 1 }));
+  const admin = await login("admin", "test-admin");
+  const response = await post("/api/admin/push/test", { username: "operator" }, admin);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { sent: 1, total: 1 });
+  assert.deepEqual(sendTest.mock.calls.map(call => call.arguments), [["operator"]]);
 });
 
 test("an unusable FCM key leaves push unconfigured", async t => {

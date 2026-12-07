@@ -204,3 +204,23 @@ test("admin shows no phone section when push is unavailable", async () => {
   await tick();
   assert.equal(node("push").hidden, true);
 });
+
+test("admin form posts the filter shape and a type box unchecks all systems", async () => {
+  const devices = [{ id: "a1", username: "Ana", label: "Pixel", lastSeenAt: 0 }];
+  const { node, requests } = adminSystem(url => ({ devices, configured: true, types: ["Fire"], filters: { Ana: { enabled: true, types: [], maxPriority: null, notifyNormal: true } } }));
+  await tick();
+  const [block] = node("admin-push-devices").children;
+  const form = block.all().find(item => item.tag === "form");
+  const byId = id => form.all().find(item => item.id === `admin-push-0-${id}`);
+  form.emit("submit");
+  await tick();
+  const first = requests.find(call => call.url === "/api/admin/push/settings");
+  assert.equal(JSON.stringify(first.body), JSON.stringify({ username: "Ana", enabled: true, types: [], maxPriority: null, notifyNormal: true }));
+  const box = byId("type-0");
+  box.checked = true;
+  box.emit("change");
+  assert.equal(byId("all").checked, false);
+  form.emit("submit");
+  await tick();
+  assert.equal(JSON.stringify(requests.filter(call => call.url === "/api/admin/push/settings").at(-1).body.types), JSON.stringify(["Fire"]));
+});

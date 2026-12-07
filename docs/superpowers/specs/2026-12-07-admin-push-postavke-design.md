@@ -40,7 +40,9 @@ bez da ima korisnikov telefon u ruci.
 - `POST /api/admin/push/test` `{ username }` šalje probnu obavijest tom korisniku
   (postojeći `dispatcher.sendTest(username)`), odgovor kao na mobitelu
   ("Poslano na X od Y telefona").
-- Bez FCM ključa sve tri rute vraćaju postojeći 503 `PUSH_NOT_CONFIGURED`.
+- Bez push pohrane (demo način) sve tri rute vraćaju 503 `PUSH_NOT_CONFIGURED`.
+  Bez FCM ključa popis i postavke rade (`configured: false`), a samo ruta za
+  probnu obavijest vraća 503, kao korisničke rute.
 
 **Admin stranica** (`adminSystem.js`, sekcija `#push`): za svakog korisnika s
 telefonom, kao danas, naslov i popis telefona s **Ukloni**, plus zatvoren
