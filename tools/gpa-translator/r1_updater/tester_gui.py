@@ -29,7 +29,22 @@ SURFACE, CARD, LINE, PALE = "#f2f4f3", "#ffffff", "#d3dbdd", "#e4eeee"
 ACCENT, ACCENT_HOVER, COPPER, DANGER = "#0e7480", "#0a5c66", "#c07a3c", "#b42318"
 
 
-def apply_style(root):
+def enable_native_dpi():
+    if sys.platform == "win32":
+        import ctypes
+
+        user32 = ctypes.windll.user32
+        # Set the GUI thread's context before Tk creates any windows.
+        per_monitor = getattr(user32, "SetThreadDpiAwarenessContext", None)
+        if per_monitor is not None:
+            per_monitor.argtypes = [ctypes.c_void_p]
+            per_monitor.restype = ctypes.c_void_p
+            if per_monitor(-4):  # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+                return
+        user32.SetProcessDPIAware()
+
+
+def apply_style(root, row_height):
     style = ttk.Style(root)
     style.theme_use("clam")  # the only built-in theme that honours custom colours
     for name in ("TkDefaultFont", "TkTextFont", "TkMenuFont", "TkHeadingFont"):
@@ -76,7 +91,7 @@ def apply_style(root):
     style.map("TCheckbutton", background=[("active", SURFACE)],
               indicatorbackground=[("disabled", SURFACE), ("selected", CARD)],
               foreground=[("disabled", "#9aa7ae")])
-    style.configure("Treeview", background=CARD, fieldbackground=CARD, foreground=INK, rowheight=28,
+    style.configure("Treeview", background=CARD, fieldbackground=CARD, foreground=INK, rowheight=row_height,
                     bordercolor=CARD, font=(FONT, 10))
     style.map("Treeview", background=[("selected", "#cfe6e8")], foreground=[("selected", INK)])
     style.configure("Treeview.Heading", background=SURFACE, foreground=MUTED, relief="flat",
@@ -115,9 +130,15 @@ class TesterWindow:
     def __init__(self, root):
         self.root = root
         root.title("GPA tester")
-        root.geometry("1080x700")
-        root.minsize(780, 480)
-        apply_style(root)
+        # Tk fonts already use points. Convert the layout's logical pixels
+        # to physical pixels to retain the same apparent size on Windows.
+        scale = round(root.winfo_fpixels("1i")) / 96 if sys.platform == "win32" else 1
+        def pixels(value):
+            return round(value * scale)
+
+        root.geometry(f"{pixels(1080)}x{pixels(700)}")
+        root.minsize(pixels(780), pixels(480))
+        apply_style(root, pixels(28))
         self.source = None
         self.rules_path = DEFAULT_RULES
         self.overrides = {}
@@ -172,7 +193,7 @@ class TesterWindow:
         for key, label, width in (("#0", "Grupa / pravilo / stavka", 360), ("project", "Projekt", 260),
                                   ("old", "Trenutačno", 120), ("new", "Predloženo", 120)):
             self.tree.heading(key, text=label, anchor="w")
-            self.tree.column(key, width=width, minwidth=80)
+            self.tree.column(key, width=pixels(width), minwidth=pixels(80))
         self.tree.tag_configure("group", font=(FONT, 10, "bold"), background=PALE, foreground=INK)
         self.tree.tag_configure("rule", font=(FONT, 9, "bold"))
         self.tree.tag_configure("note", foreground=MUTED)
@@ -442,6 +463,7 @@ class TesterWindow:
 
 
 def main():
+    enable_native_dpi()
     root = tk.Tk()
     TesterWindow(root)
     root.mainloop()
