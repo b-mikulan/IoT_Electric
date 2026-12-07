@@ -66,8 +66,10 @@ as for the keystore below). Without it the workflow builds an APK without push.
 The file must be for the Android app `hr.iotelectric.dashboard`; a file for another
 package name fails the build instead of only turning push off.
 
-Manual checks, **not yet run** (need an emulator or a phone with Google Play
-services; never trigger alarms on real equipment for this):
+Manual checks (need an emulator or a phone with Google Play services; never
+trigger alarms on real equipment for this). All six passed on 2026-12-07 on a
+Samsung SM-A546B (Android 16, debug build) against a test dashboard with the
+FCM key; repeat them after changes to the native push code:
 
 1. Build without `google-services.json`, open the dashboard: no crash, only
    informational logcat lines.
