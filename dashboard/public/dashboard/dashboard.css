@@ -143,5 +143,8 @@
 .push-row { display: flex; align-items: center; gap: var(--sp-2); }
 .push-fieldset { display: grid; gap: var(--sp-2); border: 0; padding: 0; }
 .push-types { display: grid; gap: var(--sp-2); }
-.push-device { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
-.push-device .settings-context { flex-basis: 100%; margin: 0; }
+.room-registry-list.push-devices > li { padding: var(--sp-3); color: var(--ink-2); font-size: var(--fs-base); }
+.push-device { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-1) var(--sp-2); }
+.push-device > span { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.push-device > button { flex-shrink: 0; }
+.push-device .settings-context { flex-basis: 100%; margin: 0; font-size: var(--fs-sm); }
