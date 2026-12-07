@@ -122,7 +122,7 @@ function sendAdminPage(response) {
 
       <section id="push" class="admin-section" aria-labelledby="admin-push-title" hidden>
         <div class="admin-section-heading">
-          <div><h2 id="admin-push-title">Telefoni s obavijestima</h2><p>Telefoni na kojima je korisnik prijavljen u Android aplikaciji. Uklonjeni telefon koji je još prijavljen ponovno se registrira pri sljedećem otvaranju aplikacije, najkasnije za 24 sata. Trajno ga zaustavlja odjava na telefonu, isključivanje obavijesti ili "Odjavi sve sesije".</p></div>
+          <div><h2 id="admin-push-title">Telefoni s obavijestima</h2><p>Telefoni na kojima je korisnik prijavljen u Android aplikaciji. Ovdje možeš promijeniti i postavke obavijesti svakog korisnika. Uklonjeni telefon koji je još prijavljen ponovno se registrira pri sljedećem otvaranju aplikacije, najkasnije za 24 sata. Trajno ga zaustavlja odjava na telefonu, isključivanje obavijesti ili "Odjavi sve sesije".</p></div>
         </div>
         <div id="admin-push-devices" class="admin-card admin-push-list"></div>
         <p id="admin-push-status" class="admin-status" role="status" aria-live="polite"></p>

@@ -110,12 +110,92 @@
       status.classList.add("is-error");
     } finally { button.disabled = demoMode; }
   });
+  // Same fields and copy as the user's own dialog (public/shared/pushSettings.js); both edit one filter, last save wins.
+  function pushSettingsForm(username, index, { configured, types, filter }) {
+    const id = name => `admin-push-${index}-${name}`;
+    const label = (box, caption) => {
+      const node = document.createElement("label");
+      node.className = "admin-push-check";
+      const span = document.createElement("span");
+      span.textContent = caption;
+      node.append(box, span);
+      return node;
+    };
+    const input = (type, name) => Object.assign(document.createElement("input"), { type, id: id(name), disabled: !configured });
+    const button = (caption, type) => Object.assign(document.createElement("button"), { type, textContent: caption, className: `admin-button${type === "submit" ? "" : " secondary"}`, disabled: !configured });
+    const enabled = input("checkbox", "enabled");
+    enabled.checked = filter.enabled;
+    const all = input("checkbox", "all");
+    all.checked = filter.types.length === 0;
+    // Keep types saved earlier that the controller no longer reports, so saving does not drop them silently.
+    const boxes = [...new Set([...types, ...filter.types])].map((name, position) => {
+      const box = input("checkbox", `type-${position}`);
+      box.value = name; box.checked = filter.types.includes(name);
+      box.addEventListener("change", () => { all.checked = !boxes.some(item => item.checked); });
+      return box;
+    });
+    all.addEventListener("change", () => { if (all.checked) for (const box of boxes) box.checked = false; });
+    const fieldset = document.createElement("fieldset");
+    fieldset.className = "admin-push-types";
+    const legend = document.createElement("legend");
+    legend.textContent = "Sustavi";
+    fieldset.append(legend, label(all, "Svi sustavi"), ...boxes.map(box => label(box, box.value)));
+    const priority = input("number", "priority");
+    Object.assign(priority, { min: "0", max: "1000", step: "1", inputMode: "numeric", value: filter.maxPriority ?? "" });
+    priority.setAttribute("aria-describedby", id("hint"));
+    const priorityLabel = document.createElement("label");
+    priorityLabel.htmlFor = priority.id;
+    priorityLabel.textContent = "Javi alarme s prioritetom do";
+    const hint = document.createElement("div");
+    hint.id = id("hint"); hint.className = "admin-push-hint";
+    hint.textContent = "Manji broj = hitnije. Prazno polje javlja sve prioritete.";
+    const normal = input("checkbox", "normal");
+    normal.checked = filter.notifyNormal;
+    const test = button("Pošalji probnu obavijest", "button");
+    const save = button("Spremi", "submit");
+    const status = document.createElement("div");
+    status.className = "admin-status"; status.setAttribute("role", "status"); status.setAttribute("aria-live", "polite");
+    const say = (message, isError = false) => { status.textContent = message; status.classList.toggle("is-error", isError); };
+    if (!configured) say("Push obavijesti nisu postavljene na serveru.", true);
+    const form = document.createElement("form");
+    form.className = "admin-push-form";
+    form.append(label(enabled, "Uključeno"), fieldset, priorityLabel, priority, hint, label(normal, "Javi i kad se alarm vrati u normalu"), test, save, status);
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (save.disabled) return;
+      save.disabled = true;
+      const value = priority.value.trim();
+      try {
+        await request("/api/admin/push/settings", {
+          username, enabled: enabled.checked,
+          types: all.checked ? [] : boxes.filter(box => box.checked).map(box => box.value),
+          maxPriority: value === "" ? null : Number(value), notifyNormal: normal.checked,
+        });
+        say("Postavke su spremljene.");
+      } catch (error) { say(error.message, true); }
+      finally { save.disabled = !configured; }
+    });
+    test.addEventListener("click", async () => {
+      test.disabled = true;
+      try {
+        const { sent = 0, total = 0 } = await request("/api/admin/push/test", { username });
+        if (total) say(`Poslano na ${sent} od ${total} telefona.`, sent < total);
+        else say("Probna obavijest nije poslana: nijedan telefon nije registriran.", true);
+      } catch (error) { say(error.message, true); }
+      finally { test.disabled = !configured; }
+    });
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = "Postavke obavijesti";
+    details.append(summary, form);
+    return details;
+  }
   // Phones that registered for alarm pushes; the section stays hidden when push is unavailable (503).
   async function loadPush() {
     try {
-      const { devices } = await request("/api/admin/push/devices");
+      const { devices, configured, types, filters } = await request("/api/admin/push/devices");
       const byUser = Map.groupBy(devices, device => device.username);
-      const rows = [...byUser].sort(([a], [b]) => a.localeCompare(b, "hr")).map(([username, phones]) => {
+      const rows = [...byUser].sort(([a], [b]) => a.localeCompare(b, "hr")).map(([username, phones], index) => {
         const block = document.createElement("div");
         const heading = document.createElement("h3");
         heading.textContent = `${username} · telefona: ${phones.length}`;
@@ -131,7 +211,7 @@
           const seen = new Date(device.lastSeenAt);
           row.append(`${device.label} · zadnje javljanje ${Number.isFinite(seen.getTime()) ? seen.toLocaleString("hr-HR") : "nepoznato"} `, remove);
           return row;
-        }));
+        }), pushSettingsForm(username, index, { configured, types, filter: filters[username] }));
         return block;
       });
       element("admin-push-devices").replaceChildren(...rows);

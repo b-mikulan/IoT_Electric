@@ -189,7 +189,7 @@ function adminSystem(respond) {
 
 test("admin lists phones per user and removes one by id", async () => {
   const devices = [{ id: "a1", username: "Ana", label: "Pixel", lastSeenAt: 0 }, { id: "a2", username: "Ana", label: "Galaxy", lastSeenAt: 0 }];
-  const { node, requests } = adminSystem(url => { if (url === "/api/admin/push/devices") return { devices }; throw new Error("x"); });
+  const { node, requests } = adminSystem(url => { if (url === "/api/admin/push/devices") return { devices, configured: true, types: ["Fire"], filters: { Ana: { enabled: true, types: [], maxPriority: null, notifyNormal: false } } }; throw new Error("x"); });
   await tick();
   assert.equal(node("push").hidden, false);
   const [block] = node("admin-push-devices").children;
