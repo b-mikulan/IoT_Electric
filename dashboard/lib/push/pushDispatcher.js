@@ -84,6 +84,8 @@ class PushDispatcher {
     const retry = [];
     let sent = 0;
     for (const token of tokens) {
+      // A phone removed while an earlier one was being sent to gets nothing.
+      if (!this.store.tokensFor(username).includes(token)) continue;
       let r;
       let outcome;
       try {
@@ -105,11 +107,15 @@ class PushDispatcher {
     if (this.flushing) return;
     this.flushing = true;
     try {
-      // Re-checked here: the user may have turned notifications off or removed phones since handle().
-      const active = new Set(this.store.subscribers().filter(s => s.filter?.enabled).map(s => s.username));
+      // Re-checked here: the user or the admin may have changed the filter or removed phones since handle().
+      const filters = new Map(this.store.subscribers().filter(s => s.filter?.enabled).map(s => [s.username, s.filter]));
       for (const [username, st] of this.users) {
-        if (!active.has(username)) { st.queue = []; st.retry = null; continue; }
+        const filter = filters.get(username);
+        if (!filter) { st.queue = []; st.retry = null; continue; }
         if (this.now() - st.lastSent < USER_INTERVAL_MS) continue;
+        st.queue = st.queue.filter(event => matchesFilter(filter, event));
+        if (st.retry) st.retry.events = st.retry.events.filter(event => matchesFilter(filter, event));
+        if (st.retry && !st.retry.events.length) st.retry = null;
         const batch = st.retry || (st.queue.length ? { events: st.queue, tokens: null, retried: false } : null);
         if (!batch) continue;
         if (batch === st.retry) st.retry = null;

@@ -75,6 +75,14 @@ class PushStore {
     });
   }
 
+  // At start: an account removed outside the app (e.g. a changed DASHBOARD_ADMIN_USER) loses its phones and filter.
+  removeUnknownUsers(isKnown) {
+    this.#db.transaction(() => {
+      const names = this.#db.prepare("SELECT username FROM dashboard_push_devices UNION SELECT username FROM dashboard_push_filters").all();
+      for (const { username } of names) if (!isKnown(username)) this.removeUser(username);
+    });
+  }
+
   renameUser(from, to) {
     this.#db.transaction(() => {
       this.#db.prepare("UPDATE dashboard_push_devices SET username = ? WHERE username = ?").run(to, from);

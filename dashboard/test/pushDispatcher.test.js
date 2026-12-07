@@ -203,3 +203,32 @@ test("retry only goes to phones still registered and stops after unsubscribing",
   await second.d.flush();
   assert.equal(second.sent.length, 1);
 });
+
+test("a phone removed while an earlier phone is being sent to gets nothing", async () => {
+  const { d, sent, store } = setup({ tokens: ["t1", "t2"] });
+  const send = d.sender.send;
+  d.sender.send = async (token, message) => {
+    store.tokens = ["t1"]; // the admin removes t2 during this send
+    return send(token, message);
+  };
+  d.handle([raised("a")]);
+  await d.flush();
+  assert.deepEqual(sent.map(s => s.token), ["t1"]);
+});
+
+test("queued and retried events follow the filter saved after they were queued", async () => {
+  const fail = { ok: false, invalidToken: false, retry: true };
+  const { d, sent, store, advance } = setup({ results: [fail] });
+  d.handle([raised("a"), raised("b", { type: "HVAC" })]);
+  store.filter = { ...ALL, types: ["HVAC"] };
+  await d.flush();
+  assert.deepEqual(sent.map(s => s.message.title), ["Alarm: HVAC (P4)"]);
+
+  store.filter = { ...ALL, types: ["Lighting"] };
+  advance(60000);
+  await d.flush();
+  assert.equal(sent.length, 1, "the retry no longer matches and is dropped");
+  d.handle([raised("c")]);
+  await d.flush();
+  assert.equal(sent.length, 2, "an emptied batch does not use up the user's minute");
+});

@@ -55,3 +55,19 @@ class BatchTests(unittest.TestCase):
                 self.assertEqual(update_r1.main(), 1)
             self.assertIn("Izlaz već postoji", stderr.getvalue())
             self.assertEqual(saved.read_bytes(), b"existing")
+
+
+class TesterBatchTests(unittest.TestCase):
+    def test_report_inside_a_new_output_folder(self):
+        from r1_updater import tester
+        with TemporaryDirectory() as directory:
+            folder = Path(directory) / "ulaz"
+            folder.mkdir()
+            (folder / "a.gpa").touch()
+            output = Path(directory) / "izlaz"
+            argv = ["tester.py", str(folder), "--output", str(output), "--report", str(output / "pregled.txt")]
+            with (patch.object(sys, "argv", argv), patch.object(tester, "process", return_value=0) as run,
+                  redirect_stdout(StringIO()), redirect_stderr(StringIO()) as stderr):
+                self.assertEqual(tester.main(), 0, stderr.getvalue())
+            run.assert_called_once()
+            self.assertIn("uspješno: 1", (output / "pregled.txt").read_text(encoding="utf-8-sig"))

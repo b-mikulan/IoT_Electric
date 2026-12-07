@@ -220,11 +220,16 @@
       element("admin-push-devices").replaceChildren(...rows);
       element("admin-push-status").textContent = rows.length ? "" : "Nijedan telefon nije registriran.";
       element("push").hidden = false;
-    } catch { element("push").hidden = true; }
+      document.dispatchEvent(new CustomEvent("admin-push-updated", { detail: { phones: Object.fromEntries([...byUser].map(([name, list]) => [name, list.length])) } }));
+    } catch {
+      element("push").hidden = true;
+      document.dispatchEvent(new CustomEvent("admin-push-updated", { detail: null }));
+    }
   }
   function loadSystem() { void Promise.all([loadHealth(), loadSessions(), loadSettings(), loadTransfer(), loadInstallation(), loadPush()]); }
   element("admin-system-retry").addEventListener("click", loadSystem);
   document.addEventListener("admin-sessions-refresh", loadSessions);
+  document.addEventListener("admin-push-refresh", loadPush);
   const events = new EventSource("/api/dashboard/events");
   events.addEventListener("dashboard-settings", event => settings.setSettings(JSON.parse(event.data)));
   events.addEventListener("polling", event => settings.setPolling(JSON.parse(event.data)));

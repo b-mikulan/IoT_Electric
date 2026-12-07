@@ -134,6 +134,7 @@ def main():
         if batch:
             if args.output:
                 check_output_folder(args.source, args.output)
+                args.output.mkdir(parents=True, exist_ok=True)
         else:
             if args.output:
                 require(args.output.suffix.lower() == ".gpa", "Izlaz mora imati nastavak .gpa.")

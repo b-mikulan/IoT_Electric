@@ -23,6 +23,7 @@
   let loaded = false;
   let baseline = "";
   let sessions = null;
+  let phones = {}; // username -> phones registered for alarm pushes
   const selectedRooms = new Set();
   const writeRooms = new Set();
 
@@ -44,6 +45,7 @@
     return !busy && (!dirty() || window.confirm("Odbaciti nespremljene izmjene korisnika?"));
   }
   function sessionCount(name) { return sessions?.find(item => item.username === name)?.count || 0; }
+  function phoneCount(name) { return phones[name] || 0; }
   function accessLabel(user) {
     const writeCount = rooms.filter(room => user.writeRoomIds?.includes(room.id)).length;
     const control = writeCount ? ` · Upravljanje: ${writeCount}` : "";
@@ -110,7 +112,8 @@
       permission.hidden = !read.checked;
       permission.disabled = busy || !read.checked;
     }
-    element("admin-revoke").disabled = busy || sessions === null || !sessionCount(selectedUsername);
+    // Phones outlive a restart while sessions do not, so registered phones alone keep the sign-out available.
+    element("admin-revoke").disabled = busy || !sessionCount(selectedUsername) && !phoneCount(selectedUsername);
     element("admin-save").textContent = busy ? "Pričekaj…" : selectedUsername === null ? "Dodaj korisnika" : "Spremi izmjene";
     const visible = visibleRooms();
     element("admin-select-visible").disabled = busy || allRooms.checked || !visible.some(room => !selectedRooms.has(room.id));
@@ -118,8 +121,9 @@
   }
   function renderSessions() {
     element("admin-user-session").hidden = selectedUsername === null;
-    element("admin-user-session-count").textContent = sessions === null
-      ? "Broj aktivnih sesija nije dostupan." : `Aktivne sesije: ${sessionCount(selectedUsername)}`;
+    const phoneText = phoneCount(selectedUsername) ? ` · Telefoni s obavijestima: ${phoneCount(selectedUsername)}` : "";
+    element("admin-user-session-count").textContent = (sessions === null
+      ? "Broj aktivnih sesija nije dostupan." : `Aktivne sesije: ${sessionCount(selectedUsername)}`) + phoneText;
     updateControls();
   }
   function renderRooms() {
@@ -218,6 +222,8 @@
     if (sessions) sessions = sessions.filter(item => item.username !== name);
     renderSessions();
     document.dispatchEvent(new CustomEvent("admin-sessions-refresh"));
+    // Revoke, rename and delete all change the user's phones on the server.
+    document.dispatchEvent(new CustomEvent("admin-push-refresh"));
   }
   newButton.addEventListener("click", () => { if (canLeave()) { editUser(); username.focus(); } });
   userSearch.addEventListener("input", renderUsers);
@@ -284,12 +290,19 @@
   });
   element("admin-revoke").addEventListener("click", () => {
     const name = selectedUsername;
-    if (busy || name === null || !window.confirm(`Odjaviti sve sesije korisnika „${name}”? Korisnik se može ponovno prijaviti postojećom lozinkom.`)) return;
+    const withPhones = phoneCount(name) > 0;
+    const question = withPhones ? `Odjaviti sve sesije korisnika „${name}” i ukloniti telefone na kojima prima obavijesti?` : `Odjaviti sve sesije korisnika „${name}”?`;
+    if (busy || name === null || !window.confirm(`${question} Korisnik se može ponovno prijaviti postojećom lozinkom.`)) return;
     void submit(async () => {
       await request("/api/admin/users/revoke", { username: name });
       invalidateSessions(name);
-      showStatus("Sve sesije korisnika su odjavljene. Podaci računa nisu promijenjeni.");
+      showStatus(withPhones ? "Sesije korisnika su odjavljene, a telefoni uklonjeni. Podaci računa i postavke obavijesti nisu promijenjeni."
+        : "Sve sesije korisnika su odjavljene. Podaci računa nisu promijenjeni.");
     });
+  });
+  document.addEventListener("admin-push-updated", event => {
+    phones = event.detail?.phones || {};
+    if (loaded) renderSessions();
   });
   document.addEventListener("admin-sessions-updated", event => {
     sessions = event.detail?.sessions || null;

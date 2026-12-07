@@ -102,6 +102,7 @@ function createPush(config, database) {
 
 function startRuntime(env, config, users, database, storageRoot) {
   const push = createPush(config, database);
+  push?.store.removeUnknownUsers(username => Boolean(users.find(username)));
   const dashboardAuth = createDashboardAuth(env, users, { onLogout: id => push?.store.removeSession(sessionHash(id)) });
   const poller = new PointPoller({
     middlewareUrl: config.middlewareUrl,

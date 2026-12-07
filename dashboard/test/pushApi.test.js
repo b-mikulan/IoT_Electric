@@ -307,6 +307,34 @@ test("admin test route sends to the named user when push is configured", async t
   assert.deepEqual(sendTest.mock.calls.map(call => call.arguments), [["operator"]]);
 });
 
+test("a restart drops the phones and filters of accounts that no longer exist", async t => {
+  const middleware = await fakeMiddleware(t);
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "dashboard-push-prune-"));
+  let second;
+  t.after(() => { second?.database.close(); return fs.rm(directory, { recursive: true, force: true }); });
+  const start = admin => createRuntime({
+    WIDGETS_JSON: "[]", DASHBOARD_USERS_FILE: path.join(directory, "users.json"),
+    DASHBOARD_ADMIN_USER: admin, DASHBOARD_ADMIN_PASSWORD: "test-admin",
+    DASHBOARD_LOGIN_USER: "operator", DASHBOARD_LOGIN_PASSWORD: "test-operator",
+    MIDDLEWARE_URL: middleware.url, MIDDLEWARE_USER: "iot-electric", MIDDLEWARE_PASSWORD: "secret", DEMO_MODE: "false",
+  }, { databaseFile: path.join(directory, "dashboard.sqlite") });
+  const filter = { enabled: true, types: [], maxPriority: null, notifyNormal: false };
+
+  const first = start("admin");
+  for (const username of ["admin", "operator"]) {
+    first.push.store.registerDevice({ token: `token-${username}`, username });
+    first.push.store.saveFilter(username, filter);
+  }
+  first.push.store.saveFilter("chief", filter); // the next admin, a filter without a phone
+  first.database.close();
+
+  second = start("chief");
+  assert.deepEqual(second.push.store.listDevices().map(device => device.username), ["operator"]);
+  assert.deepEqual(second.push.store.subscribers().map(s => s.username), ["operator"]);
+  assert.equal(second.push.store.getFilter("admin").enabled, false);
+  assert.equal(second.push.store.getFilter("chief").enabled, true);
+});
+
 test("an unusable FCM key leaves push unconfigured", async t => {
   const warn = t.mock.method(console, "warn", () => {});
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "dashboard-push-key-"));
