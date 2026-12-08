@@ -35,10 +35,12 @@ public class MainActivity extends BridgeActivity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 PushRegistrar.maybeRegister(MainActivity.this, url);
-                if (pendingUrl != null && PushRegistrar.isRegistrationPage(PushRegistrar.savedOrigin(MainActivity.this), url)) {
+                String origin = PushRegistrar.savedOrigin(MainActivity.this);
+                if (pendingUrl != null && PushRegistrar.isRegistrationPage(origin, url)) {
                     String target = pendingUrl;
                     pendingUrl = null;
-                    if (!PushRegistrar.samePage(url, target)) view.loadUrl(target);
+                    // Dropped when the app was switched to another server before sign-in.
+                    if (PushRegistrar.isRegistrationPage(origin, target) && !PushRegistrar.samePage(url, target)) view.loadUrl(target);
                 }
             }
         });
