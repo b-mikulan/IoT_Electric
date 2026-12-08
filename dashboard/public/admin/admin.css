@@ -145,3 +145,14 @@
   .admin-system-heading { align-items: start; flex-direction: column; }
   .admin-page #admin-room-field { padding: 12px; }
 }
+.admin-push-list { padding: var(--sp-4); }
+.admin-push-list h3 { margin: 0 0 var(--sp-2); font-size: var(--fs-base); }
+.admin-push-list details { margin-top: var(--sp-2); font-size: var(--fs-sm); }
+.admin-push-list summary { cursor: pointer; font-weight: 600; }
+.admin-push-form { display: grid; gap: var(--sp-2); justify-items: start; margin-top: var(--sp-2); max-width: 100%; }
+.admin-push-form > * { min-width: 0; max-width: 100%; }
+.admin-push-form .admin-status { margin: 0; }
+.admin-push-types { display: grid; gap: var(--sp-1); margin: 0; padding: var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); }
+.admin-push-check { display: flex; align-items: center; gap: var(--sp-2); overflow-wrap: anywhere; }
+.admin-push-hint { color: var(--ink-2); }
+.admin-push-list p { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin: 0 0 var(--sp-2); color: var(--ink-2); font-size: var(--fs-sm); }

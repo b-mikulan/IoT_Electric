@@ -226,6 +226,9 @@ function loadConfig(env = process.env, { rawWidgets = readWidgetConfiguration(en
     deviceMetadataFile,
     // Hop count (such as 1) or address list of the reverse proxy in front, if any.
     trustProxy: String(env.TRUST_PROXY || "").trim(),
+    // Firebase service-account key; without it alarm pushes stay off.
+    fcmCredentialsFile: String(env.DASHBOARD_FCM_CREDENTIALS_FILE || "").trim(),
+    pushAlarmIntervalMs: parseBoundedInteger(env.DASHBOARD_PUSH_ALARM_INTERVAL_MS, 15_000, "DASHBOARD_PUSH_ALARM_INTERVAL_MS", 1_000, 3_600_000),
   };
   config.dashboardSettingsFile = settingsFile(config);
   if (config.dashboardSettingsFile && [widgetsFile, deviceWidgetsFile, deviceMetadataFile].some(file => file && path.resolve(file).toLowerCase() === path.resolve(config.dashboardSettingsFile).toLowerCase())) {

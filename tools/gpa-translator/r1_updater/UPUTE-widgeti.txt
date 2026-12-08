@@ -1,5 +1,26 @@
 Raspakiraj ZIP i otvori PowerShell u mapi s datotekom tester.py.
 Potreban je Python 3.10 ili noviji. U mapu ulaz stavi svoje .gpa datoteke.
+Možeš kopirati i cijele podmape C1, C2 itd.
+
+# Grafički tester (ili dvoklik na GPA Tester.pyw)
+python "GPA Tester.pyw"
+
+Odaberi projekt ili mapu, označi skupine i klikni Pregledaj. U tablici klikni
+grupu, pravilo ili pojedini nalaz pa Spremi odabrane izmjene. Strelica otvara
+popis. Kopije i izvještaj idu u odabranu izlaznu mapu uz isti raspored podmapa.
+Postavke točke služe za točan naziv i željena polja. Spremi pravila kao…
+sprema profil u novi JSON. Učitaj pravila… učitava taj profil.
+
+# Samo G1 Floor call melody, pregled ili spremanje
+python tester.py ulaz --group G1 --only-fixes
+python tester.py ulaz --group G1 --output izlaz
+
+# Samo datapointovi iz vlastitih pravila
+python tester.py ulaz --rules moja-pravila.json --group Datapoints --output izlaz
+
+Zadane vrijednosti su u pravila.json. Grupe za --group su AC, FH, E1,
+Notifications, G1 i Datapoints. Za dvije grupe ponovi --group.
+Za uključivanje primjera kopiraj željenu točku iz _primjeri.Datapoints u glavni Datapoints.
 
 # Pregled u konzoli
 python tester.py ulaz

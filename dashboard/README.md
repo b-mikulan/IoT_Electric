@@ -108,6 +108,62 @@ Read-only checks against the configured EWS controller succeeded through the das
 
 When running the middleware directly on Windows, use the project CA just as the Docker image does: set `NODE_EXTRA_CA_CERTS` to the absolute path of `middleware/root_certificate_iotelectric.crt` before starting Node. TLS verification remains enabled.
 
+## Alarm push notifications
+
+The Android app can show a system notification when the controller raises an alarm. The dashboard watches the controller's alarm changes and sends them through Firebase Cloud Messaging (FCM). Browsers do not receive pushes.
+
+### Server setup
+
+1. Create a Firebase project (the free Spark plan is enough) and add an Android app with package name `hr.iotelectric.dashboard`.
+2. Download its `google-services.json`. Store it base64-encoded in the GitHub secret `GOOGLE_SERVICES_JSON_BASE64` for CI builds, or put it in `mobile/android/app/` for local builds (git-ignored). See [mobile/README.md](../mobile/README.md).
+3. In the Firebase project settings create a service-account key. Mount it into the dashboard container as a read-only secret file and set `DASHBOARD_FCM_CREDENTIALS_FILE` to its path (the commented lines in `docker-compose*.yml` show this). Never commit either file.
+
+| Variable | Meaning |
+| --- | --- |
+| `DASHBOARD_FCM_CREDENTIALS_FILE` | Path of the service-account JSON. If it is empty, push stays off silently. If the file is missing, unreadable or invalid, push stays off with one warning in the log. The rest of the dashboard is unaffected either way. |
+| `DASHBOARD_PUSH_ALARM_INTERVAL_MS` | How often alarm changes are read (default `15000`). |
+
+Push needs the SQLite database; it is not available in demo or file-backed mode.
+
+This release raises the database schema to version 5. An older dashboard image refuses a version 5 database and there is no downgrade path, so download a database backup (**Preuzmi backup baze**) before upgrading.
+
+### Before enabling push on a site
+
+Do not turn push on for a site's users until both checks are done and recorded. Run the phone checks against a test dashboard that has the FCM key, not against a site in use.
+
+1. One passive read of middleware `POST /api/alarms/updates` against the real controller (read only; do not trigger alarms on equipment). Confirm the response keys the watcher reads, that `LastUpdate` is present, and that the state codes mean what the watcher assumes (`1` raised, `3` back to normal).
+2. The manual phone checks listed under "Alarm notifications (FCM)" in [mobile/README.md](../mobile/README.md).
+
+### What users get
+
+- Notifications for a new active alarm and, if the user opts in, for an alarm returning to normal. The EWS state codes used for these (`1` raised, `3` back to normal) still have to be confirmed on a real controller.
+- In the **Obavijesti** dialog, visible only in the Android app, each user turns notifications on or off and chooses the systems (EWS alarm types), "priority up to N" (a lower number is more urgent) and return-to-normal messages.
+- The admin page lists phones under **Telefoni s obavijestima** and can remove them. Logging out removes that phone. **Odjavi sve sesije** by an admin removes all the user's phones but keeps the filter; it stays available after a restart while the user still has phones. Deleting a user removes both; renaming a user moves them. At start the dashboard drops the phones and filters of accounts that no longer exist, such as the previous admin after `DASHBOARD_ADMIN_USER` changed.
+- Under **Postavke obavijesti** the admin page also shows each phone user's notification settings, can change them and send a test notification. The admin and the user edit the same settings; the last save counts.
+- **Ukloni** (in the dialog or on the admin page) does not stop a phone that is still signed in: it registers itself again on the next app open, at the latest within 24 hours. To stop notifications on a phone for good, sign out on the phone, use **Odjavi sve sesije**, or turn notifications off.
+- Each user keeps at most 10 phones; registering an eleventh removes the one seen least recently.
+- **Pošalji probnu obavijest** reports how many of the user's registered phones it reached ("Poslano na X od Y telefona").
+
+### Behaviour
+
+- The watcher reads changes with middleware `POST /api/alarms/updates`, only while at least one user has notifications enabled and a registered phone. It runs through the shared controller scheduling and keeps running while polling is paused. During a catalog scan it waits and keeps its state.
+- The first read after start (or after a pause because nobody subscribes) only remembers the current alarms and sends nothing. Alarms raised while the dashboard was stopped are therefore not notified after a restart.
+- When a read fails or the controller reports `NeedsRefresh`, the watcher keeps the alarms it knows and reads the full alarm list on the next tick. It sends the differences: new active alarms and, for users who opted in, returns to normal. It logs one warning until that full read succeeds.
+- An alarm first seen already back in normal (raised and cleared between two reads) is sent as a new alarm.
+- A summary message counts new alarms and returns to normal separately, for example "3 nova alarma, 2 u normalu".
+- A phone is removed when FCM reports its token as unregistered or invalid. Any other rejected message is only dropped and the phone stays registered.
+- The same alarm is not sent again within 10 minutes. Each user gets at most one message per minute: 2 or 3 events are listed in one message, more than 3 become one summary message. Messages still queued when the dashboard stops are lost.
+
+### Privacy and Firebase project
+
+The alarm text (message, source name) passes through Google's FCM servers. One Firebase project is shared by all IoT Electric installations, which are run by us. If customer-run installations are added later, use a central relay or per-customer app builds instead.
+
+Database backups (the admin download and the scheduled copies in `DASHBOARD_BACKUP_DIR`) contain the phones' FCM tokens and session hashes. Because one service-account key is shared by all installations, a leaked backup together with any site's key could send notifications to those phones. Store and share backups accordingly.
+
+### API
+
+`GET /api/push/settings`, `POST /api/push/settings`, `POST /api/push/devices` (the app registers its token and the server address it uses, which comes back as `origin` in each push), `POST /api/push/devices/remove`, `POST /api/push/test` and, for admins, `GET /api/admin/push/devices`. POST bodies must be JSON. The FCM token is never returned; phones are identified by a hash of it.
+
 ## Connect real PLC points with Docker Compose
 
 To seed a new database from sample widget definitions, create a local file and set `WIDGETS_FILE` before the first start:

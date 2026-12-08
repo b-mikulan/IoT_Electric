@@ -22,6 +22,10 @@ incomplete full read is discarded. Manual full/scoped refresh and readback after
 explicit command remain available. **Nastavi** starts a new full read. Pause is
 temporary and is cleared on service restart; it is not exported in a backup.
 
+The alarm push watcher is not paused by this button: it keeps reading alarm
+changes so phones still get notifications (see
+[Alarm push notifications](README.md#alarm-push-notifications)).
+
 ## Manual device, room and floor refresh
 
 Each card has an **Osvježi uređaj** icon beside its settings. Selecting a floor

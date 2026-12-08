@@ -120,12 +120,13 @@
 :root[data-app="mobile"] .app-menu-panel .btn { width: 100%; }
 :root[data-app="mobile"] .logout-form { display: none; }
 :root[data-app="mobile"] .app-footer { display: none; }
-/* The third column keeps room for the ⋮ menu (positioned over it) whether or not a status shows. */
-:root[data-app="mobile"] .page-header-inner { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto var(--control-h); align-items: center; gap: var(--sp-3) var(--sp-2); padding-block: var(--sp-2) var(--sp-3); }
+/* The third column keeps room for the ⋮ menu (positioned over it) whether or not a status shows.
+   The first never narrows below the arrow and mark, so a long status wraps instead of covering them. */
+:root[data-app="mobile"] .page-header-inner { position: relative; display: grid; grid-template-columns: minmax(min-content, 1fr) auto var(--control-h); align-items: center; gap: var(--sp-3) var(--sp-2); padding-block: var(--sp-2) var(--sp-3); }
 /* One top line: back arrow, mark, last check, demo label and menu. The actions take the second line. */
 :root[data-app="mobile"] .page-header-side { display: contents; }
 :root[data-app="mobile"] .page-header-copy { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: var(--sp-2); min-width: 0; min-height: var(--control-h); }
-:root[data-app="mobile"] .page-header-copy .last-sync { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-app="mobile"] .page-header-copy .last-sync { flex: 1 1 0; width: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root[data-app="mobile"] .page-header-status { grid-column: 2; grid-row: 1; }
 :root[data-app="mobile"] .page-header-actions { grid-column: 1 / -1; }
 :root[data-app="mobile"] .demo-badge { padding: 4px 8px; font-size: var(--fs-xs); }
@@ -139,3 +140,12 @@
 :root[data-app="mobile"] .page-header .page-header-description { margin: 0; font-size: var(--fs-sm); }
 /* The page title stays for screen readers only. */
 :root[data-app="mobile"] #page-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.push-form { display: grid; gap: var(--sp-4); }
+.push-row { display: flex; align-items: center; gap: var(--sp-2); }
+.push-fieldset { display: grid; gap: var(--sp-2); border: 0; padding: 0; }
+.push-types { display: grid; gap: var(--sp-2); }
+.room-registry-list.push-devices > li { padding: var(--sp-3); color: var(--ink-2); font-size: var(--fs-base); }
+.push-device { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-1) var(--sp-2); }
+.push-device > span { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.push-device > button { flex-shrink: 0; }
+.push-device .settings-context { flex-basis: 100%; margin: 0; font-size: var(--fs-sm); }

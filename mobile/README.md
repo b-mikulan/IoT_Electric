@@ -37,6 +37,61 @@ dashboard adds `viewport-fit=cover` from `theme.js` inside the app only. The
 Status: **spike**. See `docs/superpowers/specs/2026-11-26-mobilna-aplikacija-procjena.md`
 for the assessment and the spike findings.
 
+### Alarm notifications (FCM)
+
+The app receives alarm push messages from the dashboard through Firebase Cloud
+Messaging (`firebase-messaging`, no Capacitor push plugin and no JS bridge
+surface). Push is active only when `android/app/google-services.json` exists;
+without it the app builds and runs as before and `FirebaseApp.getApps()` is empty,
+so nothing is registered. The file is ignored by git and must never be committed.
+
+- `PushRegistrar` registers the phone with `POST {serverOrigin}/api/push/devices`
+  (token, `Build.MODEL`, notification permission) using the WebView's
+  `iot_dashboard_session` cookie. It runs on every finished page of the saved
+  server except `/login` and `/setup-password`, on resume and on a new FCM token,
+  on a background thread with a 10 s timeout. It posts again only when the server,
+  token, session or permission changed, or after 24 h. Only a SHA-256 fingerprint
+  of these is stored, never the cookie or the token.
+- Android 13+ asks for the notification permission once, on the first signed-in
+  dashboard page. A refusal is still registered as `notificationsAllowed: false`.
+- Notifications use the channel "Alarmi" (`alarms`, high importance), created at
+  start. In the foreground `AlarmMessagingService` shows the same title and body.
+- A tap opens `serverOrigin + path` from the message data, only when `path` starts
+  with `/` and not `//`. The phone registers with its `serverOrigin` and the server
+  sends it back as `origin`; when it differs from the server the app now uses, a
+  tap shows which server the alarm came from instead of opening this server's list.
+- When the session has expired, a tap leads to sign-in first and the alarm list
+  opens after it, also when Android ended the app in the background meanwhile.
+- Changing or forgetting the server makes the next registration go to the new
+  server; the old server keeps the phone until a user or admin removes it.
+
+CI: add the repository secret `GOOGLE_SERVICES_JSON_BASE64` (the file as base64,
+as for the keystore below). Without it the workflow builds an APK without push.
+The file must be for the Android app `hr.iotelectric.dashboard`; a file for another
+package name fails the build instead of only turning push off.
+
+Manual checks (need an emulator or a phone with Google Play services; never
+trigger alarms on real equipment for this). Checks 1–6 passed on 2026-12-07 on a
+Samsung SM-A546B (Android 16, debug build) against a test dashboard with the
+FCM key. On 2026-12-08, after the origin and sign-in changes, 3, 5, 7 and 8 passed
+on the same phone, and 4 with the process killed in the background (`am kill`)
+instead of swiped away; 1, 2 and 6 were not repeated. 8 also passed with the
+process killed (`am kill`) on the sign-in page and the app reopened from recents.
+Repeat them after changes to the native push code:
+
+1. Build without `google-services.json`, open the dashboard: no crash, only
+   informational logcat lines.
+2. With `google-services.json` and the server's FCM key: sign in, the phone
+   appears in the dashboard's "Obavijesti" dialog.
+3. "Pošalji probnu obavijest" arrives, in the foreground and in the background.
+4. Swipe the app away from recents: the test notification still arrives.
+5. Tapping it opens `/trends.html#alarmi` on the saved server.
+6. Sign out, then a test notification sent by another user does not reach this phone.
+7. Switch the app to another server, then tap a notification from the first one:
+   a message names the first server and this server's alarm list does not open.
+8. Restart the test dashboard (sessions end), tap a notification and sign in:
+   `/trends.html#alarmi` opens.
+
 ## Requirements
 
 - Node.js 24+ and npm
@@ -53,6 +108,7 @@ for the assessment and the spike findings.
 | `npm run sync` | Copy `www/` and plugin config into `android/`. |
 | `npm run android` | Build and run on a connected device or emulator. |
 | `cd android && ./gradlew assembleDebug` | Build `app/build/outputs/apk/debug/app-debug.apk`. |
+| `cd android && ./gradlew testDebugUnitTest` | JVM unit tests for the native code (`PushRegistrar`). |
 
 `android/local.properties` is ignored. Create it with `sdk.dir=C:/Users/<you>/AppData/Local/Android/Sdk`
 (forward slashes) if Gradle cannot find the SDK.

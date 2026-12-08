@@ -42,6 +42,43 @@ function createAlarmRouter(ews) {
   );
 
   router.post(
+    "/alarms/updates",
+    asyncRoute(async (req, res) => {
+      const {
+        lastUpdate,
+        moreDataRef,
+        priorityFrom,
+        priorityTo,
+        types = [],
+        metadata = false,
+      } = req.body || {};
+
+      if (typeof lastUpdate !== "string" || !lastUpdate || lastUpdate.length > 4096) {
+        return res.status(400).json({
+          error: "lastUpdate is required.",
+        });
+      }
+
+      if (!Array.isArray(types)) {
+        return res.status(400).json({
+          error: "types must be an array.",
+        });
+      }
+
+      const result = await ews.getUpdatedAlarmEvents({
+        lastUpdate,
+        moreDataRef,
+        priorityFrom,
+        priorityTo,
+        types,
+        metadata,
+      });
+
+      return res.json(result);
+    })
+  );
+
+  router.post(
     "/alarm-history/query",
     asyncRoute(async (req, res) => {
       const {

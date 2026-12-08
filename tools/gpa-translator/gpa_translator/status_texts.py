@@ -245,8 +245,8 @@ def validate_status_text(value: str) -> str:
     return value
 
 
-def _parameter_nodes(node: ET.Element, parameter_id: str, parameter_set: str) -> list[ET.Element]:
-    return [parameter for parameters in node.findall(NS + "FunctionParameters")
+def _parameter_nodes(node: ET.Element, parameter_id: str, parameter_set: str, container="FunctionParameters") -> list[ET.Element]:
+    return [parameter for parameters in node.findall(NS + container)
             if parameters.get("ParameterSet") == parameter_set
             for parameter in parameters if parameter.get("id") == parameter_id]
 
@@ -278,6 +278,7 @@ def replace_parameter_text(
 
 def replace_parameter_value(
     raw: bytes, parameter_id: str, expected: str, new: str, parameter_set: str = "Visu", *, text_only: bool = False,
+    device: bool = False,
 ) -> bytes:
     """Replace a scalar channel-view parameter without reserializing its XML."""
     validate_status_text(new)
@@ -286,8 +287,10 @@ def replace_parameter_value(
     except UnicodeDecodeError as error:
         raise ValueError("Podržan je samo UTF-8 XML projekt.") from error
     root = ET.fromstring(raw)
-    matches = _parameter_nodes(root, parameter_id, parameter_set)
-    if root.tag != NS + "ChannelView" or len(matches) != 1 or len(matches[0]):
+    container = "DeviceParameters" if device else "FunctionParameters"
+    root_type = "Device" if device else "ChannelView"
+    matches = _parameter_nodes(root, parameter_id, parameter_set, container)
+    if root.tag != NS + root_type or len(matches) != 1 or len(matches[0]):
         raise ValueError(f"Očekuje se jedan skalarni parametar: {parameter_id}")
     if text_only and (matches[0].tag not in FIELDS or matches[0].get("type") != "string"):
         raise ValueError(f"Očekuje se jedan postojeći tekstualni parametar: {parameter_id}")
@@ -304,7 +307,7 @@ def replace_parameter_value(
     def start_element(name, attributes):
         start = parser.CurrentByteIndex
         parent = stack[-1] if stack else None
-        selected = (parent is not None and parent[0] == namespace + "FunctionParameters"
+        selected = (parent is not None and parent[0] == namespace + container
                     and parent[1].get("ParameterSet") == parameter_set
                     and attributes.get("id") == parameter_id)
         stack.append((name, attributes, start, selected))
@@ -335,7 +338,7 @@ def replace_parameter_value(
         if b"<" in raw[open_end:close_start]:
             raise ValueError(f"Parametar sadrži dodatni XML sadržaj: {parameter_id}")
         result = raw[:open_end] + encoded + raw[close_start:]
-    verified = _parameter_nodes(ET.fromstring(result), parameter_id, parameter_set)
+    verified = _parameter_nodes(ET.fromstring(result), parameter_id, parameter_set, container)
     if len(verified) != 1 or (verified[0].text or "") != new:
         raise ValueError(f"Provjera teksta parametra nije uspjela: {parameter_id}")
     return result

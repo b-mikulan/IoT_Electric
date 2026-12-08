@@ -392,3 +392,36 @@
         <p id="settings-status" class="discovery-status" role="status" aria-live="polite"></p>
       </div>
     </dialog>
+
+    <dialog id="push-dialog" class="discovery-dialog settings-dialog" aria-labelledby="push-title">
+      <div class="discovery-shell">
+        <header class="discovery-header">
+          <div><p class="eyebrow">Android aplikacija</p><h2 id="push-title">Obavijesti o alarmima</h2></div>
+          <button id="push-close" class="dialog-close" type="button" aria-label="Zatvori obavijesti">×</button>
+        </header>
+        <p id="push-unconfigured" class="settings-context" hidden>Push obavijesti nisu postavljene na serveru.</p>
+        <form id="push-form" class="push-form">
+          <label class="push-row"><input id="push-enabled" type="checkbox" /><span>Uključeno</span></label>
+          <fieldset class="push-row push-fieldset">
+            <legend class="room-field-label">Sustavi</legend>
+            <label class="push-row"><input id="push-all" type="checkbox" checked /><span>Svi sustavi</span></label>
+            <div id="push-types" class="push-types"></div>
+          </fieldset>
+          <div class="settings-field">
+            <label for="push-priority">Javi alarme s prioritetom do</label>
+            <input id="push-priority" type="number" min="0" max="1000" step="1" inputmode="numeric" aria-describedby="push-priority-hint" />
+            <p id="push-priority-hint" class="settings-context">Manji broj = hitnije. Prazno polje javlja sve prioritete.</p>
+          </div>
+          <label class="push-row"><input id="push-normal" type="checkbox" /><span>Javi i kad se alarm vrati u normalu</span></label>
+          <section aria-labelledby="push-devices-title">
+            <h3 id="push-devices-title" class="room-field-label">Moji telefoni</h3>
+            <ul id="push-devices" class="room-registry-list push-devices"></ul>
+          </section>
+          <div class="settings-actions">
+            <button id="push-test" class="btn-flat" type="button">Pošalji probnu obavijest</button>
+            <button id="push-save" class="btn{{#appTheme}} filled{{/appTheme}}" type="submit">Spremi</button>
+          </div>
+        </form>
+        <p id="push-status" class="discovery-status" role="status" aria-live="polite"></p>
+      </div>
+    </dialog>

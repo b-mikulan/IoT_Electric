@@ -86,6 +86,8 @@ Local project inputs are organized as follows:
 
 For GPA projects, see the [translation and review guide](tools/gpa-translator/README.md). The [R1 updater](tools/gpa-translator/r1_updater/README.md) also checks and repairs fan-coil, floor-heating and door-status widgets in offline archives.
 
+The dashboard can send alarm push notifications to the Android app; see [Alarm push notifications](dashboard/README.md#alarm-push-notifications) for the Firebase setup.
+
 For new Portainer instances, see [Docker images and Portainer](#docker-images-and-portainer). The optional [tools/stack-setup/README.md](tools/stack-setup/README.md) helper prepares an instance folder for the Docker Compose CLI.
 
 ## Start locally with Docker

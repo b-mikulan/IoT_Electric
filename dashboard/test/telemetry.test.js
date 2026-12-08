@@ -202,3 +202,42 @@ test("all telemetry SOAP responses retain opaque strings and type only measureme
     assert.equal(result.Records.AlarmEvent.Priority,0);
   }
 });
+
+const LAST_UPDATE = "34e6f6e8-3f7a-40a2-9967-8392572c709f|1181868";
+const alarmStatus = { MoreDataAvailable: false, MoreDataRef: "", LastUpdate: LAST_UPDATE, NeedsRefresh: false };
+
+test("alarm responses expose LastUpdate", () => {
+  const result = normalizeResponse("alarms", { GetAlarmEventsResponseStatus: alarmStatus });
+  assert.equal(result.lastUpdate, LAST_UPDATE);
+});
+
+test("alarm updates normalize GetUpdatedAlarmEvents", async () => {
+  let call;
+  const client = new TelemetryClient({ middlewareUrl: "http://middleware" }, async (url, init) => {
+    call = { url, body: JSON.parse(init.body) };
+    return { ok: true, json: async () => ({
+      GetUpdatedAlarmEventsResponseStatus: alarmStatus,
+      GetUpdatedAlarmEventsAlarmEvents: { AlarmEvent: { ID: "a1", Priority: 100, State: 3, Type: "Lighting" } },
+    }) };
+  });
+  const result = await client.alarmUpdates({ lastUpdate: "prev|1" });
+  assert.equal(call.url, "http://middleware/api/alarms/updates");
+  assert.deepEqual(call.body, { lastUpdate: "prev|1" });
+  assert.equal(result.lastUpdate, LAST_UPDATE);
+  assert.equal(result.rows.length, 1);
+  assert.deepEqual({ id: result.rows[0].id, priority: result.rows[0].priority, state: result.rows[0].state, type: result.rows[0].type }, { id: "a1", priority: 100, state: 3, type: "Lighting" });
+  const failing = new TelemetryClient({ middlewareUrl: "http://middleware" }, async () => ({ ok: true, json: async () => ({ GetUpdatedAlarmEventsErrorResults: { ErrorResult: { Message: "Bad ref" } } }) }));
+  await assert.rejects(failing.alarmUpdates({ lastUpdate: "x" }), (error) => error.status === 502 && error.message.includes("Bad ref"));
+  const demo = new TelemetryClient({ demoMode: true }, () => { throw new Error("must not fetch"); });
+  assert.deepEqual(await demo.alarmUpdates({ lastUpdate: "x" }), { rows: [], moreDataAvailable: false, moreDataRef: null, needsRefresh: false, lastUpdate: "demo" });
+  assert.deepEqual(await demo.alarmTypes(), ["Demo"]);
+});
+
+test("alarm types read the Type list", async () => {
+  const client = new TelemetryClient({ middlewareUrl: "http://middleware" }, async (url, init) => {
+    assert.equal(url, "http://middleware/api/alarm-event-types");
+    assert.equal(init.method, "GET");
+    return { ok: true, json: async () => ({ GetAlarmEventTypesTypes: { Type: ["System alarm", "Lighting"] }, "@_version": "1.2" }) };
+  });
+  assert.deepEqual(await client.alarmTypes(), ["System alarm", "Lighting"]);
+});

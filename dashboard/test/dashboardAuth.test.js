@@ -148,6 +148,8 @@ test("first login requires password setup before granting access and persists co
       ALTER TABLE dashboard_users DROP COLUMN must_change_password;
       ALTER TABLE dashboard_users DROP COLUMN can_edit_device_settings;
       ALTER TABLE dashboard_room_grants DROP COLUMN can_write;
+      DROP TABLE dashboard_push_devices;
+      DROP TABLE dashboard_push_filters;
       PRAGMA user_version = 1;
     `);
     oldSchema.prepare("UPDATE dashboard_users SET all_rooms = 0 WHERE username = ?").run("existing");

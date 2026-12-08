@@ -153,3 +153,19 @@ test("session refresh keeps keyboard focus and revocation preserves unsaved acco
   assert.equal(el("username").value, "Unsaved name");
   assert.equal(el("revoke").disabled, true);
 });
+
+test("a user with phones but no sessions after a restart can still be signed out of them", async () => {
+  const { el, document, requests } = adminUi();
+  await tick();
+  document.emit("admin-sessions-updated", { detail: { sessions: [] } });
+  assert.equal(el("revoke").disabled, true);
+  const refreshed = [];
+  document.addEventListener("admin-push-refresh", () => refreshed.push(true));
+  document.emit("admin-push-updated", { detail: { phones: { Ana: 2 } } });
+  assert.equal(el("revoke").disabled, false);
+  assert.match(el("user-session-count").textContent, /Aktivne sesije: 0 · Telefoni s obavijestima: 2/);
+  el("revoke").emit("click");
+  await tick();
+  assert.deepEqual(requests.at(-1), { url: "/api/admin/users/revoke", body: { username: "Ana" } });
+  assert.equal(refreshed.length, 1);
+});

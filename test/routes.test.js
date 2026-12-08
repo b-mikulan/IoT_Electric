@@ -325,3 +325,31 @@ test("container route maps an HTTP-200 SOAP fault through the common REST error 
   assert.equal(response.status, 502);
   assert.deepEqual((await response.json()).soapFault, { code: "Receiver", reason: "Operation not supported" });
 });
+
+test("alarm updates route passes lastUpdate and rejects invalid bodies", async (t) => {
+  const calls = [];
+  const baseUrl = await startTestApp(t, createFakeEws({
+    async getUpdatedAlarmEvents(options) {
+      calls.push(options);
+      return { ok: true };
+    },
+  }));
+
+  const ok = await postJson(baseUrl, "/api/alarms/updates", { lastUpdate: "x|1", moreDataRef: "m" });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(await ok.json(), { ok: true });
+  assert.equal(calls[0].lastUpdate, "x|1");
+  assert.equal(calls[0].moreDataRef, "m");
+  assert.deepEqual(calls[0].types, []);
+
+  const missing = await postJson(baseUrl, "/api/alarms/updates", {});
+  assert.equal(missing.status, 400);
+  assert.deepEqual(await missing.json(), { error: "lastUpdate is required." });
+
+  for (const lastUpdate of ["", 5, "x".repeat(4097)]) {
+    assert.equal((await postJson(baseUrl, "/api/alarms/updates", { lastUpdate })).status, 400);
+  }
+  const badTypes = await postJson(baseUrl, "/api/alarms/updates", { lastUpdate: "x", types: "a" });
+  assert.equal(badTypes.status, 400);
+  assert.equal(calls.length, 1);
+});

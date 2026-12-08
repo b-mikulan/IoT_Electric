@@ -544,6 +544,38 @@ const swaggerDocument = {
       },
     },
 
+    "/api/alarms/updates": {
+      post: {
+        summary: "Query updated alarm events",
+        description:
+          "Calls the EWS SOAP operation GetUpdatedAlarmEvents. lastUpdate is the opaque token from the previous response (max 4096 characters).",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["lastUpdate"],
+                properties: {
+                  lastUpdate: { type: "string", maxLength: 4096 },
+                  moreDataRef: { type: "string" },
+                  priorityFrom: { type: "integer" },
+                  priorityTo: { type: "integer" },
+                  types: { type: "array", items: { type: "string" }, default: [] },
+                  metadata: { type: "boolean", default: false },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: "Updated alarm events" },
+          400: { description: "Invalid request body" },
+          500: { description: "Server or EWS communication error" },
+        },
+      },
+    },
+
     "/api/history/query": {
       post: {
         summary: "Query historical data",
