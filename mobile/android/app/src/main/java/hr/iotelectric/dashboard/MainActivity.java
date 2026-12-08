@@ -1,16 +1,23 @@
 package hr.iotelectric.dashboard;
 
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.CookieManager;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
+import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
 
 public class MainActivity extends BridgeActivity {
+    // A tapped alarm whose page has not opened yet, e.g. because the session had expired
+    // and sign-in came first. Opened on the first signed-in page of the saved server.
+    // shortcut: lost if Android recreates the activity during sign-in; the tap then lands on the home page.
+    private String pendingUrl;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(AppThemePlugin.class);
@@ -28,6 +35,11 @@ public class MainActivity extends BridgeActivity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 PushRegistrar.maybeRegister(MainActivity.this, url);
+                if (pendingUrl != null && PushRegistrar.isRegistrationPage(PushRegistrar.savedOrigin(MainActivity.this), url)) {
+                    String target = pendingUrl;
+                    pendingUrl = null;
+                    if (!PushRegistrar.samePage(url, target)) view.loadUrl(target);
+                }
             }
         });
         AlarmMessagingService.createChannel(this);
@@ -73,9 +85,21 @@ public class MainActivity extends BridgeActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (intent == null || bridge == null || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
-        String url = PushRegistrar.notificationUrl(PushRegistrar.savedOrigin(this), intent.getStringExtra("path"));
+        String origin = PushRegistrar.savedOrigin(this);
+        String from = intent.getStringExtra("origin");
+        String url = PushRegistrar.notificationUrl(origin, intent.getStringExtra("path"));
         intent.removeExtra("path");
-        if (url != null) bridge.getWebView().loadUrl(url);
+        intent.removeExtra("origin");
+        if (url == null) return;
+        // The app now points at another building, whose alarm list would not show this alarm.
+        if (PushRegistrar.isOtherServer(origin, from)) {
+            // A toast shows two lines at most, so the address goes without its scheme.
+            String server = Uri.parse(from).getAuthority();
+            Toast.makeText(this, "Alarm je sa servera " + (server == null ? from : server) + ". Prebaci se na taj server.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        pendingUrl = url;
+        bridge.getWebView().loadUrl(url);
     }
 
     // WebView writes cookies to disk only periodically; without this a session

@@ -16,15 +16,16 @@ class PushStore {
 
   constructor(database) { this.#db = database; }
 
-  registerDevice({ token, username, sessionHash: session = null, label = "", notificationsAllowed = true, now = Date.now() }) {
+  registerDevice({ token, username, sessionHash: session = null, label = "", notificationsAllowed = true, origin = "", now = Date.now() }) {
     const at = new Date(now).toISOString();
     this.#db.transaction(() => {
       this.#db.prepare(`
-        INSERT INTO dashboard_push_devices (token, username, session_hash, label, notifications_allowed, registered_at, last_seen_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO dashboard_push_devices (token, username, session_hash, label, notifications_allowed, registered_at, last_seen_at, origin)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (token) DO UPDATE SET username = excluded.username, session_hash = excluded.session_hash,
-          label = excluded.label, notifications_allowed = excluded.notifications_allowed, last_seen_at = excluded.last_seen_at
-      `).run(token, username, session, label, Number(notificationsAllowed === true), at, at);
+          label = excluded.label, notifications_allowed = excluded.notifications_allowed, last_seen_at = excluded.last_seen_at,
+          origin = excluded.origin
+      `).run(token, username, session, label, Number(notificationsAllowed === true), at, at, origin);
       // At most MAX_DEVICES per user: the registering phone plus the most recently seen others.
       this.#db.prepare(`
         DELETE FROM dashboard_push_devices WHERE token IN (
@@ -49,6 +50,11 @@ class PushStore {
   tokensFor(username) {
     return this.#db.prepare("SELECT token FROM dashboard_push_devices WHERE username = ? ORDER BY registered_at, token")
       .all(username).map(row => row.token);
+  }
+
+  // The phone's server address ("" from an older app), or null when the token is not this user's phone.
+  originFor(username, token) {
+    return this.#db.prepare("SELECT origin FROM dashboard_push_devices WHERE token = ? AND username = ?").get(token, username)?.origin ?? null;
   }
 
   removeDevice(id, username) {

@@ -420,3 +420,16 @@ test("admin push routes answer 503 without a push store in demo mode", async t =
     assert.equal((await response.json()).code, "PUSH_NOT_CONFIGURED");
   }
 });
+
+test("a phone may name the server address it uses; anything else is refused", async t => {
+  const { login, post, runtime } = await startDashboard(t);
+  const operator = await login("operator", "test-operator");
+  const device = origin => ({ token: "tok", label: "Pixel", notificationsAllowed: true, origin });
+  assert.equal((await post("/api/push/devices", device("https://iot.example:3001"), operator)).status, 200);
+  assert.equal(runtime.push.store.originFor("operator", "tok"), "https://iot.example:3001");
+  for (const bad of ["https://iot.example/path", "javascript:alert(1)", 5, "https://" + "x".repeat(300)]) {
+    assert.equal((await post("/api/push/devices", device(bad), operator)).status, 400, String(bad));
+  }
+  assert.equal((await post("/api/push/devices", { token: "old", label: "Pixel", notificationsAllowed: true }, operator)).status, 200);
+  assert.equal(runtime.push.store.originFor("operator", "old"), "");
+});

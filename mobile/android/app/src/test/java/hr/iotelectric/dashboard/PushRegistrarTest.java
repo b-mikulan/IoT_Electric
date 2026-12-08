@@ -41,4 +41,20 @@ public class PushRegistrarTest {
         assertNull(PushRegistrar.notificationUrl(ORIGIN, null));
         assertNull(PushRegistrar.notificationUrl("", "/trends.html"));
     }
+
+    @Test
+    public void aNotificationFromAnotherServerIsNotOpenedHere() {
+        assertFalse(PushRegistrar.isOtherServer(ORIGIN, ORIGIN));
+        assertTrue(PushRegistrar.isOtherServer(ORIGIN, "https://other.example"));
+        // Sent by a server that predates the origin field.
+        assertFalse(PushRegistrar.isOtherServer(ORIGIN, null));
+        assertFalse(PushRegistrar.isOtherServer(ORIGIN, ""));
+    }
+
+    @Test
+    public void aPendingTargetCountsAsOpenWhateverItsFragment() {
+        assertTrue(PushRegistrar.samePage(ORIGIN + "/trends.html#alarmi", ORIGIN + "/trends.html"));
+        assertTrue(PushRegistrar.samePage(ORIGIN + "/trends.html#alarmi", ORIGIN + "/trends.html#alarmi"));
+        assertFalse(PushRegistrar.samePage(ORIGIN + "/trends.html#alarmi", ORIGIN + "/"));
+    }
 }

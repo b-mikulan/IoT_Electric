@@ -104,6 +104,15 @@ final class PushRegistrar {
         return origin + path;
     }
 
+    // A tapped notification names the server it came from; an older server names none.
+    static boolean isOtherServer(String savedOrigin, String from) {
+        return from != null && !from.isEmpty() && !from.equals(savedOrigin);
+    }
+
+    static boolean samePage(String a, String b) {
+        return a.replaceAll("#.*$", "").equals(b.replaceAll("#.*$", ""));
+    }
+
     private static void askPermissionOnce(Context ctx) {
         if (Build.VERSION.SDK_INT < 33 || !(ctx instanceof Activity)) return;
         SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -118,7 +127,8 @@ final class PushRegistrar {
         SharedPreferences prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         // The origin and permission state are part of the fingerprint: a new server or a
         // granted permission re-registers at once. Only a hash is stored, never the cookie.
-        String fingerprint = sha256(origin + "\n" + token + "\n" + session + "\n" + allowed);
+        // "v2": phones registered before the origin field register again at once.
+        String fingerprint = sha256("v2\n" + origin + "\n" + token + "\n" + session + "\n" + allowed);
         long now = System.currentTimeMillis();
         if (fingerprint.equals(prefs.getString("fingerprint", null)) && now - prefs.getLong("registeredAt", 0) < REFRESH_MS) return;
 
@@ -137,6 +147,7 @@ final class PushRegistrar {
                 .put("token", token)
                 .put("label", Build.MODEL)
                 .put("notificationsAllowed", allowed)
+                .put("origin", origin)
                 .toString()
                 .getBytes(StandardCharsets.UTF_8);
             try (OutputStream out = connection.getOutputStream()) {

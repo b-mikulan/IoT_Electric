@@ -21,7 +21,7 @@ class DashboardDatabase {
           this.#db.exec(fs.readFileSync(path.join(__dirname, "dashboardSchema.sql"), "utf8"));
           return;
         }
-        if (application !== 1229935684 || ![1, 2, 3, 4, 5].includes(version)) {
+        if (application !== 1229935684 || ![1, 2, 3, 4, 5, 6].includes(version)) {
           throw new Error("DASHBOARD_DB_FILE nije podržana baza dashboarda.");
         }
         if (version === 1) {
@@ -64,6 +64,13 @@ class DashboardDatabase {
               notify_normal INTEGER NOT NULL DEFAULT 0 CHECK (notify_normal IN (0, 1))
             ) STRICT;
             PRAGMA user_version = 5;
+          `);
+        }
+        if (version < 6) {
+          // The server address the phone uses, sent back with each alarm so a tap opens the right building.
+          this.#db.exec(`
+            ALTER TABLE dashboard_push_devices ADD COLUMN origin TEXT NOT NULL DEFAULT '';
+            PRAGMA user_version = 6;
           `);
         }
       });

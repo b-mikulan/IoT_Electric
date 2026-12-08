@@ -118,7 +118,7 @@ test("migrates a version 4 database", t => {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, "dashboard.sqlite");
   const schema = fs.readFileSync(path.join(__dirname, "../lib/storage/dashboardSchema.sql"), "utf8");
-  const v4 = schema.slice(0, schema.indexOf("CREATE TABLE dashboard_push")).replace("user_version = 5", "user_version = 4");
+  const v4 = schema.slice(0, schema.indexOf("CREATE TABLE dashboard_push")).replace("user_version = 6", "user_version = 4");
   const raw = new DatabaseSync(file);
   raw.exec(v4);
   raw.close();
@@ -126,6 +126,25 @@ test("migrates a version 4 database", t => {
   new PushStore(database).registerDevice({ token: "t", username: "ana", sessionHash: null, label: "", notificationsAllowed: true, now: 1 });
   database.close();
   const check = new DatabaseSync(file);
-  assert.equal(check.prepare("PRAGMA user_version").get().user_version, 5);
+  assert.equal(check.prepare("PRAGMA user_version").get().user_version, 6);
   check.close();
+});
+
+test("migrates a version 5 database and keeps its phones", t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "push-store-"));
+  let database;
+  t.after(() => { database?.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const file = path.join(dir, "dashboard.sqlite");
+  const schema = fs.readFileSync(path.join(__dirname, "../lib/storage/dashboardSchema.sql"), "utf8");
+  const v5 = schema.replace("user_version = 6", "user_version = 5").replace(/,\r?\n\s*origin TEXT[^\r\n]*/, "");
+  const raw = new DatabaseSync(file);
+  raw.exec(v5);
+  raw.prepare("INSERT INTO dashboard_push_devices (token, username, label, registered_at, last_seen_at) VALUES ('old', 'ana', '', 'x', 'x')").run();
+  raw.close();
+  database = new DashboardDatabase(file);
+  const store = new PushStore(database);
+  assert.equal(store.originFor("ana", "old"), "");
+  store.registerDevice({ token: "new", username: "ana", origin: "https://iot.example" });
+  assert.equal(store.originFor("ana", "new"), "https://iot.example");
+  assert.equal(store.originFor("ivo", "new"), null);
 });

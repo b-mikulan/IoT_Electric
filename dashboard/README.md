@@ -162,7 +162,7 @@ Database backups (the admin download and the scheduled copies in `DASHBOARD_BACK
 
 ### API
 
-`GET /api/push/settings`, `POST /api/push/settings`, `POST /api/push/devices` (the app registers its token), `POST /api/push/devices/remove`, `POST /api/push/test` and, for admins, `GET /api/admin/push/devices`. POST bodies must be JSON. The FCM token is never returned; phones are identified by a hash of it.
+`GET /api/push/settings`, `POST /api/push/settings`, `POST /api/push/devices` (the app registers its token and the server address it uses, which comes back as `origin` in each push), `POST /api/push/devices/remove`, `POST /api/push/test` and, for admins, `GET /api/admin/push/devices`. POST bodies must be JSON. The FCM token is never returned; phones are identified by a hash of it.
 
 ## Connect real PLC points with Docker Compose
 

@@ -157,3 +157,9 @@ test("hung FCM request times out and is retryable", async () => {
   const sender = new FcmSender({ credentials, fetchImpl, timeoutMs: 20 });
   assert.deepEqual(await sender.send("t", msg), { ok: false, invalidToken: false, retry: true });
 });
+
+test("the server address the phone registered with travels in the message data", async () => {
+  const { sender, calls } = makeSender([json(200, {})]);
+  await sender.send("tok", { ...msg, origin: "https://iot.example:3001" });
+  assert.deepEqual(JSON.parse(fcmCalls(calls)[0].init.body).message.data, { path: "/trends.html#alarmi", origin: "https://iot.example:3001" });
+});

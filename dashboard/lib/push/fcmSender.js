@@ -73,7 +73,7 @@ class FcmSender {
     return this.cached.promise;
   }
 
-  async post(token, { title, body, path }) {
+  async post(token, { title, body, path, origin }) {
     const accessToken = await this.accessToken();
     return this.fetchImpl(`https://fcm.googleapis.com/v1/projects/${this.credentials.project_id}/messages:send`, {
       method: "POST",
@@ -83,7 +83,7 @@ class FcmSender {
         message: {
           token,
           notification: { title, body },
-          data: { path },
+          data: { path, ...(origin && { origin }) },
           android: { priority: "HIGH", notification: { channel_id: "alarms" } }
         }
       })

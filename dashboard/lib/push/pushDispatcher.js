@@ -85,11 +85,12 @@ class PushDispatcher {
     let sent = 0;
     for (const token of tokens) {
       // A phone removed while an earlier one was being sent to gets nothing.
-      if (!this.store.tokensFor(username).includes(token)) continue;
+      const origin = this.store.originFor(username, token);
+      if (origin === null) continue;
       let r;
       let outcome;
       try {
-        r = await this.sender.send(token, message);
+        r = await this.sender.send(token, origin ? { ...message, origin } : message);
       } catch {
         r = { ok: false, invalidToken: false, retry: true };
         outcome = "sender error";

@@ -16,7 +16,9 @@ function setup({ filter = ALL, tokens = ["t1"], results = [] } = {}) {
     filter,
     tokens,
     subscribers: () => (store.filter ? [{ username: "ana", filter: store.filter }] : []),
+    origins: {},
     tokensFor: () => store.tokens,
+    originFor: (username, token) => (store.tokens.includes(token) ? store.origins[token] ?? "" : null),
     removeToken: token => removed.push(token),
   };
   const sender = {
@@ -231,4 +233,12 @@ test("queued and retried events follow the filter saved after they were queued",
   d.handle([raised("c")]);
   await d.flush();
   assert.equal(sent.length, 2, "an emptied batch does not use up the user's minute");
+});
+
+test("each phone's message names the server it registered with", async () => {
+  const { d, sent, store } = setup({ tokens: ["t1", "t2"] });
+  store.origins = { t1: "https://a.example" };
+  d.handle([raised("a")]);
+  await d.flush();
+  assert.deepEqual(sent.map(s => [s.token, s.message.origin]), [["t1", "https://a.example"], ["t2", undefined]]);
 });

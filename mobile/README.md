@@ -57,7 +57,11 @@ so nothing is registered. The file is ignored by git and must never be committed
 - Notifications use the channel "Alarmi" (`alarms`, high importance), created at
   start. In the foreground `AlarmMessagingService` shows the same title and body.
 - A tap opens `serverOrigin + path` from the message data, only when `path` starts
-  with `/` and not `//`.
+  with `/` and not `//`. The phone registers with its `serverOrigin` and the server
+  sends it back as `origin`; when it differs from the server the app now uses, a
+  tap shows which server the alarm came from instead of opening this server's list.
+- When the session has expired, a tap leads to sign-in first and the alarm list
+  opens after it.
 - Changing or forgetting the server makes the next registration go to the new
   server; the old server keeps the phone until a user or admin removes it.
 
@@ -79,6 +83,10 @@ FCM key; repeat them after changes to the native push code:
 4. Swipe the app away from recents: the test notification still arrives.
 5. Tapping it opens `/trends.html#alarmi` on the saved server.
 6. Sign out, then a test notification sent by another user does not reach this phone.
+7. Switch the app to another server, then tap a notification from the first one:
+   a message names the first server and this server's alarm list does not open.
+8. Restart the test dashboard (sessions end), tap a notification and sign in:
+   `/trends.html#alarmi` opens.
 
 ## Requirements
 

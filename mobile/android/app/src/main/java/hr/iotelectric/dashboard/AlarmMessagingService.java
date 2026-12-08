@@ -34,7 +34,8 @@ public class AlarmMessagingService extends FirebaseMessagingService {
         int id = (int) System.currentTimeMillis();
         Intent open = new Intent(this, MainActivity.class)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            .putExtra("path", message.getData().get("path"));
+            .putExtra("path", message.getData().get("path"))
+            .putExtra("origin", message.getData().get("origin"));
         PendingIntent tap = PendingIntent.getActivity(this, id, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_alarm)

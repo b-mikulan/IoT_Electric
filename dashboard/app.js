@@ -352,13 +352,14 @@ function createApp({
   const sessionUser = response => response.locals.dashboardSession.username;
   app.use("/api/push", (request, response, next) => push?.store ? next() : pushUnavailable(response));
   app.post("/api/push/devices", requireJson, express.json({ limit: "8kb" }), (request, response) => {
-    const { token, label, notificationsAllowed } = request.body || {};
+    const { token, label, notificationsAllowed, origin = "" } = request.body || {};
     if (typeof token !== "string" || !token || token.length > 4096 || typeof label !== "string" || label.length > 128
-      || typeof notificationsAllowed !== "boolean") {
+      || typeof notificationsAllowed !== "boolean"
+      || typeof origin !== "string" || origin.length > 256 || origin && !/^https?:\/\/[^/?#\s]+$/i.test(origin)) {
       return response.status(400).json({ error: "Podaci o telefonu nisu ispravni.", code: "INVALID_PUSH_DEVICE" });
     }
     return response.json(push.store.registerDevice({
-      token, label, notificationsAllowed, username: sessionUser(response),
+      token, label, notificationsAllowed, origin, username: sessionUser(response),
       sessionHash: sessionHash(response.locals.dashboardSessionId),
     }));
   });

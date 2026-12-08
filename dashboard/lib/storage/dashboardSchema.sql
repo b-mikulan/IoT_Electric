@@ -1,5 +1,5 @@
 PRAGMA application_id = 1229935684;
-PRAGMA user_version = 5;
+PRAGMA user_version = 6;
 
 CREATE TABLE dashboard_widgets (
   id TEXT PRIMARY KEY,
@@ -40,7 +40,8 @@ CREATE TABLE dashboard_push_devices (
   label TEXT NOT NULL DEFAULT '',
   notifications_allowed INTEGER NOT NULL DEFAULT 1 CHECK (notifications_allowed IN (0, 1)),
   registered_at TEXT NOT NULL,
-  last_seen_at TEXT NOT NULL
+  last_seen_at TEXT NOT NULL,
+  origin TEXT NOT NULL DEFAULT ''
 ) STRICT;
 CREATE INDEX dashboard_push_devices_username ON dashboard_push_devices (username);
 CREATE INDEX dashboard_push_devices_session ON dashboard_push_devices (session_hash);
