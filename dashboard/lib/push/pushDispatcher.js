@@ -108,11 +108,11 @@ class PushDispatcher {
     if (this.flushing) return;
     this.flushing = true;
     try {
-      // Re-checked here: the user or the admin may have changed the filter or removed phones since handle().
-      const filters = new Map(this.store.subscribers().filter(s => s.filter?.enabled).map(s => [s.username, s.filter]));
       for (const [username, st] of this.users) {
-        const filter = filters.get(username);
-        if (!filter) { st.queue = []; st.retry = null; continue; }
+        // Read per user, just before sending: the user or the admin may have changed the filter
+        // since handle(), or while an earlier user was being sent to.
+        const filter = this.store.getFilter(username);
+        if (!filter?.enabled) { st.queue = []; st.retry = null; continue; }
         if (this.now() - st.lastSent < USER_INTERVAL_MS) continue;
         st.queue = st.queue.filter(event => matchesFilter(filter, event));
         if (st.retry) st.retry.events = st.retry.events.filter(event => matchesFilter(filter, event));

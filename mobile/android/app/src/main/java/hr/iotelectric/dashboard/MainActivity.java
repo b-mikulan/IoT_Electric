@@ -15,11 +15,15 @@ import com.getcapacitor.BridgeWebViewClient;
 public class MainActivity extends BridgeActivity {
     // A tapped alarm whose page has not opened yet, e.g. because the session had expired
     // and sign-in came first. Opened on the first signed-in page of the saved server.
-    // shortcut: lost if Android recreates the activity during sign-in; the tap then lands on the home page.
+    // Kept across recreation (e.g. Android ended the process during sign-in); the URL
+    // names its server, which onPageFinished checks against the saved one.
+    private static final String PENDING_URL = "pendingAlarmUrl";
     private String pendingUrl;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Before super.onCreate: a launch intent from a tap, handled there, replaces it.
+        if (savedInstanceState != null) pendingUrl = savedInstanceState.getString(PENDING_URL);
         registerPlugin(AppThemePlugin.class);
         super.onCreate(savedInstanceState);
         // Every page, the dashboard included, learns the app's theme before it paints.
@@ -102,6 +106,12 @@ public class MainActivity extends BridgeActivity {
         }
         pendingUrl = url;
         bridge.getWebView().loadUrl(url);
+    }
+
+    @Override
+    public void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(PENDING_URL, pendingUrl);
     }
 
     // WebView writes cookies to disk only periodically; without this a session

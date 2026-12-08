@@ -16,6 +16,7 @@ function setup({ filter = ALL, tokens = ["t1"], results = [] } = {}) {
     filter,
     tokens,
     subscribers: () => (store.filter ? [{ username: "ana", filter: store.filter }] : []),
+    getFilter: () => store.filter ?? { ...ALL, enabled: false },
     origins: {},
     tokensFor: () => store.tokens,
     originFor: (username, token) => (store.tokens.includes(token) ? store.origins[token] ?? "" : null),
@@ -241,4 +242,27 @@ test("each phone's message names the server it registered with", async () => {
   d.handle([raised("a")]);
   await d.flush();
   assert.deepEqual(sent.map(s => [s.token, s.message.origin]), [["t1", "https://a.example"], ["t2", undefined]]);
+});
+
+test("a user who turns notifications off while another user is being sent to gets nothing", async () => {
+  const filters = { ana: ALL, ivo: ALL };
+  const sent = [];
+  const store = {
+    subscribers: () => Object.entries(filters).filter(([, f]) => f.enabled).map(([username, filter]) => ({ username, filter })),
+    getFilter: username => filters[username],
+    tokensFor: username => [`${username}-phone`],
+    originFor: () => "",
+    removeToken() {},
+  };
+  const sender = {
+    async send(token) {
+      sent.push(token);
+      if (token === "ana-phone") filters.ivo = { ...ALL, enabled: false };
+      return { ok: true };
+    },
+  };
+  const d = new PushDispatcher({ store, sender, now: () => 1000000, log: silent });
+  d.handle([raised("a")]);
+  await d.flush();
+  assert.deepEqual(sent, ["ana-phone"]);
 });
