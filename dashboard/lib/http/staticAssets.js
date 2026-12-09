@@ -26,7 +26,8 @@ const vendorFiles = {
 };
 // These pages include shared markup from public/partials (see pageTemplates.js).
 // They are composed on every request, so an HTML edit still shows on reload.
-const composedPages = new Map([["/", "index.html"], ["/index.html", "index.html"], ["/technical.html", "technical.html"]]);
+const composedPages = new Map([["/", "index.html"], ["/index.html", "index.html"], ["/technical.html", "technical.html"],
+  ["/trends.html", "trends.html"], ["/transfer.html", "transfer.html"]]);
 
 function readPartial(name) {
   const file = path.join(partialsDirectory, `${name}.html`);
@@ -73,11 +74,14 @@ function createStaticAssets() {
   router.use((request, response, next) => {
     const name = composedPageFor(request);
     if (!name) return next();
-    const page = composePage(fs.readFileSync(path.join(pagesDirectory, name), "utf8"), readPartial);
-    return response.set("Cache-Control", "public, max-age=0").type("html").send(page);
+    // The sidebar differs by role, so a shared cache must never keep these pages.
+    const session = response.locals.dashboardSession;
+    const flags = new Set(session ? ["signedIn", ...(session.role === "admin" ? ["admin"] : [])] : []);
+    const page = composePage(fs.readFileSync(path.join(pagesDirectory, name), "utf8"), readPartial, flags);
+    return response.set("Cache-Control", "private, max-age=0").type("html").send(page);
   });
   router.use(express.static(pagesDirectory));
   return router;
 }
 
-module.exports = { createStaticAssets };
+module.exports = { createStaticAssets, readPartial };

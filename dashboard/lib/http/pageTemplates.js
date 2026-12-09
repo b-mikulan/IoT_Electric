@@ -1,6 +1,7 @@
 // Server-side composition for dashboard pages that share markup.
 //
 //   {{> name flagA flagB}}   alone on a line: insert partial "name", rendered with those flags
+//                            plus the page flags the server adds (for example the session's role)
 //   {{#flag}} ... {{/flag}}  kept only when the including page lists the flag
 //   {{^flag}} ... {{/flag}}  kept only when it does not
 //   {{! note }}              alone on a line: dropped
@@ -19,11 +20,11 @@ function renderSections(source, flags = new Set()) {
   return keep(source.replace(STANDALONE_NOTE, "").replace(STANDALONE_MARKER, "$1"));
 }
 
-function composePage(source, readPartial) {
+function composePage(source, readPartial, pageFlags = new Set()) {
   const page = source.replace(INCLUDE, (match, name, flagList) => {
     const partial = readPartial(name);
     if (typeof partial !== "string") throw new Error(`Page partial "${name}" does not exist.`);
-    return renderSections(partial, new Set(flagList.split(" ").filter(Boolean)));
+    return renderSections(partial, new Set([...pageFlags, ...flagList.split(" ").filter(Boolean)]));
   });
   // Anything still shaped like a marker is a typo or an unbalanced section;
   // fail instead of sending it to the browser.
