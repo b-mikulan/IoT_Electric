@@ -1,6 +1,6 @@
 {{! Main navigation, composed into every signed-in page by the server: the page sets its own flag
     (devices, technical, trends, transfer, adminPage) and the server adds signedIn, admin and manage
-    (admin, or no sign-in at all). sidebar.js adds collapsing, the drawer, floor shortcuts and the alarm lamp. }}
+    (admin, or no sign-in at all). sidebar.js adds collapsing, the drawer, floor shortcuts and the alarm lamp; mySettings.js runs Moje postavke. }}
 <nav class="app-sidebar" id="app-sidebar" aria-label="Glavna navigacija">
   <div class="sidebar-top">
     <a class="sidebar-brand" href="/" aria-label="IoT Electric"><span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span><span class="sidebar-label">IoT Electric</span></a>
@@ -36,10 +36,7 @@
   </ul>
   {{/manage}}
   <div class="sidebar-footer">
-    <div class="sidebar-theme"></div>
-    {{#devices}}
-    <button id="push-open" class="sidebar-link" type="button" aria-haspopup="dialog" title="Moje obavijesti" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0v6l2 3H4l2-3zM10 21h4" /></svg><span class="sidebar-label">Moje obavijesti</span></button>
-    {{/devices}}
+    <button id="my-settings-open" class="sidebar-link" type="button" aria-haspopup="dialog" title="Moje postavke"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 3-.7 2.3-2 .9L5 5.7 3 9l1.8 1.7v2.6L3 15l2 3.3 2.3-.5 2 .9L10 21h4l.7-2.3 2-.9 2.3.5 2-3.3-1.8-1.7v-2.6L21 9l-2-3.3-2.3.5-2-.9L14 3Z" /><circle cx="12" cy="12" r="3" /></svg><span class="sidebar-label">Moje postavke</span></button>
     {{#signedIn}}
     <div class="sidebar-account">
       <span class="sidebar-avatar" aria-hidden="true">{{#admin}}A{{/admin}}{{^admin}}K{{/admin}}</span>
@@ -49,4 +46,30 @@
     {{/signedIn}}
   </div>
 </nav>
+{{! Outside the nav and the page area, so it works over the open drawer. mySettings.js runs it. }}
+<dialog id="my-settings-dialog" class="discovery-dialog settings-dialog my-settings-dialog" aria-labelledby="my-settings-title">
+  <div class="discovery-shell">
+    <header class="discovery-header">
+      <div><p class="eyebrow">Ovaj preglednik</p><h2 id="my-settings-title">Moje postavke</h2></div>
+      <button class="dialog-close" type="button" data-my-settings-close aria-label="Zatvori moje postavke">×</button>
+    </header>
+    <section id="my-settings-theme-section" class="my-settings-section" aria-labelledby="my-settings-theme-title">
+      <h3 id="my-settings-theme-title">Tema</h3>
+      <div class="my-settings-theme"></div>
+    </section>
+    <section id="my-settings-view-section" class="my-settings-section" aria-labelledby="my-settings-view-title">
+      <h3 id="my-settings-view-title">Prikaz uređaja</h3>
+      <div class="my-settings-views" role="group" aria-labelledby="my-settings-view-title">
+        <button class="my-settings-view" type="button" data-card-view="cards" aria-pressed="false">Kartice</button>
+        <button class="my-settings-view" type="button" data-card-view="tiles" aria-pressed="false">Pločice</button>
+      </div>
+    </section>
+    {{#devices}}
+    <section id="my-settings-push-section" class="my-settings-section" aria-labelledby="my-settings-push-title" hidden>
+      <h3 id="my-settings-push-title">Obavijesti</h3>
+      <button id="push-open" class="btn outlined" type="button" aria-haspopup="dialog" hidden>Moje obavijesti</button>
+    </section>
+    {{/devices}}
+  </div>
+</dialog>
 <div class="sidebar-backdrop" hidden></div>

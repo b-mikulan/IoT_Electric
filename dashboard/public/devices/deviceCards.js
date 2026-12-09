@@ -247,17 +247,6 @@
       announce.textContent = "Simulacija je vraćena na trenutačna očitanja.";
     });
     simulationBadge.hidden = !showModeBadge;
-    const viewSwitch = el("div", "dc-view-switch");
-    viewSwitch.setAttribute("role", "group");
-    viewSwitch.setAttribute("aria-label", "Prikaz uređaja");
-    const viewButtons = [["cards", "Kartice"], ["tiles", "Pločice"]].map(([view, label]) => {
-      const button = el("button", "dc-view-option", label);
-      button.type = "button";
-      button.dataset.view = view;
-      button.addEventListener("click", () => setView(view));
-      viewSwitch.append(button);
-      return button;
-    });
     // In the mobile app the search stays folded behind this button (CSS shows
     // it only there). Closing clears it, so no search stays on unseen.
     const searchToggle = el("button", "dc-search-toggle");
@@ -276,7 +265,7 @@
       search.value = "";
       applyFilter();
     });
-    headerActions.append(viewSwitch, searchToggle, simulationBadge, reset);
+    headerActions.append(searchToggle, simulationBadge, reset);
     const searchTools = el("div", "dc-search-tools");
     const searchField = el("fieldset", "form-field dc-search-field");
     const search = el("input", "dc-search");
@@ -355,16 +344,14 @@
     const sheetKeydown = (event) => { if (event.key === "Escape" && openCard) { event.preventDefault?.(); closeSheet(); } };
     container.addEventListener("keydown", sheetKeydown);
     const pageDocument = globalThis.document;
-    if (typeof pageDocument?.addEventListener === "function") pageDocument.addEventListener("keydown", sheetKeydown);
-    syncViewSwitch();
+    if (typeof pageDocument?.addEventListener === "function") {
+      pageDocument.addEventListener("keydown", sheetKeydown);
+      pageDocument.addEventListener("iot-cardviewchange", cardViewChange);
+    }
     const scrollObserver = typeof IntersectionObserver === "function" ? new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting) && !loadMore.hidden) showMore();
     }, { rootMargin: "0px 0px 500px 0px" }) : null;
     scrollObserver?.observe(loadMore);
-
-    function syncViewSwitch() {
-      for (const button of viewButtons) button.setAttribute("aria-pressed", String(button.dataset.view === (tileView ? "tiles" : "cards")));
-    }
 
     function setView(view) {
       const next = view === "tiles";
@@ -373,8 +360,9 @@
       tileView = next;
       writeCardView(tileView ? "tiles" : "cards");
       container.classList.toggle("dc-view-tiles", tileView);
-      syncViewSwitch();
     }
+    // Moje postavke (shared/mySettings.js) announces a new choice of cards or tiles.
+    function cardViewChange(event) { setView(event.detail?.view); }
 
     // The sheet slides in and out. Without matchMedia (tests) or with reduced
     // motion it opens and closes at once.
@@ -1649,7 +1637,7 @@
         selectedKeys.clear(); selectionMode = false; applyFilter();
         managementStatus.textContent = message; managementStatus.hidden = !message;
       },
-      destroy() { closeSheet({ immediate: true }); if (closingCard) finishClose(closingCard); pageDocument?.removeEventListener?.("keydown", sheetKeydown); destroyed = true; scrollObserver?.disconnect(); drafts.clear(); commands.clear(); refreshes.clear(); cards.clear(); mirrors.clear(); selectedKeys.clear(); devices = []; displayOrder = []; headings.clear(); deviceIndex = null; devicePositions.clear(); devicesByKey.clear(); searchIndex.clear(); container.replaceChildren(); } };
+      destroy() { closeSheet({ immediate: true }); if (closingCard) finishClose(closingCard); pageDocument?.removeEventListener?.("keydown", sheetKeydown); pageDocument?.removeEventListener?.("iot-cardviewchange", cardViewChange); destroyed = true; scrollObserver?.disconnect(); drafts.clear(); commands.clear(); refreshes.clear(); cards.clear(); mirrors.clear(); selectedKeys.clear(); devices = []; displayOrder = []; headings.clear(); deviceIndex = null; devicePositions.clear(); devicesByKey.clear(); searchIndex.clear(); container.replaceChildren(); } };
   }
 
   const api = { create };

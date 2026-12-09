@@ -123,9 +123,10 @@ test("dialogs sit outside the page area the open drawer makes inert", async (t) 
   for (const url of ["/", "/technical.html"]) {
     const html = await (await fetch(base + url)).text();
     const layout = html.indexOf('class="app-layout"');
-    const dialog = html.indexOf("<dialog");
+    // Moje postavke sits with the sidebar (tested on its own); the shared page dialogs follow the layout.
+    const dialog = html.indexOf('<dialog id="discovery-dialog"');
     assert.ok(layout > 0 && dialog > layout, url);
-    // At the first dialog the layout and the page area inside it are both closed again.
+    // At the first shared dialog the layout and the page area inside it are both closed again.
     assert.equal(depth(html, dialog), depth(html, layout) - 1, url);
   }
 });
@@ -167,4 +168,18 @@ test("the pause bar links admins to the admin area and gives the unsigned dashbo
   assert.match(unsigned, /id="pause-bar-settings"[^>]*>Postavke osvježavanja</);
   assert.doesNotMatch(unsigned, /\/admin/);
   assert.equal(renderSections(readPartial("pause-bar"), flags("signedIn")).trim(), "");
+});
+
+test("every page offers Moje postavke once, outside the page area", async (t) => {
+  const base = await serve(t);
+  for (const url of ["/", "/technical.html", "/trends.html", "/transfer.html"]) {
+    const html = await (await fetch(base + url)).text();
+    assert.equal(count(html, 'id="my-settings-open"'), 1, url);
+    assert.equal(count(html, 'id="my-settings-dialog"'), 1, url);
+    assert.equal(html.includes('class="sidebar-theme"'), false, url);
+    assert.equal(html.includes('id="push-open"'), url === "/", url);
+    assert.match(html, /<script src="\/mySettings\.js" defer><\/script>/, url);
+    // The sidebar comes before the page area, which the open drawer makes inert.
+    assert.ok(html.indexOf('id="my-settings-dialog"') < html.indexOf('class="app-main"'), `${url}: the dialog is outside .app-main`);
+  }
 });

@@ -671,7 +671,6 @@ body:has(#pause-bar:not([hidden])) .app-header { border-bottom-color: var(--warn
 .sidebar-floor:hover { color: #fff; background: rgba(255, 255, 255, .07); }
 .sidebar-floor-count { margin-left: auto; color: rgba(255, 255, 255, .72); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .sidebar-footer { display: grid; gap: var(--sp-3); margin-top: auto; padding-top: var(--sp-4); }
-.sidebar-theme:empty { display: none; }
 .sidebar-account { display: flex; align-items: center; gap: 10px; padding-top: var(--sp-3); border-top: 1px solid rgba(255, 255, 255, .14); }
 .sidebar-avatar { display: grid; flex: 0 0 auto; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: #fff; background: rgba(255, 255, 255, .12); font: 600 15px/1 var(--font-din); }
 .sidebar-role { flex: 1 1 auto; min-width: 0; color: #fff; font-size: var(--fs-sm); font-weight: 600; }
@@ -690,7 +689,7 @@ body:has(#pause-bar:not([hidden])) .app-header { border-bottom-color: var(--warn
   :root[data-sidebar="collapsed"]:not([data-app="mobile"]) :is(.sidebar-top, .sidebar-account) { flex-direction: column; }
   :root[data-sidebar="collapsed"]:not([data-app="mobile"]) .sidebar-link { justify-content: center; padding: 0; }
   :root[data-sidebar="collapsed"]:not([data-app="mobile"]) .sidebar-group { padding: var(--sp-3) var(--sp-2); font-size: 0; }
-  :root[data-sidebar="collapsed"]:not([data-app="mobile"]) :is(.sidebar-floors, .sidebar-theme) { display: none; }
+  :root[data-sidebar="collapsed"]:not([data-app="mobile"]) .sidebar-floors { display: none; }
   :root[data-sidebar="collapsed"]:not([data-app="mobile"]) .sidebar-alarm { position: absolute; top: 9px; right: 12px; }
   /* The same chevrons, pointing the other way: the button now widens the sidebar. */
   :root[data-sidebar="collapsed"]:not([data-app="mobile"]) .sidebar-collapse svg { transform: scaleX(-1); }
@@ -1079,21 +1078,17 @@ h1 {
   color: var(--on-action);
   background: var(--action);
 }
-.app-sidebar .theme-switch {
-  border-color: rgba(255, 255, 255, .4);
-  background: transparent;
-}
-.app-sidebar .theme-option {
-  color: rgba(255, 255, 255, .75);
-}
-.app-sidebar .theme-option:is(:hover, :focus) {
-  color: #fff;
-  background: rgba(255, 255, 255, .1);
-}
-.app-sidebar .theme-option[aria-pressed="true"] {
-  color: var(--anthracite);
-  background: #fff;
-}
+
+/* Moje postavke: per-browser choices, in the dialog opened from the sidebar footer. */
+.my-settings-section { display: grid; gap: var(--sp-2); padding-block: var(--sp-3); border-top: 1px solid var(--line-soft); }
+.my-settings-section:first-of-type { border-top: 0; }
+.my-settings-section[hidden] { display: none; }
+.my-settings-section h3 { margin: 0; font-size: var(--fs-sm); font-weight: 600; }
+.my-settings-section > .btn { justify-self: start; }
+.my-settings-views { display: inline-flex; justify-self: start; gap: 2px; padding: 2px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); }
+.my-settings-view { min-height: var(--control-h-sm); padding: 0 var(--sp-3); border: 0; border-radius: 2px; color: var(--muted); background: transparent; font: 600 var(--fs-sm)/1 var(--font-ui); cursor: pointer; }
+.my-settings-view:is(:hover, :focus) { color: var(--action-strong); background: var(--action-tint); }
+.my-settings-view[aria-pressed="true"] { color: var(--on-action); background: var(--action); }
 
 .discovery-open,
 .dashboard-menu-open,

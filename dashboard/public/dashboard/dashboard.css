@@ -9,8 +9,6 @@
 .dashboard-page .dc-search-tools .dc-search::placeholder { color: var(--muted-2); font-size: var(--fs-base); }
 .dashboard-page .dc-search-tools :is(input, select):focus-visible { outline: none; }
 .dashboard-page .dc-header-actions { min-height: 0; }
-.dashboard-page .dc-view-switch { box-sizing: border-box; min-height: calc(var(--mw-input-height) - 0.5 * var(--field-legend-line)); }
-.dashboard-page .dc-view-option { font-size: var(--fs-base); }
 .dashboard-page .dc-simulation-badge { margin: 0; height: 32px; }
 .dashboard-page .dc-management { margin-top: 16px; }
 .dashboard-page :is(.dc-management, .dc-selection-actions) .btn-small { min-height: 38px; height: auto; padding: 9px 14px; line-height: 1.4; }
