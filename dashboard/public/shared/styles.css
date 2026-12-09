@@ -568,12 +568,6 @@ body:has(#pause-bar:not([hidden])) .app-header { border-bottom-color: var(--warn
 .page-header-actions form { margin: 0; }
 .page-header-actions .btn { height: var(--control-h); min-height: var(--control-h); padding-inline: var(--sp-4); white-space: nowrap; }
 
-.page-header .refresh-pause.is-paused {
-  color: var(--warn-ink);
-  background: var(--warn-tint);
-  border-color: var(--warn-line);
-}
-
 /*
   Sidebar (partials/sidebar.html, sidebar.js): the anthracite panel of the
   enclosure beside the light page. Desktop: sticky, can collapse to icons.

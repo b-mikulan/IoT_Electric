@@ -1,10 +1,11 @@
 # Page settings and scoped refresh
 
-**Postavke** opens the shared dashboard settings on the main dashboard, technical
-view, transfer page and trends page. It contains the refresh interval, the scope
-of the read after a command, manual refresh, and advanced read batch size, batch
-delay and response timeout. It also links to rooms/floors, point visibility,
-discovery, transfer, trends and the technical view.
+**Postavke osvježavanja** under **Sustav** in the admin area (`/admin#system`)
+opens the shared refresh settings. Without sign-in there is no admin area, so they
+open from **Uredi raspored** on the device and technical views instead. They
+contain pause and resume, the refresh interval, the scope of the read after a
+command, manual refresh, and advanced read batch size, batch delay and response
+timeout.
 
 Settings are saved in `dashboard.sqlite` on the persistent configuration volume.
 Saved settings take precedence over environment defaults on subsequent starts.
@@ -14,13 +15,16 @@ version-2 backups include polling settings. Older backups and plain
 
 ## Pausing
 
-The **Pauziraj** button pauses the server's automatic value reads for every
-dashboard client, rather than merely freezing one browser's view. It keeps the
+**Pauziraj** (beside the settings in the admin area, and inside them) pauses the
+server's automatic value reads for every dashboard client, rather than merely freezing one browser's view. It keeps the
 last readings visible and labels the connection as paused. A running read is
 allowed to finish its current request; subsequent batches are skipped and the
 incomplete full read is discarded. Manual full/scoped refresh and readback after an
 explicit command remain available. **Nastavi** starts a new full read. Pause is
 temporary and is cleared on service restart; it is not exported in a backup.
+While paused, those who manage the dashboard see an amber bar under the header
+of every page with the sidebar, linking to where polling resumes. The server does not send the pause state to
+regular users, so their pages show no pause indication.
 
 The alarm push watcher is not paused by this button: it keeps reading alarm
 changes so phones still get notifications (see

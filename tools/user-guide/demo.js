@@ -5,14 +5,14 @@
   const initial = JSON.parse($('guide-demo-data').textContent);
   const clone = value => JSON.parse(JSON.stringify(value));
   let data, cards, scenario = 'connected', paused = false, ticks = 0, generation = 0;
-  let lastRead, activeLesson = '', dialogReturnFocus;
+  let lastRead, activeLesson = '', dialogReturnFocus, selecting = false;
   const done = new Set();
   const dialog = $('demo-dialog'), content = $('demo-dialog-content');
   const instructions = {
     filter: 'Upiši AC309 u pretragu ili otvori „Kat i prostorija” i odaberi prostoriju. Obriši pretragu za povratak na sve kartice.',
     controls: 'Na L3307 promijeni svjetlinu ili na AC309 temperaturu tipkama + / −. „Simulirano” je tvoj odabir; glavno očitanje ostaje odvojeno.',
     settings: 'Otvori zupčanik na kartici, promijeni naziv ili glavno očitanje i spremi. Novi prikaz vidiš odmah.',
-    move: 'Klikni „Odaberi uređaje”, označi jednu ili više kartica i odaberi „Premjesti”. ACX01 je primjer uređaja bez prostorije.',
+    move: 'Klikni „Odaberi uređaje” (u dashboardu je pod „Uredi raspored”), označi jednu ili više kartica i odaberi „Premjesti”. ACX01 je primjer uređaja bez prostorije.',
     offline: 'U „Isprobaj stanje” odaberi „Prekid veze”. Pogledaj zadržana očitanja i onemogućene kontrole, pa vrati urednu vezu.',
   };
   function node(tag, text, className) {
@@ -151,6 +151,12 @@
       update(); cards.clearSelection(); closeDialog(); complete('move'); feedback(`Premješteno uređaja: ${devices.length}. Ako je aktivan filter stare prostorije, odaberi „Svi uređaji” da ih ponovno vidiš.`);
     }); room.focus();
   }
+  // The dashboard's "Uredi raspored" bar holds these two tools; the demo keeps them in its toolbar.
+  function showSelecting(active) {
+    selecting = active;
+    $('demo-select').textContent = active ? 'Završi odabir' : 'Odaberi uređaje';
+    $('demo-select').setAttribute('aria-pressed', String(active));
+  }
   function renderTrend() {
     const week = $('demo-period').value === 'week';
     const values = week ? [21.8, 22.3, 23.1, 22.7, 22.2, 21.9, 22.4] : [21.8, 21.6, 21.9, 22.4, 23.1, 23.5, 22.8, 22.4];
@@ -178,7 +184,8 @@
   }
   function reset() {
     generation++; cards?.destroy(); data = clone(initial); scenario = 'connected'; paused = false; ticks = 0; lastRead = new Date().toISOString(); done.clear(); activeLesson = '';
-    cards = IoTDeviceCards.create({ container: $('demo-cards'), onSettings: openSettings, onRooms: openRooms, onMove: openMove, onRefresh: refresh });
+    cards = IoTDeviceCards.create({ container: $('demo-cards'), onSettings: openSettings, onMove: openMove, onRefresh: refresh, onSelectionMode: showSelecting });
+    showSelecting(false);
     $('demo-state').value = scenario; $('demo-period').value = 'day'; $('demo-alarm-filter').value = 'all';
     for (const button of document.querySelectorAll('[data-lesson]')) { delete button.dataset.done; button.setAttribute('aria-pressed', 'false'); }
     $('demo-progress').textContent = '0 / 5 isprobano'; $('demo-instruction').textContent = 'Kreni od bilo koje vježbe ili slobodno istraži kartice.';
@@ -196,6 +203,8 @@
     try { await refresh(); feedback('Demo očitanja su osvježena. Pogledaj temperaturu, osvijetljenost i vrijeme provjere.'); } catch (error) { feedback(error.message, true); } finally { button.disabled = false; }
   });
   $('demo-reset').addEventListener('click', reset);
+  $('demo-rooms').addEventListener('click', openRooms);
+  $('demo-select').addEventListener('click', () => cards.setSelectionMode(!selecting));
   $('demo-period').addEventListener('change', renderTrend); $('demo-alarm-filter').addEventListener('change', renderAlarms);
   for (const button of document.querySelectorAll('[data-lesson]')) button.addEventListener('click', () => chooseLesson(button.dataset.lesson));
   $('demo-cards').addEventListener('input', event => {

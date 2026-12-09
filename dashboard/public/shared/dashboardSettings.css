@@ -31,6 +31,4 @@
   .general-settings-fields { grid-template-columns: 1fr; }
   .general-settings-footer { align-items: stretch; flex-direction: column; }
   .refresh-pause { padding-inline: var(--sp-3); }
-  .page-header :is(.refresh-pause, .general-settings-open) span { display: none; }
-  .page-header :is(.refresh-pause, .general-settings-open) { width: var(--control-h); padding: 0; }
 }
