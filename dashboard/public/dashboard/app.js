@@ -2470,12 +2470,6 @@ async function boot() {
     // The alarm lamp is the main page's only: the technical page shares this file.
     if (config.isAdmin === true && document.body.classList.contains("dashboard-page")) startAlarmChecks();
     const readOnly = config.readOnly === true;
-    if (readOnly) {
-      for (const selector of ["#general-settings-open", "#refresh-pause"]) {
-        const control = document.querySelector(selector);
-        if (control) control.hidden = true;
-      }
-    }
     phase = "initialization";
     deviceDemoMode = config.demoMode === true;
     const deviceContainer = document.querySelector("#device-cards-section");
@@ -2510,16 +2504,10 @@ async function boot() {
     setupVisibilityControls(config.widgets);
     updateEmptyState();
     if (!readOnly) generalSettingsView = globalThis.IoTDashboardSettings?.create({
-      onAction(action) {
-        if (action === "rooms") openRoomsDialog();
-        else if (action === "visibility") visibilityOpen.click();
-        else if (action === "discovery") discoveryOpen.click();
-      },
       onPolling(state) { pollingState = state; showStatus({ state: deviceConnectionStatus }); },
     });
     generalSettingsView?.setSettings({ settings: config.dashboardSettings, persisted: config.settingsPersisted });
     generalSettingsView?.setPolling(config.polling);
-    generalSettingsView?.setCapabilities(config);
     const requestedAction = globalThis.location?.hash?.slice(1);
     if (["rooms", "visibility", "discovery"].includes(requestedAction)) {
       if (requestedAction === "rooms" && deviceSettingsEnabled) openRoomsDialog();

@@ -27,13 +27,9 @@
 .general-settings-message.is-error { color: var(--error); }
 .general-settings-footer { display: flex; align-items: center; justify-content: space-between; gap: 15px; }
 .general-settings-footer .general-hint { margin: 0; }
-nav.general-shortcuts { height: auto; line-height: normal; color: var(--ink); background: transparent; box-shadow: none; margin-top: 24px; border-top: 1px solid var(--border); padding-top: 20px; }
-.general-shortcuts > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
-.general-shortcuts a, .general-shortcuts button { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 11px 12px; min-width: 0; font: inherit; font-size: var(--fs-sm); text-decoration: none; text-align: left; color: var(--action); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); cursor: pointer; }
-.general-shortcuts a:hover, .general-shortcuts button:hover { color: var(--action-strong); background: var(--action-tint); border-color: var(--action-line); }
 @media (max-width: 600px) {
   .general-settings-shell { --settings-padding: 20px; }
-  .general-settings-fields, .general-shortcuts > div { grid-template-columns: 1fr; }
+  .general-settings-fields { grid-template-columns: 1fr; }
   .general-settings-footer { align-items: stretch; flex-direction: column; }
   .refresh-pause { padding-inline: var(--sp-3); }
   .page-header :is(.refresh-pause, .general-settings-open) span { display: none; }

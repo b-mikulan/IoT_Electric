@@ -482,18 +482,23 @@ body {
 }
 
 .app-header:has(.connection-dot.is-online) { border-bottom-color: var(--ok); }
-/* Polling is paused for the whole dashboard, so every page shows it; the pause button carries the state. */
+/* Polling is paused for the whole dashboard, so every page shows it; the pause bar carries the state. */
 .app-header:has(.connection-dot.is-paused),
-body:has(#refresh-pause.is-paused) .app-header { border-bottom-color: var(--warn); }
+body:has(#pause-bar:not([hidden])) .app-header { border-bottom-color: var(--warn); }
+
+/* Under the header while polling is paused (only for those who manage the dashboard). */
+.pause-bar { background: var(--warn-tint); border-bottom: 1px solid var(--warn-line); color: var(--warn-ink); }
+.pause-bar[hidden] { display: none; }
+.pause-bar-inner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); padding-block: var(--sp-2); font-size: var(--fs-sm); }
 :root .app-header:has(.connection-dot.is-offline) { border-bottom-color: var(--alarm); }
 
 /* One content width for the header, page and footer on every page. */
-:is(.page-header-inner, .dashboard-shell, .app-footer).container {
+:is(.page-header-inner, .pause-bar-inner, .dashboard-shell, .app-footer).container {
   width: min(var(--page-max), calc(100% - 48px));
   max-width: var(--page-max);
 }
 @media (max-width: 650px) {
-  :is(.page-header-inner, .dashboard-shell, .app-footer).container { width: calc(100% - 32px); }
+  :is(.page-header-inner, .pause-bar-inner, .dashboard-shell, .app-footer).container { width: calc(100% - 32px); }
 }
 
 /*

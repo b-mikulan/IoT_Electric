@@ -146,3 +146,25 @@ test("every page carries one sidebar with its own page marked current", async (t
     assert.doesNotMatch(html, /class="brand"[^>]*>[\s\S]{0,400}<h1/, `${url} keeps the brand out of the header`);
   }
 });
+
+test("no page outside the admin area carries the refresh settings or pause buttons", async (t) => {
+  const base = await serve(t);
+  for (const url of ["/", "/technical.html", "/trends.html", "/transfer.html"]) {
+    const html = await (await fetch(base + url)).text();
+    assert.equal(html.includes('id="general-settings-open"'), false, url);
+    assert.equal(html.includes('id="refresh-pause"'), false, url);
+    assert.equal(html.includes("general-shortcuts"), false, url);
+    assert.equal(count(html, 'id="pause-bar"'), 1, url);
+  }
+});
+
+test("the pause bar links admins to the admin area and gives the unsigned dashboard its settings", () => {
+  const { readPartial } = require("../lib/http/staticAssets");
+  const admin = renderSections(readPartial("pause-bar"), flags("manage", "admin", "signedIn"));
+  assert.match(admin, /href="\/admin#system"/);
+  assert.doesNotMatch(admin, /pause-bar-settings/);
+  const unsigned = renderSections(readPartial("pause-bar"), flags("manage"));
+  assert.match(unsigned, /id="pause-bar-settings"[^>]*>Postavke osvježavanja</);
+  assert.doesNotMatch(unsigned, /\/admin/);
+  assert.equal(renderSections(readPartial("pause-bar"), flags("signedIn")).trim(), "");
+});

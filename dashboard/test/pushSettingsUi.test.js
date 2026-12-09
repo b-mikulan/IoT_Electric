@@ -181,7 +181,7 @@ function adminSystem(respond) {
     document: { getElementById: node, createElement: tag => new Element(tag), addEventListener: noop, dispatchEvent: noop, hidden: false },
     window: { addEventListener: noop, location: {} }, CustomEvent: class {}, EventSource: class { addEventListener() {} close() {} },
     setInterval: () => 0, clearInterval: noop, Date, Map, Promise, Number,
-    IoTDashboardSettings: { create: () => ({ setSettings: noop, setPolling: noop, setCapabilities: noop }) },
+    IoTDashboardSettings: { create: () => ({ setSettings: noop, setPolling: noop, open: noop }) },
     IoTAdmin: { request: async (url, body) => { requests.push({ url, body }); return respond(url); } },
   });
   vm.runInContext(fs.readFileSync(path.join(publicDirectory, "admin/adminSystem.js"), "utf8"), context);
