@@ -13,7 +13,7 @@ const materializeDirectory = path.dirname(
 // Keep browser URLs independent of the source folders.
 const assetsByFolder = {
   admin: ["admin.css", "adminApi.js", "adminUsers.js", "adminSystem.js", "adminOrganization.js", "adminCatalog.js"],
-  dashboard: ["app.js", "dashboard.css"],
+  dashboard: ["app.js", "dashboard.css", "editMode.js"],
   devices: ["deviceCards.css", "deviceCards.js", "deviceModel.js", "widgetGrouping.js"],
   shared: ["dashboardSettings.css", "dashboardSettings.js", "dashboardTheme.css", "favicon.svg", "mySettings.js", "pushSettings.js", "sidebar.js", "styles.css", "theme.js"],
   transfer: ["transfer.css", "transfer.js"],

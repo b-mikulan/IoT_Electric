@@ -42,33 +42,13 @@
             <div id="demo-badge" class="demo-badge" hidden><span>Demo<span class="demo-badge-more"> podaci · simulacija upravljanja</span></span></div>
           </div>
           <div class="intro-actions page-header-actions">
-            <button
-              id="visibility-open"
-              class="dashboard-menu-open general-settings-shortcut"
-              type="button"
-              title="Uredi prikaz dashboarda"
-              aria-label="Uredi prikaz dashboarda"
-              hidden
-            >
-              <span aria-hidden="true"></span>
-              <span aria-hidden="true"></span>
-              <span aria-hidden="true"></span>
-            </button>
-            <button
-              id="discovery-open"
-              class="discovery-open general-settings-shortcut"
-              type="button"
-              title="Pronađi nove objekte"
-              aria-label="Pronađi nove objekte"
-              hidden
-            >
-              <span class="discovery-icon" aria-hidden="true">↻</span>
-            </button>
+            {{> edit-toggle}}
           </div>
         </div>
       </div>
     </header>
     {{> pause-bar}}
+    {{> edit-bar}}
 
     <main class="container dashboard-shell">
       <div id="error-banner" class="error-banner" role="alert" hidden>
@@ -177,6 +157,7 @@
     <script src="/widgetGrouping.js" defer></script>
     <script src="/deviceModel.js" defer></script>
     <script src="/dashboardSettings.js" defer></script>
+    <script src="/editMode.js" defer></script>
     <script src="/app.js" defer></script>
   </body>
 </html>

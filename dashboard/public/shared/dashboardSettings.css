@@ -1,7 +1,6 @@
 .refresh-pause .resume-icon { display: none; }
 .refresh-pause.is-paused .pause-icon { display: none; }
 .refresh-pause.is-paused .resume-icon { display: block; }
-.general-settings-shortcut { display: none !important; }
 .connection-dot.is-paused { background: #F2B33D; }
 .refresh-pause:disabled { cursor: wait; }
 .general-settings-dialog { width: min(700px, calc(100vw - 32px)); padding: 0; max-height: calc(100dvh - 48px); }

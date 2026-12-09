@@ -178,7 +178,7 @@
   }
 
   // showModeBadge: false when the page header already shows the control mode.
-  function create({ container, onWrite, onSettings, onRooms, onMove, onRefresh, onFloors, readOnly = false, controlDeviceKeys = new Set(), showModeBadge = true }) {
+  function create({ container, onWrite, onSettings, onSelectionMode, onMove, onRefresh, onFloors, readOnly = false, controlDeviceKeys = new Set(), showModeBadge = true }) {
     const canControl = device => !readOnly || controlDeviceKeys.has(device.key);
     if (!container || typeof container.append !== "function") throw new TypeError("Device cards need a DOM container.");
     const cards = new Map();
@@ -279,20 +279,16 @@
     searchLabel.setAttribute("for", search.id);
     searchField.append(el("legend", "", "Pretraži uređaje"), search, searchLabel);
     searchTools.append(searchField, headerActions);
-    const management = el("div", "dc-management");
-    const manageRooms = el("button", "btn-small outlined dc-manage-rooms", "Prostorije");
-    manageRooms.type = "button";
-    manageRooms.addEventListener("click", () => { if (roomEditingEnabled && typeof onRooms === "function") onRooms(); });
-    const selectDevices = el("button", "btn-small outlined dc-select-devices", "Odaberi uređaje");
-    selectDevices.type = "button";
-    selectDevices.addEventListener("click", () => {
-      if (!roomEditingEnabled) return;
-      selectionMode = !selectionMode;
+    // Selection is switched by "Uredi raspored" (dashboard/editMode.js) through setSelectionMode.
+    let reportedSelection = false;
+    function setSelectionMode(on) {
+      const next = on === true && roomEditingEnabled && typeof onMove === "function";
+      if (destroyed || next === selectionMode) return;
+      selectionMode = next;
       if (!selectionMode) selectedKeys.clear();
       managementStatus.hidden = true;
       applyFilter();
-    });
-    management.append(manageRooms, selectDevices);
+    }
     const selectionActions = el("div", "dc-selection-actions");
     const selectionCount = el("span", "dc-selection-count");
     const selectShown = el("button", "btn-small outlined dc-select-shown", "Odaberi sve rezultate");
@@ -339,7 +335,7 @@
     const announce = el("div", "dc-sr-only");
     announce.setAttribute("role", "status");
     announce.setAttribute("aria-live", "polite");
-    container.replaceChildren(searchTools, management, selectionActions, managementStatus, scopeStatus, summary, readWarning, grid, loadMore, empty, sheetBackdrop, announce);
+    container.replaceChildren(searchTools, selectionActions, managementStatus, scopeStatus, summary, readWarning, grid, loadMore, empty, sheetBackdrop, announce);
     // Esc closes the sheet wherever focus is, e.g. after a drag left it on the page.
     const sheetKeydown = (event) => { if (event.key === "Escape" && openCard) { event.preventDefault?.(); closeSheet(); } };
     container.addEventListener("keydown", sheetKeydown);
@@ -804,11 +800,7 @@
       emptyDescription.textContent = devices.length ? "Promijeni pretragu." : "Dodaj vrijednosti uređaja u postojeći prikaz. Njihove prepoznate funkcije pojavit će se zajedno ovdje.";
       empty.hidden = count !== 0;
       grid.hidden = count === 0;
-      management.hidden = !roomEditingEnabled;
-      manageRooms.hidden = !roomEditingEnabled || typeof onRooms !== "function";
-      selectDevices.hidden = !roomEditingEnabled || typeof onMove !== "function";
-      selectDevices.textContent = selectionMode ? "Gotovo" : "Odaberi uređaje";
-      selectDevices.setAttribute("aria-pressed", String(selectionMode));
+      if (selectionMode !== reportedSelection) { reportedSelection = selectionMode; onSelectionMode?.(selectionMode); }
       selectionActions.hidden = !selectionMode || !roomEditingEnabled;
       selectionCount.textContent = `Odabrano: ${selectedKeys.size}`;
       clearSelected.disabled = selectedKeys.size === 0;
@@ -1632,7 +1624,7 @@
     }
 
     update();
-    return { update, updateValues, jumpToFloor, getDevices() { return devices.slice(); },
+    return { update, updateValues, jumpToFloor, setSelectionMode, getDevices() { return devices.slice(); },
       clearSelection(message = "") {
         selectedKeys.clear(); selectionMode = false; applyFilter();
         managementStatus.textContent = message; managementStatus.hidden = !message;

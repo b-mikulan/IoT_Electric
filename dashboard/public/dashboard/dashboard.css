@@ -10,10 +10,8 @@
 .dashboard-page .dc-search-tools :is(input, select):focus-visible { outline: none; }
 .dashboard-page .dc-header-actions { min-height: 0; }
 .dashboard-page .dc-simulation-badge { margin: 0; height: 32px; }
-.dashboard-page .dc-management { margin-top: 16px; }
-.dashboard-page :is(.dc-management, .dc-selection-actions) .btn-small { min-height: 38px; height: auto; padding: 9px 14px; line-height: 1.4; }
+.dashboard-page .dc-selection-actions .btn-small { min-height: 38px; height: auto; padding: 9px 14px; line-height: 1.4; }
 .dashboard-page .dc-selection-actions { gap: 10px; padding: 14px; border: 1px solid var(--action-line); }
-.dashboard-page .dc-select-devices[aria-pressed="true"] { background: var(--action-tint); color: var(--action-strong); border-color: var(--action); }
 .dashboard-page .dc-card.card-panel { margin: 0; padding: var(--sp-5) 22px 22px; border-radius: var(--r-md); }
 .dashboard-page .dc-card-title { font-size: var(--fs-md); }
 .dashboard-page .dc-card-body { gap: 15px; }

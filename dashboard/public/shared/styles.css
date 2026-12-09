@@ -489,16 +489,22 @@ body:has(#pause-bar:not([hidden])) .app-header { border-bottom-color: var(--warn
 /* Under the header while polling is paused (only for those who manage the dashboard). */
 .pause-bar { background: var(--warn-tint); border-bottom: 1px solid var(--warn-line); color: var(--warn-ink); }
 .pause-bar[hidden] { display: none; }
+/* "Uredi raspored": the admin tools of the page, under the header while edit mode is on. */
+.edit-bar { background: var(--surface); border-bottom: 1px solid var(--line); }
+.edit-bar[hidden] { display: none; }
+.edit-bar-inner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding-block: var(--sp-3); }
+.edit-bar-inner .btn-small[hidden] { display: none; }
+:is(#layout-edit, #edit-select)[aria-pressed="true"] { color: var(--action-strong); background: var(--action-tint); border-color: var(--action); }
 .pause-bar-inner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); padding-block: var(--sp-2); font-size: var(--fs-sm); }
 :root .app-header:has(.connection-dot.is-offline) { border-bottom-color: var(--alarm); }
 
 /* One content width for the header, page and footer on every page. */
-:is(.page-header-inner, .pause-bar-inner, .dashboard-shell, .app-footer).container {
+:is(.page-header-inner, .pause-bar-inner, .edit-bar-inner, .dashboard-shell, .app-footer).container {
   width: min(var(--page-max), calc(100% - 48px));
   max-width: var(--page-max);
 }
 @media (max-width: 650px) {
-  :is(.page-header-inner, .pause-bar-inner, .dashboard-shell, .app-footer).container { width: calc(100% - 32px); }
+  :is(.page-header-inner, .pause-bar-inner, .edit-bar-inner, .dashboard-shell, .app-footer).container { width: calc(100% - 32px); }
 }
 
 /*
@@ -1090,8 +1096,6 @@ h1 {
 .my-settings-view:is(:hover, :focus) { color: var(--action-strong); background: var(--action-tint); }
 .my-settings-view[aria-pressed="true"] { color: var(--on-action); background: var(--action); }
 
-.discovery-open,
-.dashboard-menu-open,
 .dialog-close {
   display: grid;
   place-items: center;
@@ -1099,40 +1103,6 @@ h1 {
   border: 0;
   cursor: pointer;
 }
-
-.discovery-open,
-.dashboard-menu-open {
-  width: var(--control-h);
-  height: var(--control-h);
-  flex: 0 0 var(--control-h);
-  color: var(--on-action);
-  background: var(--action);
-  border-radius: var(--r-sm);
-  box-shadow: none;
-  font-size: var(--fs-xl);
-  transition: background-color 120ms ease;
-}
-
-.dashboard-menu-open {
-  grid-template-rows: repeat(3, 2px);
-  align-content: center;
-  gap: 4px;
-}
-
-.dashboard-menu-open span {
-  width: 18px;
-  height: 2px;
-  background: currentColor;
-  border-radius: 999px;
-}
-
-.discovery-open:hover,
-.discovery-open:focus-visible,
-.dashboard-menu-open:hover,
-.dashboard-menu-open:focus-visible {
-  background: var(--brand-dark);
-}
-
 
 .raw-widgets-panel {
   margin: 32px 0 24px;

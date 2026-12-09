@@ -183,3 +183,23 @@ test("every page offers Moje postavke once, outside the page area", async (t) =>
     assert.ok(html.indexOf('id="my-settings-dialog"') < html.indexOf('class="app-main"'), `${url}: the dialog is outside .app-main`);
   }
 });
+
+test("edit mode markup reaches only those who manage, with page-specific tools", async (t) => {
+  const { readPartial } = require("../lib/http/staticAssets");
+  const has = (html, id) => html.includes(`id="${id}"`);
+  const devicesAdmin = renderSections(readPartial("edit-bar"), flags("devices", "manage", "admin", "signedIn"));
+  for (const id of ["edit-rooms", "edit-select", "edit-visibility", "edit-discovery"]) assert.ok(has(devicesAdmin, id), id);
+  assert.equal(has(devicesAdmin, "edit-settings"), false);
+  const technical = renderSections(readPartial("edit-bar"), flags("manage", "admin", "signedIn"));
+  assert.equal(has(technical, "edit-rooms") || has(technical, "edit-select"), false);
+  assert.ok(has(renderSections(readPartial("edit-bar"), flags("manage")), "edit-settings"));
+  for (const name of ["edit-bar", "edit-toggle"]) assert.equal(renderSections(readPartial(name), flags("signedIn", "devices")).trim(), "", name);
+  const base = await serve(t);
+  for (const url of ["/", "/technical.html"]) {
+    const html = await (await fetch(base + url)).text();
+    assert.equal(count(html, 'id="layout-edit"'), 1, url);
+    assert.equal(count(html, 'id="edit-bar"'), 1, url);
+    assert.equal(html.includes('id="visibility-open"') || html.includes('id="discovery-open"'), false, url);
+    assert.match(html, /<script src="\/editMode\.js" defer><\/script>\s*<script src="\/app\.js" defer><\/script>/, url);
+  }
+});

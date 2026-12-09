@@ -28,8 +28,8 @@
 .floor-management .room-input-row { align-items: end; }
 .floor-management input { box-sizing: border-box; margin-bottom: 0; height: var(--control-h, 40px); }
 .floor-registry-list { margin-top: 14px !important; max-height: 180px !important; }
-.dc-management, .dc-selection-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 14px; }
-.dc-management button, .dc-selection-actions button { border: 1px solid var(--line-strong, #858F92); border-radius: var(--r-sm, 4px); background: var(--surface, #FFFFFF); color: var(--ink-2, #3E474C); padding: 9px 12px; font: inherit; font-size: var(--fs-xs, .75rem); cursor: pointer; }
+.dc-selection-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 14px; }
+.dc-selection-actions button { border: 1px solid var(--line-strong, #858F92); border-radius: var(--r-sm, 4px); background: var(--surface, #FFFFFF); color: var(--ink-2, #3E474C); padding: 9px 12px; font: inherit; font-size: var(--fs-xs, .75rem); cursor: pointer; }
 .dc-selection-actions { padding: 12px; border-radius: var(--r-md, 8px); background: var(--surface, #FFFFFF); }
 .dc-selection-count { font-size: var(--fs-xs, .75rem); font-weight: 600; color: var(--ink-2, #3E474C); }
 .dc-selection-actions .dc-move-selection { background: var(--action, #1C5D99); color: var(--on-action, #FFFFFF); border-color: var(--action, #1C5D99); }
@@ -39,7 +39,7 @@
 .device-cards-section .dc-card-selection > span::before, .device-cards-section .dc-card-selection > span::after { display: none; }
 .device-cards-section input.dc-device-checkbox { position: static; opacity: 1; pointer-events: auto; width: 17px; height: 17px; margin: 0; accent-color: var(--action, #1C5D99); }
 .dc-card.dc-card-selected { border-color: var(--action, #1C5D99); box-shadow: 0 0 0 2px var(--focus-ring, rgba(28, 93, 153, .25)); }
-.dc-management[hidden], .dc-selection-actions[hidden], .dc-card-selection[hidden] { display: none; }
+.dc-selection-actions[hidden], .dc-card-selection[hidden] { display: none; }
 .room-create-form { margin-top: 20px; }
 #rooms-status:empty { display: none; }
 .room-field-label { display: block; margin-bottom: 6px; font-size: var(--fs-xs, .75rem); font-weight: 600; color: var(--muted); }

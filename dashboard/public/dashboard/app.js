@@ -21,7 +21,6 @@ const writeValue = document.querySelector("#write-value");
 const writeValueLabel = document.querySelector("#write-value-label");
 const writeSubmit = document.querySelector("#write-submit");
 const writeStatus = document.querySelector("#write-status");
-const discoveryOpen = document.querySelector("#discovery-open");
 const discoveryDialog = document.querySelector("#discovery-dialog");
 const discoveryClose = document.querySelector("#discovery-close");
 const discoveryForm = document.querySelector("#discovery-form");
@@ -35,7 +34,6 @@ const discoveryAutoStatus = document.querySelector("#discovery-auto-status");
 const discoveryTree = document.querySelector("#discovery-tree");
 const treeValuesById = new Map();
 const discoveryItemTemplate = document.querySelector("#discovery-item-template");
-const visibilityOpen = document.querySelector("#visibility-open");
 const visibilityDialog = document.querySelector("#visibility-dialog");
 const visibilityClose = document.querySelector("#visibility-close");
 const visibilityList = document.querySelector("#visibility-list");
@@ -140,6 +138,9 @@ let moveBusy = false;
 let moveKeys = [];
 let deviceCardsRefreshPending = false;
 let generalSettingsView = null;
+let editMode = null;
+let selectionActive = false;
+let discoveryAllowed = false;
 let pollingState = { paused: false, active: false };
 let deviceCardsFullRefresh = true;
 const devicePointUpdates = new Set();
@@ -246,6 +247,7 @@ async function refreshSavedDeviceSettings() {
     if (!response.ok || !Array.isArray(payload.devices)) throw new Error(payload.error || "Postavke kartica nisu dostupne.");
     if (request !== deviceSettingsRequest) return;
     deviceSettingsEnabled = payload.enabled === true;
+    editMode?.refresh();
     applyDeviceSettings(payload.devices, payload.rooms, payload.roomRules, payload.floors, payload.roomDetails);
   } catch {
     if (request !== deviceSettingsRequest) return;
@@ -1180,10 +1182,10 @@ async function startAutomaticDiscovery(containerId = "") {
 
 discoveryAuto.addEventListener("click", () => startAutomaticDiscovery());
 
-discoveryOpen.addEventListener("click", () => {
+function openDiscoveryDialog() {
   discoveryDialog.showModal();
   requestAnimationFrame(() => discoveryQuery.focus());
-});
+}
 
 discoveryClose.addEventListener("click", () => discoveryDialog.close());
 discoveryDialog.addEventListener("click", (event) => {
@@ -1194,7 +1196,7 @@ discoveryForm.addEventListener("submit", (event) => {
   void searchObjects();
 });
 
-visibilityOpen.addEventListener("click", () => {
+function openVisibilityDialog() {
   showVisibilityStatus("");
   if (!widgetClearBusy) {
     widgetsClearConfirmation.hidden = true;
@@ -1203,7 +1205,7 @@ visibilityOpen.addEventListener("click", () => {
   updateClearButton();
   visibilityDialog.showModal();
   setupVisibilityControls([...configById.values()]);
-});
+}
 
 visibilityDialog.addEventListener("close", () => {
   visibilityList.replaceChildren();
@@ -1291,18 +1293,35 @@ function openGroupClearDialog(name) {
   groupClearCancel.focus();
 }
 
-// shortcut: hidden buttons act as triggers for the settings dialog's actions; replace with direct calls when phase 2 moves those tools to the admin area.
-// Their dialogs hand focus back to the visible entry instead: Postavke, or the device search for read-only views.
-function focusSettingsEntry() {
-  const settings = document.querySelector("#general-settings-open");
-  (settings && !settings.hidden ? settings : document.querySelector("#device-search"))?.focus();
+// Dialogs opened from "Uredi raspored" hand focus back to the tool that opened
+// them, else to "Uredi raspored", else (read-only views) to the device search.
+// "Uredi raspored" (editMode.js): the tools this page and installation offer.
+function setupEditMode(readOnly) {
+  const toggle = document.querySelector("#layout-edit");
+  const bar = document.querySelector("#edit-bar");
+  if (readOnly || !toggle || !bar || !globalThis.IoTEditMode) return null;
+  const cardsMove = () => deviceSettingsEnabled && Boolean(deviceCardView);
+  const tools = [
+    ["#edit-rooms", cardsMove, openRoomsDialog],
+    ["#edit-select", cardsMove, () => deviceCardView?.setSelectionMode(!selectionActive)],
+    ["#edit-visibility", () => widgetEditingEnabled, openVisibilityDialog],
+    ["#edit-discovery", () => discoveryAllowed, openDiscoveryDialog],
+    ["#edit-settings", () => Boolean(generalSettingsView), () => generalSettingsView?.open()],
+  ].map(([selector, available, open]) => ({ button: document.querySelector(selector), available, open })).filter((tool) => tool.button);
+  const mode = globalThis.IoTEditMode.create({ toggle, bar, tools, onEnd: () => deviceCardView?.setSelectionMode(false) });
+  mode.refresh();
+  return mode;
+}
+
+function focusEditEntry() {
+  (editMode?.focusTarget() || document.querySelector("#device-search"))?.focus();
 }
 
 function closeGroupClearDialog() {
   if (widgetClearBusy) return;
   groupClearDialog.close();
   if (visibilityDialog.open) widgetsGroupSelect.focus();
-  else focusSettingsEntry();
+  else focusEditEntry();
 }
 
 widgetsGroupSelect.addEventListener("change", updateClearButton);
@@ -1342,7 +1361,7 @@ groupClearConfirm.addEventListener("click", async () => {
     setWidgetClearBusy(false);
     if (removed) {
       if (visibilityDialog.open) widgetsGroupSelect.focus();
-      else focusSettingsEntry();
+      else focusEditEntry();
     }
   }
 });
@@ -1350,7 +1369,7 @@ groupClearConfirm.addEventListener("click", async () => {
 function focusGroupControl(name) {
   if (visibilityDialog.open) widgetsGroupSelect.focus();
   else if (groupsByName.has(name)) groupsByName.get(name).rename.focus();
-  else focusSettingsEntry();
+  else focusEditEntry();
 }
 
 function openGroupRenameDialog(name) {
@@ -2480,8 +2499,14 @@ async function boot() {
       controlDeviceKeys,
       onWrite: !readOnly || controlDeviceKeys.size ? writeDeviceCommand : undefined,
       onSettings: openDeviceCardSettingsDialog,
-      onRooms: openRoomsDialog,
       onMove: openBulkRoomDialog,
+      onSelectionMode(active) {
+        selectionActive = active;
+        const select = document.querySelector("#edit-select");
+        if (!select) return;
+        select.textContent = active ? "Završi odabir" : "Odaberi uređaje";
+        select.setAttribute("aria-pressed", String(active));
+      },
       onRefresh: readOnly && deviceDemoMode ? undefined : refreshDeviceScope,
       onFloors: (floors) => globalThis.IoTSidebar?.setFloors(floors, (key) => deviceCardView?.jumpToFloor(key)),
       showModeBadge: false,
@@ -2508,11 +2533,13 @@ async function boot() {
     });
     generalSettingsView?.setSettings({ settings: config.dashboardSettings, persisted: config.settingsPersisted });
     generalSettingsView?.setPolling(config.polling);
+    discoveryAllowed = config.discoveryEnabled === true;
+    editMode = setupEditMode(readOnly);
     const requestedAction = globalThis.location?.hash?.slice(1);
     if (["rooms", "visibility", "discovery"].includes(requestedAction)) {
       if (requestedAction === "rooms" && deviceSettingsEnabled) openRoomsDialog();
-      else if (requestedAction === "visibility" && widgetEditingEnabled) visibilityOpen.click();
-      else if (requestedAction === "discovery" && config.discoveryEnabled) discoveryOpen.click();
+      else if (requestedAction === "visibility" && widgetEditingEnabled) openVisibilityDialog();
+      else if (requestedAction === "discovery" && discoveryAllowed) openDiscoveryDialog();
     }
     void refreshDeviceMetadata();
 

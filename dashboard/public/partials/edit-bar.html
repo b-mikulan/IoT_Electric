@@ -1,0 +1,17 @@
+{{! The tools "Uredi raspored" opens. Rooms and selection need the device cards (devices flag); without
+    sign-in there is no admin area, so the refresh settings are offered here too. }}
+{{#manage}}
+<div id="edit-bar" class="edit-bar" role="toolbar" aria-label="Uređivanje rasporeda" hidden>
+  <div class="container edit-bar-inner">
+    {{#devices}}
+    <button id="edit-rooms" class="btn-small outlined" type="button" aria-haspopup="dialog" hidden>Prostorije</button>
+    <button id="edit-select" class="btn-small outlined" type="button" aria-pressed="false" hidden>Odaberi uređaje</button>
+    {{/devices}}
+    <button id="edit-visibility" class="btn-small outlined" type="button" aria-haspopup="dialog" hidden>Vidljivost pointova</button>
+    <button id="edit-discovery" class="btn-small outlined" type="button" aria-haspopup="dialog" hidden>Dodaj pointove</button>
+    {{^admin}}
+    <button id="edit-settings" class="btn-small outlined" type="button" aria-haspopup="dialog" hidden>Postavke osvježavanja</button>
+    {{/admin}}
+  </div>
+</div>
+{{/manage}}
