@@ -37,6 +37,12 @@ test("an include line is replaced by the partial rendered with the flags it list
   assert.equal(composePage("<main></main>\n    {{> dialogs}}\n<footer></footer>\n", read), '<main></main>\n<dialog class="classic"></dialog>\n<footer></footer>\n');
 });
 
+test("page flags reach every included partial alongside the include's own flags", () => {
+  const read = () => "{{#admin}}A{{/admin}}{{#devices}}D{{/devices}}\n";
+  assert.equal(composePage("{{> sidebar devices}}\n", read, new Set(["admin"])), "AD\n");
+  assert.equal(composePage("{{> sidebar devices}}\n", read), "D\n");
+});
+
 test("a page that includes a missing partial is rejected", () => {
   assert.throws(() => composePage("{{> dialogs}}\n", () => undefined), /dialogs/);
 });
@@ -72,7 +78,7 @@ test("both dashboard pages are served with each shared dialog once and no templa
   for (const url of ["/", "/index.html", "/technical.html"]) {
     const response = await fetch(base + url);
     assert.equal(response.status, 200, url);
-    assert.equal(response.headers.get("cache-control"), "public, max-age=0", url);
+    assert.equal(response.headers.get("cache-control"), "private, max-age=0", url);
     const html = await response.text();
     for (const id of sharedIds) assert.equal(count(html, `id="${id}"`), 1, `${url} ${id}`);
     assert.equal(html.includes("{{"), false, url);
@@ -99,4 +105,44 @@ test("shared dialogs keep the styling of the page that includes them", async (t)
   // Materialize keeps .collapsible-body closed unless dashboardTheme.css,
   // which the technical page does not load, overrides it.
   assert.doesNotMatch(technical, /collapsible-body/);
+});
+
+test("composed pages are private to the session that asked for them", async (t) => {
+  const base = await serve(t);
+  for (const url of ["/", "/technical.html", "/trends.html", "/transfer.html"]) {
+    const response = await fetch(base + url);
+    assert.equal(response.status, 200, url);
+    assert.equal(response.headers.get("cache-control"), "private, max-age=0", url);
+    assert.equal((await response.text()).includes("{{"), false, url);
+  }
+});
+
+test("dialogs sit outside the page area the open drawer makes inert", async (t) => {
+  const base = await serve(t);
+  const depth = (html, end) => count(html.slice(0, end), "<div") - count(html.slice(0, end), "</div>");
+  for (const url of ["/", "/technical.html"]) {
+    const html = await (await fetch(base + url)).text();
+    const layout = html.indexOf('class="app-layout"');
+    const dialog = html.indexOf("<dialog");
+    assert.ok(layout > 0 && dialog > layout, url);
+    // At the first dialog the layout and the page area inside it are both closed again.
+    assert.equal(depth(html, dialog), depth(html, layout) - 1, url);
+  }
+});
+
+test("every page carries one sidebar with its own page marked current", async (t) => {
+  const base = await serve(t);
+  for (const url of ["/", "/technical.html", "/trends.html", "/transfer.html"]) {
+    const html = await (await fetch(base + url)).text();
+    const own = url === "/" ? "/" : url;
+    assert.equal(count(html, 'id="app-sidebar"'), 1, url);
+    assert.equal(count(html, 'id="sidebar-open"'), 1, url);
+    assert.equal(count(html, 'aria-current="page"'), 1, url);
+    assert.match(html, new RegExp(`<a [^>]*href="${own}"[^>]*aria-current="page"`), url);
+    assert.equal(html.includes('id="sidebar-floors"'), url === "/", url);
+    // Without sign-in there is no admin page, but transferring settings still works.
+    assert.doesNotMatch(html, /href="\/admin/, url);
+    assert.match(html, /href="\/transfer\.html"/, url);
+    assert.doesNotMatch(html, /class="brand"[^>]*>[\s\S]{0,400}<h1/, `${url} keeps the brand out of the header`);
+  }
 });

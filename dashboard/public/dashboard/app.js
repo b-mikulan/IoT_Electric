@@ -278,18 +278,17 @@ function scheduleDeviceMetadataRefresh() {
 // shortcut: every open admin tab reads the alarm list every 5 minutes; move to a shared server cache if many admins keep the page open.
 const ALARM_CHECK_MS = 5 * 60_000;
 async function checkAlarms() {
-  const indicator = document.querySelector("#alarm-indicator");
-  if (!indicator || document.hidden) return;
+  const sidebar = globalThis.IoTSidebar;
+  if (!sidebar || document.hidden) return;
   try {
     const response = await fetch("/api/alarms/query", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok || !Array.isArray(payload.rows)) throw new Error("Alarm list unavailable.");
     const count = payload.rows.length;
-    indicator.hidden = count === 0;
-    document.querySelector("#alarm-indicator-text").textContent = `Alarmi: ${count}${payload.moreDataAvailable === true ? "+" : ""}`;
+    sidebar.setAlarm(count ? `${count}${payload.moreDataAvailable === true ? "+" : ""}` : null);
   } catch {
     // The lamp only reports a known count; the alarm page shows read errors.
-    indicator.hidden = true;
+    sidebar.setAlarm(null);
   }
 }
 
@@ -1292,11 +1291,18 @@ function openGroupClearDialog(name) {
   groupClearCancel.focus();
 }
 
+// shortcut: hidden buttons act as triggers for the settings dialog's actions; replace with direct calls when phase 2 moves those tools to the admin area.
+// Their dialogs hand focus back to the visible entry instead: Postavke, or the device search for read-only views.
+function focusSettingsEntry() {
+  const settings = document.querySelector("#general-settings-open");
+  (settings && !settings.hidden ? settings : document.querySelector("#device-search"))?.focus();
+}
+
 function closeGroupClearDialog() {
   if (widgetClearBusy) return;
   groupClearDialog.close();
   if (visibilityDialog.open) widgetsGroupSelect.focus();
-  else visibilityOpen.focus();
+  else focusSettingsEntry();
 }
 
 widgetsGroupSelect.addEventListener("change", updateClearButton);
@@ -1336,7 +1342,7 @@ groupClearConfirm.addEventListener("click", async () => {
     setWidgetClearBusy(false);
     if (removed) {
       if (visibilityDialog.open) widgetsGroupSelect.focus();
-      else visibilityOpen.focus();
+      else focusSettingsEntry();
     }
   }
 });
@@ -1344,7 +1350,7 @@ groupClearConfirm.addEventListener("click", async () => {
 function focusGroupControl(name) {
   if (visibilityDialog.open) widgetsGroupSelect.focus();
   else if (groupsByName.has(name)) groupsByName.get(name).rename.focus();
-  else visibilityOpen.focus();
+  else focusSettingsEntry();
 }
 
 function openGroupRenameDialog(name) {
@@ -2461,9 +2467,8 @@ async function boot() {
     if (!response.ok) throw new Error(`Konfiguracija nije dostupna (HTTP ${response.status}).`);
 
     const config = await response.json();
-    const adminLink = document.querySelector("#admin-link");
-    if (adminLink) adminLink.hidden = config.isAdmin !== true;
-    if (config.isAdmin === true) startAlarmChecks();
+    // The alarm lamp is the main page's only: the technical page shares this file.
+    if (config.isAdmin === true && document.body.classList.contains("dashboard-page")) startAlarmChecks();
     const readOnly = config.readOnly === true;
     if (readOnly) {
       for (const selector of ["#general-settings-open", "#refresh-pause"]) {
@@ -2484,6 +2489,7 @@ async function boot() {
       onRooms: openRoomsDialog,
       onMove: openBulkRoomDialog,
       onRefresh: readOnly && deviceDemoMode ? undefined : refreshDeviceScope,
+      onFloors: (floors) => globalThis.IoTSidebar?.setFloors(floors, (key) => deviceCardView?.jumpToFloor(key)),
       showModeBadge: false,
     });
     demoBadge.hidden = !config.demoMode;
@@ -2495,8 +2501,6 @@ async function boot() {
     deviceSettingsEnabled = config.deviceSettingsEnabled === true;
     cardSettingsEnabled = config.cardSettingsEnabled === true;
     applyDeviceSettings(config.deviceSettings || [], config.rooms, config.roomRules, config.floors, config.roomDetails);
-    discoveryOpen.hidden = config.discoveryEnabled !== true;
-    visibilityOpen.hidden = !widgetEditingEnabled;
     automaticDiscovery.hidden = !widgetEditingEnabled;
     pollInterval.textContent = `Interval: ${Math.round(config.intervalMs / 1000)} s`;
     config.widgets.forEach(createWidget);

@@ -31,6 +31,8 @@
   --on-action: #FFFFFF;
   --focus: #1C5D99;
   --focus-ring: rgba(28, 93, 153, .25);
+  /* Selection on the anthracite sidebar: the light action blue reads on the dark panel in both themes. */
+  --sidebar-action: #78B0E6;
 
   /* Signal states */
   --ok: #2E7D46;
@@ -99,6 +101,8 @@
   --shadow-raised: 0 2px 8px rgba(30, 36, 40, .08);
   --shadow-dialog: 0 18px 48px rgba(20, 26, 30, .28);
   --page-max: 1200px;
+  --sidebar-w: 264px;
+  --sidebar-w-collapsed: 72px;
 
   /* Older names kept as aliases */
   --brand: var(--action);
@@ -161,6 +165,7 @@
     --on-action: #0B1724;
     --focus: #8DBEEE;
     --focus-ring: rgba(141, 190, 238, .35);
+    --sidebar-action: #78B0E6;
     --ok: #4FAF68;
     --ok-ink: #80CF95;
     --ok-tint: #173023;
@@ -218,6 +223,7 @@
   --on-action: #0B1724;
   --focus: #8DBEEE;
   --focus-ring: rgba(141, 190, 238, .35);
+  --sidebar-action: #78B0E6;
   --ok: #4FAF68;
   --ok-ink: #80CF95;
   --ok-tint: #173023;
@@ -264,8 +270,7 @@
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-.app-header :focus-visible,
-:root .app-header :is(.btn, .btn-small, .btn-flat):focus-visible {
+.app-sidebar :focus-visible {
   outline: 2px solid #FFFFFF;
   outline-offset: 2px;
 }
@@ -468,11 +473,11 @@ body {
   line-height: 1.5;
 }
 
-/* Flat anthracite bar. Its bottom rail shows the connection state. */
+/* Light bar above the content; the anthracite sidebar carries the brand. Its bottom rail shows the connection state. */
 .app-header {
   position: relative;
-  color: #fff;
-  background: var(--anthracite);
+  color: var(--ink);
+  background: var(--surface);
   border-bottom: 3px solid var(--idle);
 }
 
@@ -508,39 +513,16 @@ body:has(#refresh-pause.is-paused) .app-header { border-bottom-color: var(--warn
   min-width: 0;
 }
 
-.page-header .brand {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-  margin: 0 0 var(--sp-2);
-  color: rgba(255, 255, 255, .75);
-  text-decoration: none;
-}
-.page-header a.brand:hover { color: #fff; }
-
-.page-header .brand-mark {
-  width: 22px;
-  height: 22px;
-  gap: 2px;
-  padding: 4px;
-}
-
-.page-header .brand-name {
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  letter-spacing: .02em;
-}
-
 .page-header h1 {
   margin: 0;
-  color: #fff;
+  color: var(--ink);
   font-size: var(--fs-title);
   overflow-wrap: anywhere;
 }
 
 .page-header .page-header-description {
   margin: var(--sp-1) 0 0;
-  color: rgba(255, 255, 255, .75);
+  color: var(--muted);
   font-size: var(--fs-base);
 }
 
@@ -559,10 +541,10 @@ body:has(#refresh-pause.is-paused) .app-header { border-bottom-color: var(--warn
   justify-content: flex-end;
   gap: var(--sp-2) var(--sp-4);
   margin: 0;
-  color: rgba(255, 255, 255, .75);
+  color: var(--muted);
   font-size: var(--fs-sm);
 }
-.page-header-status strong { color: #fff; overflow-wrap: anywhere; }
+.page-header-status strong { color: var(--ink); overflow-wrap: anywhere; }
 .page-header-status:not(:has(> :not([hidden]))) { display: none; }
 
 .page-header-actions {
@@ -575,22 +557,156 @@ body:has(#refresh-pause.is-paused) .app-header { border-bottom-color: var(--warn
 .page-header-actions form { margin: 0; }
 .page-header-actions .btn { height: var(--control-h); min-height: var(--control-h); padding-inline: var(--sp-4); white-space: nowrap; }
 
-/* Secondary buttons on the dark band: white outline. */
-.page-header :is(.btn.outlined, .admin-button.secondary, .general-settings-open, .refresh-pause) {
-  color: #fff;
-  background: transparent;
-  border-color: rgba(255, 255, 255, .4);
-}
-.page-header :is(.btn.outlined, .admin-button.secondary, .general-settings-open, .refresh-pause):hover {
-  color: #fff;
-  background: rgba(255, 255, 255, .1);
-  border-color: #fff;
-}
 .page-header .refresh-pause.is-paused {
-  color: var(--anthracite);
-  background: #F2B33D;
-  border-color: #F2B33D;
+  color: var(--warn-ink);
+  background: var(--warn-tint);
+  border-color: var(--warn-line);
 }
+
+/*
+  Sidebar (partials/sidebar.html, sidebar.js): the anthracite panel of the
+  enclosure beside the light page. Desktop: sticky, can collapse to icons.
+  Below 760px and in the mobile app: a drawer opened from the header.
+*/
+.app-layout { display: flex; align-items: flex-start; min-height: 100vh; }
+.app-main { flex: 1 1 auto; min-width: 0; }
+.app-sidebar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  flex: 0 0 var(--sidebar-w);
+  flex-direction: column;
+  width: var(--sidebar-w);
+  height: 100vh;
+  height: 100dvh;
+  box-sizing: border-box;
+  padding: var(--sp-4) var(--sp-3);
+  overflow-y: auto;
+  color: rgba(255, 255, 255, .86);
+  background: var(--anthracite);
+}
+.sidebar-top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-1) var(--sp-1) var(--sp-3); }
+.sidebar-brand { display: flex; align-items: center; gap: 10px; min-width: 0; color: #fff; text-decoration: none; }
+.sidebar-brand .sidebar-label { font-family: var(--font-din); font-size: 17px; font-weight: 600; }
+.sidebar-collapse,
+.sidebar-close,
+.sidebar-open,
+.sidebar-logout button {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  color: rgba(255, 255, 255, .75);
+  background: transparent;
+  cursor: pointer;
+}
+:is(.sidebar-collapse, .sidebar-close, .sidebar-logout button):hover { color: #fff; background: rgba(255, 255, 255, .08); }
+.app-sidebar svg,
+.sidebar-open svg { width: 20px; height: 20px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.sidebar-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: var(--sp-4) var(--sp-3) 6px;
+  color: rgba(255, 255, 255, .72);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.sidebar-group::after { content: ""; flex: 1; height: 1px; background: rgba(255, 255, 255, .14); }
+.sidebar-list,
+.sidebar-floors { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.sidebar-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-sm);
+  color: inherit;
+  background: transparent;
+  font: 500 var(--fs-base)/1.2 var(--font-ui);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.sidebar-link:hover { color: #fff; background: rgba(255, 255, 255, .07); }
+.sidebar-link[aria-current="page"] { color: #fff; background: rgba(255, 255, 255, .11); font-weight: 600; }
+.sidebar-link[aria-current="page"]::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 2px 2px 0; background: var(--sidebar-action); }
+.sidebar-link .sidebar-label { flex: 1 1 auto; min-width: 0; }
+.sidebar-alarm { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sidebar-lamp { width: 8px; height: 8px; border-radius: 50%; background: #F06A5E; }
+.sidebar-floors { padding: 2px 0 6px 44px; }
+.sidebar-floor {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: var(--control-h-sm);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-sm);
+  color: inherit;
+  background: transparent;
+  font: 400 var(--fs-sm)/1.2 var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+.sidebar-floor:hover { color: #fff; background: rgba(255, 255, 255, .07); }
+.sidebar-floor-count { margin-left: auto; color: rgba(255, 255, 255, .72); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.sidebar-footer { display: grid; gap: var(--sp-3); margin-top: auto; padding-top: var(--sp-4); }
+.sidebar-theme:empty { display: none; }
+.sidebar-account { display: flex; align-items: center; gap: 10px; padding-top: var(--sp-3); border-top: 1px solid rgba(255, 255, 255, .14); }
+.sidebar-avatar { display: grid; flex: 0 0 auto; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: #fff; background: rgba(255, 255, 255, .12); font: 600 15px/1 var(--font-din); }
+.sidebar-role { flex: 1 1 auto; min-width: 0; color: #fff; font-size: var(--fs-sm); font-weight: 600; }
+.sidebar-logout { margin: 0; }
+.sidebar-backdrop { display: none; }
+.sidebar-open { display: none; margin-left: -6px; color: var(--ink); }
+.app-sidebar .sidebar-close { display: none; }
+.sidebar-open:hover { background: var(--surface-sunken); }
+
+/* Collapsed to icons (desktop only). Labels stay in the accessibility tree. */
+@media (min-width: 761px) {
+  :root[data-sidebar="collapsed"]:not([data-app="mobile"]) .app-sidebar { flex-basis: var(--sidebar-w-collapsed); width: var(--sidebar-w-collapsed); }
+  :root[data-sidebar="collapsed"]:not([data-app="mobile"]) .app-sidebar :is(.sidebar-label, .sidebar-alarm #sidebar-alarm-text) {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  :root[data-sidebar="collapsed"]:not([data-app="mobile"]) :is(.sidebar-top, .sidebar-account) { flex-direction: column; }
+  :root[data-sidebar="collapsed"]:not([data-app="mobile"]) .sidebar-link { justify-content: center; padding: 0; }
+  :root[data-sidebar="collapsed"]:not([data-app="mobile"]) .sidebar-group { padding: var(--sp-3) var(--sp-2); font-size: 0; }
+  :root[data-sidebar="collapsed"]:not([data-app="mobile"]) :is(.sidebar-floors, .sidebar-theme) { display: none; }
+  :root[data-sidebar="collapsed"]:not([data-app="mobile"]) .sidebar-alarm { position: absolute; top: 9px; right: 12px; }
+  /* The same chevrons, pointing the other way: the button now widens the sidebar. */
+  :root[data-sidebar="collapsed"]:not([data-app="mobile"]) .sidebar-collapse svg { transform: scaleX(-1); }
+}
+
+/* Drawer: narrow screens and the mobile app. */
+@media (max-width: 760px) {
+  .app-sidebar { position: fixed; inset: 0 auto 0 0; width: min(304px, 85vw); transform: translateX(-100%); visibility: hidden; box-shadow: var(--shadow-dialog); transition: transform 200ms ease, visibility 200ms; }
+  /* Visible at once when opening, so the first link can take focus; closing keeps it visible while it slides out. */
+  :root[data-sidebar-open] .app-sidebar { transform: none; visibility: visible; transition: transform 200ms ease; }
+  :root[data-sidebar-open] .sidebar-backdrop:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 29; background: var(--backdrop); }
+  .sidebar-open { display: inline-grid; }
+  .sidebar-collapse { display: none; }
+  .app-sidebar .sidebar-close { display: inline-grid; }
+}
+:root[data-app="mobile"] .app-sidebar { position: fixed; inset: 0 auto 0 0; width: min(304px, 85vw); padding-top: calc(env(safe-area-inset-top, 0px) + var(--sp-4)); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--sp-4)); transform: translateX(-100%); visibility: hidden; box-shadow: var(--shadow-dialog); transition: transform 200ms ease, visibility 200ms; }
+:root[data-app="mobile"][data-sidebar-open] .app-sidebar { transform: none; visibility: visible; transition: transform 200ms ease; }
+:root[data-app="mobile"][data-sidebar-open] .sidebar-backdrop:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 29; background: var(--backdrop); }
+:root[data-app="mobile"] .sidebar-open { display: inline-grid; }
+:root[data-app="mobile"] .sidebar-collapse { display: none; }
+:root[data-app="mobile"] .app-sidebar .sidebar-close { display: inline-grid; }
 
 @media (max-width: 760px) {
   .page-header-inner { flex-direction: column; align-items: stretch; padding-block: var(--sp-4) var(--sp-5); }
@@ -604,10 +720,6 @@ body:has(#refresh-pause.is-paused) .app-header { border-bottom-color: var(--warn
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-5);
-}
-
-.app-header a:not(.btn):not(.brand) {
-  color: #fff;
 }
 
 .brand,
@@ -666,10 +778,9 @@ body:has(#refresh-pause.is-paused) .app-header { border-bottom-color: var(--warn
   height: 10px;
   border-radius: 50%;
   background: var(--idle);
-  box-shadow: 0 0 0 3px rgba(255, 255, 255, .12);
 }
 
-.connection-dot.is-online { background: #5FBF7A; }
+.connection-dot.is-online { background: var(--ok); }
 
 /* Control mode beside the data state, one status instead of two badges. */
 .connection-mode {
@@ -681,25 +792,8 @@ body:has(#refresh-pause.is-paused) .app-header { border-bottom-color: var(--warn
   content: "·";
   margin-right: var(--sp-2);
 }
-.connection-dot.is-offline { background: #F06A5E; }
+.connection-dot.is-offline { background: var(--alarm); }
 
-/* Admin alarm lamp: its own class, so the header border keeps showing the connection. */
-.alarm-indicator {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-  color: #fff;
-  font-weight: 600;
-  text-decoration: none;
-}
-.alarm-indicator:hover { text-decoration: underline; }
-.alarm-lamp {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: #F06A5E;
-  box-shadow: 0 0 0 3px rgba(255, 255, 255, .12);
-}
 
 .dashboard-shell {
   padding-top: var(--sp-5);
@@ -845,7 +939,6 @@ h1 {
   background: var(--action-tint);
 }
 
-.trends-open,
 .admin-button,
 .general-button,
 .general-settings-open,
@@ -870,13 +963,12 @@ h1 {
   cursor: pointer;
   transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
-.trends-open:visited { color: var(--on-action); }
-:is(.trends-open, .admin-button, .general-button):hover {
+:is(.admin-button, .general-button):hover {
   color: var(--on-action);
   background: var(--action-strong);
   border-color: var(--action-strong);
 }
-:is(.trends-open, .general-settings-open, .refresh-pause) svg {
+:is(.general-settings-open, .refresh-pause) svg {
   width: 18px;
   height: 18px;
   flex: 0 0 auto;
@@ -906,7 +998,7 @@ h1 {
 .admin-button.danger { color: var(--on-alarm); background: var(--alarm); border-color: var(--alarm); }
 .admin-button.danger:hover { color: var(--on-alarm); background: var(--alarm-ink); border-color: var(--alarm-ink); }
 
-:is(.trends-open, .admin-button, .general-button, .general-settings-open, .refresh-pause):disabled {
+:is(.admin-button, .general-button, .general-settings-open, .refresh-pause):disabled {
   opacity: .5;
   cursor: not-allowed;
 }
@@ -982,18 +1074,18 @@ h1 {
   color: var(--on-action);
   background: var(--action);
 }
-.app-header .theme-switch {
+.app-sidebar .theme-switch {
   border-color: rgba(255, 255, 255, .4);
   background: transparent;
 }
-.app-header .theme-option {
+.app-sidebar .theme-option {
   color: rgba(255, 255, 255, .75);
 }
-.app-header .theme-option:is(:hover, :focus) {
+.app-sidebar .theme-option:is(:hover, :focus) {
   color: #fff;
   background: rgba(255, 255, 255, .1);
 }
-.app-header .theme-option[aria-pressed="true"] {
+.app-sidebar .theme-option[aria-pressed="true"] {
   color: var(--anthracite);
   background: #fff;
 }
@@ -1995,12 +2087,16 @@ h1 {
 :root[data-app="mobile"] { --font-din: "IoT Barlow", Bahnschrift, Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
 :root[data-app="mobile"] body { padding-bottom: env(safe-area-inset-bottom, 0px); }
 :root[data-app="mobile"] .app-header { padding-top: env(safe-area-inset-top, 0px); }
+/* The status bar's light icons stay on anthracite above the light header, as on the sign-in bar. */
+:root[data-app="mobile"] .app-header::before { content: ""; position: absolute; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); background: var(--anthracite); }
 
 .app-back { display: none; }
-:root[data-app="mobile"] .app-back { display: inline-grid; flex: 0 0 auto; place-items: center; width: 44px; height: 44px; margin-left: -10px; border-radius: 50%; color: #fff; }
+:root[data-app="mobile"] .app-back { display: inline-grid; flex: 0 0 auto; place-items: center; width: 44px; height: 44px; margin-left: -10px; border-radius: 50%; color: var(--ink); }
 :root[data-app="mobile"] .app-back svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-:root[data-app="mobile"] .app-back:active { background: rgba(255, 255, 255, .14); }
-:root[data-app="mobile"] .app-back:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+:root[data-app="mobile"] .app-back:active { background: var(--surface-sunken); }
+:root[data-app="mobile"] .app-bar .app-back { color: #fff; }
+:root[data-app="mobile"] .app-bar .app-back:active { background: rgba(255, 255, 255, .14); }
+:root[data-app="mobile"] .app-bar .app-back:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
 
 /* Pages without the shared header (sign-in): a bar of their own. */
 /* Newer engines apply place-items and align-content to block layout too: reset both, or the bar is centred. */

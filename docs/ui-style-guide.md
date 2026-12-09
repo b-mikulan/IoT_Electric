@@ -8,7 +8,7 @@ Izvor istine za vrijednosti je blok `:root` na vrhu `dashboard/public/shared/sty
 
 Sučelje izgleda kao prednja ploča električnog razvodnog ormara, a ne kao generički SaaS:
 
-- **Kućište:** svijetlosiva podloga, bijeli paneli, tamni antracit za zaglavlje i tekst.
+- **Kućište:** svijetlosiva podloga, bijeli paneli, tamni antracit za bočni izbornik i tekst.
 - **Boja znači stanje:** pojavljuje se samo kad nešto govori, po konvenciji signalnih lampica (IEC 60073):
   - plava je radnja koju korisnik može napraviti;
   - zelena je normalno;
@@ -27,7 +27,7 @@ Ista ploča postoji i u **tamnoj temi** (ormar noću): podloga i paneli su tamni
 3. **Signalne boje su samo za stanje.** Zelena, jantarna i crvena nikad ne znače "gumb" ni "brend". Status uvijek ima i tekst ili ikonu, ne samo boju.
 4. **Jedna veličina kontrole.** Gumbi i polja visoki su 40 px (`--control-h`); mali gumb 34 px (`--control-h-sm`).
 5. **Malo dubine.** Kartice imaju rub i kontaktnu sjenu od 1 px. Stvarnu sjenu ima samo dijalog.
-6. **Isto zaglavlje na svakoj stranici.** Vidi odjeljak "Zaglavlje stranice".
+6. **Isti izbornik i isto zaglavlje na svakoj stranici.** Vidi odjeljke "Bočni izbornik" i "Zaglavlje stranice".
 7. **Hrvatski, rečenični stil.** Bez velikih slova za cijele riječi i bez razmaknutih slova.
 
 ## Boje
@@ -36,7 +36,7 @@ Ista ploča postoji i u **tamnoj temi** (ormar noću): podloga i paneli su tamni
 
 | Token | Vrijednost | Upotreba |
 | --- | --- | --- |
-| `--anthracite` | `#2A3136` | Zaglavlje stranice |
+| `--anthracite` | `#2A3136` | Bočni izbornik, traka mobilne aplikacije na prijavi |
 | `--canvas` | `#E9ECEB` | Podloga stranice (kućište) |
 | `--surface` | `#FFFFFF` | Kartice, paneli, dijalozi, polja |
 | `--surface-sunken` | `#F4F6F5` | Uvučene površine, polja samo za čitanje, oblačići poruka |
@@ -125,13 +125,13 @@ Pravila:
 - **Isto značenje.** Plava je i dalje samo radnja, a zelena, jantarna i crvena samo stanje. Ne dodajte boju koja postoji samo u jednoj temi.
 - **Svijetla plava, tamni tekst.** U tamnoj temi `--action` je svijetloplava, pa je tekst na plavoj ispuni taman. Tekst na ispuni zato uvijek piše `var(--on-action)` ili `var(--on-alarm)`, nikad `#fff`.
 - **Uvučeno je tamnije.** U tamnoj temi `--surface-sunken` je tamniji od `--surface`. Hover i uvučene površine i dalje se razlikuju od kartice.
-- **Zaglavlje ostaje tamno** u obje teme, pa iznimke za tekst i lampice u zaglavlju i dalje vrijede.
+- **Izbornik ostaje tamni antracit** u obje teme, pa iznimke za tekst na izborniku i dalje vrijede. Zaglavlje stranice prati temu (`--surface`, `--ink`).
 - **Kontrast.** Minimum je isti kao u svijetloj temi: 4,5:1 za tekst te 3:1 za fokus, rub polja i lampice. Novi par tokena dodajte u test.
 - **Bez tvrdih boja u komponentama.** Komponenta koja piše hex ili `white` ne mijenja se s temom. Ako boja nedostaje, dodajte token u svijetli i u oba tamna bloka.
 
 ### Iznimke
 
-- **Tamno zaglavlje.** Na antracitu tekst je `#fff` ili `rgba(255,255,255,.75)` za sporedni tekst. Lampice su svjetlije (`#5FBF7A`, `#F06A5E`), a pauza je `#F2B33D`.
+- **Bočni izbornik.** Na antracitu tekst je `#fff` ili `rgba(255,255,255,.86)` za stavke i `rgba(255,255,255,.72)` za nazive grupa; lampica alarma je `#F06A5E`, a oznaka aktivne stavke `--sidebar-action` (svijetloplava, jednaka u obje teme). Gornja traka stranice nema iznimki: lampice i pauza koriste tokene (`--ok`, `--alarm`, `--warn-*`).
 - **Boje mjernih jedinica.** `visualForUnit` u `dashboard/public/dashboard/app.js` daje ikonama widgeta tokene `--tone-*` prema jedinici (temperatura, vlaga, snaga, napon). One nisu signalne boje i ne smiju biti zasićene.
 - **Grafovi.** `dashboard/public/trends/trends.js` čita boje iz CSS tokena (`--ink`, `--muted`, `--line-soft`) i ponovno crta graf na događaj `iot-themechange`. Novi graf treba raditi isto.
 - **DataTables.** Tablice na stranici trendova dobivaju boje kroz `--dt-*` varijable u `trends.css`, mapirane na tokene. Tako tablica izgleda jednako bez obzira na to dolazi li tamna tema iz izbora ili iz sustava.
@@ -195,21 +195,33 @@ Ne dodajte gradijente, staklo ni podizanje kartice na hover. Hover mijenja boju 
 
 **Širina.** Sadržaj je najviše `--page-max` (1200 px) širok, s 24 px ruba sa svake strane na desktopu i 16 px na mobitelu. Zaglavlje, sadržaj i podnožje dijele istu širinu preko pravila `:is(.page-header-inner, .dashboard-shell, .app-footer).container` u `styles.css`; stranice ga ne ponavljaju.
 
+## Bočni izbornik
+
+Sve stranice osim logina imaju isti izbornik s lijeve strane: `partials/sidebar.html`, koji server umeće umjesto `{{> sidebar <stranica>}}` (`devices`, `technical`, `trends`, `transfer`; administracija ga gradi u `adminPage.js`). Ponašanje je u `shared/sidebar.js`.
+
+- **Raspored.** `<div class="app-layout">` drži izbornik (`nav.app-sidebar`, `aria-label="Glavna navigacija"`) i `<div class="app-main">` sa zaglavljem, sadržajem i podnožjem. Širina je `--sidebar-w` (264 px), sklopljen `--sidebar-w-collapsed` (72 px).
+- **Grupe.** Zgrada (Uređaji, Tehnički prikaz), Uvid (Trendovi, Alarmi) i Administracija. Administraciju server šalje samo administratoru; bez prijave u njoj je samo Prijenos postavki. Naziv grupe je mala sivo-bijela oznaka s crtom do ruba, ne naslov.
+- **Aktivna stavka** ima `aria-current="page"`, svjetliju podlogu i okomitu oznaku `--sidebar-action` uz lijevi rub. Postavlja ju server prema zastavici stranice, ne JavaScript.
+- **Dno izbornika.** Prekidač teme, na glavnoj stranici u aplikaciji Moje obavijesti, zatim uloga i gumb Odjava.
+- **Sklapanje (desktop).** Gumb pored branda sklapa izbornik na ikone; nazivi ostaju dostupni čitačima zaslona i u `title`. Izbor se pamti u `localStorage` (`iotElectric.dashboard.sidebar`), a `theme.js` ga primijeni prije prvog iscrtavanja.
+- **Ladica (ispod 760 px i u mobilnoj aplikaciji).** Gumb `#sidebar-open` na početku zaglavlja otvara izbornik preko stranice; ostatak stranice je `inert` dok je otvoren. Gumb ✕ u izborniku, Esc, dodir pozadine ili odabir stavke ga zatvaraju i vraćaju fokus na gumb. Dijalozi stranice stoje izvan `.app-main`, pa dijalog otvoren iz ladice (Moje obavijesti) radi, a Esc tada zatvara samo dijalog.
+- **Prečaci katova.** Ispod Uređaja, samo na glavnoj stranici i samo kad zgrada ima barem dva kata. Klik ne filtrira: briše pretragu ako je aktivna, učita kartice do kata i fokusira naslov kata.
+- **Lampica alarma.** Uz Alarme, samo administratoru i samo na glavnoj stranici: crvena lampica s brojem zapisa na listi alarma kontrolera (`N+` kad EWS javlja još stranica). Skrivena je kad je lista prazna ili nečitljiva.
+
 ## Zaglavlje stranice
 
-Sve stranice osim logina koriste isto zaglavlje; uzor je administracija. Tamna antracitna traka sadrži:
+Sve stranice osim logina koriste isto zaglavlje; uzor je administracija. Svijetla traka (`--surface`, `--ink`) desno od izbornika sadrži:
 
-- lijevo: brand, naslov i kratki opis;
+- lijevo: gumb ladice (vidljiv samo kad je izbornik ladica), naslov i kratki opis;
 - desno: statusni redak i radnje stranice.
+
+Brand je u izborniku, ne u zaglavlju.
 
 ```html
 <header class="app-header page-header">
   <div class="container page-header-inner">
     <div class="page-header-copy">
-      <a class="brand" href="/" aria-label="IoT Electric">
-        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
-        <span class="brand-name">IoT Electric</span>
-      </a>
+      {{> sidebar-toggle}}
       <h1>Naslov stranice</h1>
       <p class="page-header-description">Jedna rečenica o tome čemu stranica služi.</p>
     </div>
@@ -223,7 +235,7 @@ Sve stranice osim logina koriste isto zaglavlje; uzor je administracija. Tamna a
 
 Pravila:
 
-- **Prekidač teme** (svijetla, tamna, sustav) zadnji je element u `.page-header-actions` svake stranice. Na prijavi i postavljanju lozinke stoji ispod panela. Dodaje ga `theme.js`, pa ga ne pišite u HTML. Odabrana opcija je ispunjena i ima `aria-pressed="true"`.
+- **Prekidač teme** (svijetla, tamna, sustav) stoji na dnu izbornika (`.sidebar-theme`). Na stranicama bez izbornika zadnji je element u `.page-header-actions`, a na prijavi i postavljanju lozinke ispod panela. Dodaje ga `theme.js`, pa ga ne pišite u HTML. Odabrana opcija je ispunjena i ima `aria-pressed="true"`.
 - **Naslov i radnje stranice su u traci**, a ne ispod nje. Nema zasebnog bloka `.intro` u sadržaju.
 - **Statusni redak** se sam skriva kad su mu sva djeca skrivena.
 - **Rub veze.** Donji rub trake (3 px) pokazuje stanje veze preko klasa `.connection-dot.is-*`:
@@ -233,8 +245,8 @@ Pravila:
   - crveno: prekid (ima prednost pred pauzom).
 
   Ne dodajte drugi indikator veze.
-- **Gumbi na traci.** Sekundarni gumbi imaju bijeli obrub na prozirnoj pozadini; primarni ostaju plavi. Najviše jedan primarni gumb po zaglavlju.
-- **Mobitel.** Ispod 760 px traka se slaže okomito i poravnava lijevo. Gumbi s ikonom smiju sakriti tekst (`span`), ali tada moraju imati `aria-label`.
+- **Gumbi na traci** su obični sekundarni i primarni gumbi kao u sadržaju. Najviše jedan primarni gumb po zaglavlju. Navigacija (Trendovi, Admin, Odjava, povratak na uređaje) pripada izborniku, ne traci.
+- **Mobitel.** Ispod 760 px traka se slaže okomito i poravnava lijevo, a gumb ladice stoji ispred naslova. Gumbi s ikonom smiju sakriti tekst (`span`), ali tada moraju imati `aria-label`.
 
 ## Komponente
 
@@ -315,7 +327,7 @@ Pravila:
 
 Ovo je minimum za svaku promjenu, ne dodatak:
 
-- **Fokus.** Fokus mora biti vidljiv svugdje. Globalni `:focus-visible` crta plavi prsten od 2 px s odmakom od 2 px; na tamnom zaglavlju prsten je bijel. Ne pišite `outline: none` bez zamjene.
+- **Fokus.** Fokus mora biti vidljiv svugdje. Globalni `:focus-visible` crta plavi prsten od 2 px s odmakom od 2 px; na antracitnom izborniku prsten je bijel. Ne pišite `outline: none` bez zamjene.
 - **Kontrast.** Tekst najmanje 4,5:1, veliki tekst i rubovi kontrola najmanje 3:1. `--muted` je najsvjetlija boja za mali tekst.
 - **Smanjeno kretanje.** `prefers-reduced-motion` gasi prijelaze i animacije (pravilo na dnu `styles.css`). Nova animacija mora poštovati to pravilo.
 - **Kretanje.** Kretanje odgovara na korisnikovu radnju; nema animacija pri učitavanju stranice.
@@ -337,7 +349,8 @@ Ovo je minimum za svaku promjenu, ne dodatak:
 
   | Datoteka | Sadržaj |
   | --- | --- |
-  | `shared/styles.css` | Tokeni (svijetli i tamni), zaglavlje, gumbi, dijalozi, login, globalni fokus i kretanje |
+  | `shared/styles.css` | Tokeni (svijetli i tamni), bočni izbornik, zaglavlje, gumbi, dijalozi, login, globalni fokus i kretanje |
+  | `shared/sidebar.js` | Sklapanje izbornika, ladica, prečaci katova i lampica alarma |
   | `shared/theme.js` | Izbor teme, prekidač teme i događaj `iot-themechange` |
   | `shared/dashboardTheme.css` | Mapiranje Materialize varijabli za stranice s temom (`.app-theme`) |
   | Stranični CSS (`dashboard/`, `admin/`, `trends/`, `transfer/`, `devices/`) | Samo raspored i komponente te stranice |
@@ -356,6 +369,7 @@ Ovo je minimum za svaku promjenu, ne dodatak:
 - Velika slova i razmaknuta slova u oznakama.
 - Emoji i strelice (`→`, `←`) u tekstu gumba.
 - Drugi naslov stranice ispod zaglavlja ili gumbe stranice izvan trake.
+- Poveznice na druge stranice u zaglavlju; one su u izborniku.
 - Brojeve ili `eyebrow` iznad svakog naslova kad ne nose informaciju.
 - Vanjske fontove i CDN resurse (CSP ih blokira).
 - Slanje stvarnih naredbi uređajima radi provjere izgleda.

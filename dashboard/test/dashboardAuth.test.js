@@ -411,3 +411,23 @@ test("Zapamti me gives a 30-day session that renews with use; it is ticked in th
   assert.doesNotMatch(await (await off("/login")).text(), /name="remember"/);
   assert.throws(() => createRuntime({ DEMO_MODE: "true", ...env, DASHBOARD_REMEMBER_DAYS: "400" }), /DASHBOARD_REMEMBER_DAYS/);
 });
+
+test("the admin group is sent only to admins, and the admin page has the sidebar", async (t) => {
+  const { request } = await startDashboard(t, {
+    DASHBOARD_LOGIN_USER: "operator", DASHBOARD_LOGIN_PASSWORD: "test-operator",
+    DASHBOARD_ADMIN_USER: "admin", DASHBOARD_ADMIN_PASSWORD: "test-admin",
+  });
+  const admin = session(await login(request, "admin", "test-admin"));
+  const user = session(await login(request, "operator", "test-operator"));
+  const adminMain = await (await request("/", admin)).text();
+  const userMain = await (await request("/", user)).text();
+  assert.match(adminMain, /href="\/admin#users"/);
+  assert.match(adminMain, /href="\/transfer\.html"/);
+  assert.doesNotMatch(userMain, /href="\/admin#users"/);
+  assert.doesNotMatch(userMain, /href="\/transfer\.html"/);
+  for (const html of [adminMain, userMain]) assert.match(html, /<nav[^>]*id="app-sidebar"[\s\S]*action="\/logout"[\s\S]*<\/nav>/);
+  const adminPage = await (await request("/admin", admin)).text();
+  assert.equal(adminPage.split('id="app-sidebar"').length - 1, 1);
+  assert.match(adminPage, /<a [^>]*href="\/admin#users"[^>]*aria-current="page"/);
+  assert.doesNotMatch(adminPage, /admin-section-nav/);
+});

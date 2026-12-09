@@ -1,0 +1,52 @@
+{{! Main navigation, composed into every signed-in page by the server: the page sets its own flag
+    (devices, technical, trends, transfer, adminPage) and the server adds signedIn, admin and manage
+    (admin, or no sign-in at all). sidebar.js adds collapsing, the drawer, floor shortcuts and the alarm lamp. }}
+<nav class="app-sidebar" id="app-sidebar" aria-label="Glavna navigacija">
+  <div class="sidebar-top">
+    <a class="sidebar-brand" href="/" aria-label="IoT Electric"><span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span><span class="sidebar-label">IoT Electric</span></a>
+    <button id="sidebar-collapse" class="sidebar-collapse" type="button" aria-controls="app-sidebar" aria-expanded="true" aria-label="Sakrij izbornik" title="Sakrij izbornik"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m11 17-5-5 5-5M18 17l-5-5 5-5" /></svg></button>
+    <button id="sidebar-close" class="sidebar-close" type="button" aria-label="Zatvori izbornik" title="Zatvori izbornik"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+  </div>
+  <p class="sidebar-group" id="sidebar-group-building">Zgrada</p>
+  <ul class="sidebar-list" aria-labelledby="sidebar-group-building">
+    <li>
+      <a class="sidebar-link" href="/" {{#devices}}aria-current="page" {{/devices}}title="Uređaji"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" /></svg><span class="sidebar-label">Uređaji</span></a>
+      {{#devices}}
+      <ul id="sidebar-floors" class="sidebar-floors" aria-label="Brzi skok na kat" hidden></ul>
+      {{/devices}}
+    </li>
+    <li><a class="sidebar-link" href="/technical.html" {{#technical}}aria-current="page" {{/technical}}title="Tehnički prikaz"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16M9 4v16" /></svg><span class="sidebar-label">Tehnički prikaz</span></a></li>
+  </ul>
+  <p class="sidebar-group" id="sidebar-group-insight">Uvid</p>
+  <ul class="sidebar-list" aria-labelledby="sidebar-group-insight">
+    <li><a class="sidebar-link" href="/trends.html" {{#trends}}aria-current="page" {{/trends}}title="Trendovi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v14h16M8 14l4-4 3 2 5-6" /></svg><span class="sidebar-label">Trendovi</span></a></li>
+    <li><a class="sidebar-link" href="/trends.html#alarmi" title="Alarmi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0v6l2 3H4l2-3zM10 21h4" /></svg><span class="sidebar-label">Alarmi</span> <span id="sidebar-alarm" class="sidebar-alarm" hidden><span class="sidebar-lamp" aria-hidden="true"></span><span id="sidebar-alarm-text"></span></span></a></li>
+  </ul>
+  {{#manage}}
+  <p class="sidebar-group" id="sidebar-group-admin">Administracija</p>
+  <ul class="sidebar-list" aria-labelledby="sidebar-group-admin">
+    {{#admin}}
+    <li><a class="sidebar-link" href="/admin#users" {{#adminPage}}aria-current="page" {{/adminPage}}title="Korisnici i prava"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M18 14a6 6 0 0 1 4 7" /></svg><span class="sidebar-label">Korisnici i prava</span></a></li>
+    <li><a class="sidebar-link" href="/admin#push" title="Obavijesti"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h10v20H7zM11 18h2" /></svg><span class="sidebar-label">Obavijesti</span></a></li>
+    <li><a class="sidebar-link" href="/admin#system" title="Sustav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4" /></svg><span class="sidebar-label">Sustav</span></a></li>
+    <li><a class="sidebar-link" href="/admin#organization" title="Organizacija zgrade"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V4h10v17M14 9h6v12M8 8h2M8 12h2M8 16h2M3 21h18" /></svg><span class="sidebar-label">Organizacija zgrade</span></a></li>
+    <li><a class="sidebar-link" href="/admin#catalog" title="Skeniranje zgrade"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M7 12h10" /></svg><span class="sidebar-label">Skeniranje zgrade</span></a></li>
+    {{/admin}}
+    <li><a class="sidebar-link" href="/transfer.html" {{#transfer}}aria-current="page" {{/transfer}}title="Prijenos postavki"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v12M3 12l4 4 4-4M17 20V8M13 12l4-4 4 4" /></svg><span class="sidebar-label">Prijenos postavki</span></a></li>
+  </ul>
+  {{/manage}}
+  <div class="sidebar-footer">
+    <div class="sidebar-theme"></div>
+    {{#devices}}
+    <button id="push-open" class="sidebar-link" type="button" aria-haspopup="dialog" title="Moje obavijesti" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0v6l2 3H4l2-3zM10 21h4" /></svg><span class="sidebar-label">Moje obavijesti</span></button>
+    {{/devices}}
+    {{#signedIn}}
+    <div class="sidebar-account">
+      <span class="sidebar-avatar" aria-hidden="true">{{#admin}}A{{/admin}}{{^admin}}K{{/admin}}</span>
+      <span class="sidebar-label sidebar-role">{{#admin}}Administrator{{/admin}}{{^admin}}Korisnik{{/admin}}</span>
+      <form class="sidebar-logout" method="post" action="/logout"><button type="submit" aria-label="Odjava" title="Odjava"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9" /></svg></button></form>
+    </div>
+    {{/signedIn}}
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>

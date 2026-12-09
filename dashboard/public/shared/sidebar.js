@@ -1,0 +1,106 @@
+// Sidebar behaviour for partials/sidebar.html: collapse to icons (remembered
+// per browser), the drawer on narrow screens and in the mobile app, floor
+// shortcuts on the main page and the admin alarm lamp. theme.js restores a
+// collapsed sidebar before the first paint; this file only changes it.
+(function () {
+  "use strict";
+  const storageKey = "iotElectric.dashboard.sidebar";
+  const noop = () => {};
+  const root = document.documentElement;
+  const sidebar = document.getElementById("app-sidebar");
+  if (!sidebar) {
+    window.IoTSidebar = Object.freeze({ setFloors: noop, setAlarm: noop });
+    return;
+  }
+
+  const collapse = document.getElementById("sidebar-collapse");
+  function showCollapsed() {
+    if (!collapse) return;
+    const collapsed = root.dataset.sidebar === "collapsed";
+    const label = collapsed ? "Prikaži izbornik" : "Sakrij izbornik";
+    collapse.setAttribute("aria-expanded", String(!collapsed));
+    collapse.setAttribute("aria-label", label);
+    collapse.title = label;
+  }
+  collapse?.addEventListener("click", () => {
+    const collapsed = root.dataset.sidebar !== "collapsed";
+    if (collapsed) root.dataset.sidebar = "collapsed";
+    else delete root.dataset.sidebar;
+    try {
+      if (collapsed) window.localStorage.setItem(storageKey, "collapsed");
+      else window.localStorage.removeItem(storageKey);
+    } catch {
+      // Still collapsed on this page; just not remembered.
+    }
+    showCollapsed();
+  });
+  showCollapsed();
+
+  const opener = document.getElementById("sidebar-open");
+  const main = document.querySelector(".app-main");
+  const backdrop = document.querySelector(".sidebar-backdrop");
+  const isOpen = () => "sidebarOpen" in root.dataset;
+  function openDrawer() {
+    root.dataset.sidebarOpen = "";
+    opener?.setAttribute("aria-expanded", "true");
+    if (main) main.inert = true;
+    if (backdrop) backdrop.hidden = false;
+    sidebar.querySelector(".sidebar-link")?.focus();
+  }
+  function closeDrawer(returnFocus = true) {
+    if (!isOpen()) return;
+    delete root.dataset.sidebarOpen;
+    opener?.setAttribute("aria-expanded", "false");
+    if (main) main.inert = false;
+    if (backdrop) backdrop.hidden = true;
+    if (returnFocus) opener?.focus();
+  }
+  opener?.addEventListener("click", () => (isOpen() ? closeDrawer() : openDrawer()));
+  backdrop?.addEventListener("click", () => closeDrawer());
+  document.getElementById("sidebar-close")?.addEventListener("click", () => closeDrawer());
+  // Escape in a dialog opened from the drawer (Moje obavijesti) closes only that dialog.
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && isOpen() && !document.querySelector("dialog[open]")) closeDrawer();
+  });
+  sidebar.addEventListener("click", (event) => {
+    if (event.target?.closest?.("a")) closeDrawer();
+  });
+  // Widening past the drawer breakpoint shows the sidebar in place: never leave the page inert behind it.
+  window.matchMedia?.("(min-width: 761px)").addEventListener?.("change", (event) => {
+    if (event.matches && root.dataset.app !== "mobile") closeDrawer(false);
+  });
+
+  const floorList = document.getElementById("sidebar-floors");
+  function setFloors(floors, onPick) {
+    if (!floorList) return;
+    floorList.replaceChildren(...floors.map((floor) => {
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "sidebar-floor";
+      button.dataset.floor = floor.key;
+      const count = document.createElement("span");
+      count.className = "sidebar-floor-count";
+      count.textContent = String(floor.count);
+      button.append(floor.label, count);
+      // The drawer closes first, so the page is no longer inert when the jump focuses its heading.
+      button.addEventListener("click", () => {
+        closeDrawer(false);
+        onPick?.(floor.key);
+      });
+      item.append(button);
+      return item;
+    }));
+    floorList.hidden = floors.length < 2;
+  }
+
+  const alarm = document.getElementById("sidebar-alarm");
+  const alarmText = document.getElementById("sidebar-alarm-text");
+  function setAlarm(text) {
+    if (!alarm) return;
+    alarm.hidden = text == null;
+    if (alarmText) alarmText.textContent = text ?? "";
+  }
+
+  window.IoTSidebar = Object.freeze({ setFloors, setAlarm });
+})();
