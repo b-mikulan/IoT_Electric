@@ -1673,3 +1673,25 @@ test("jumping keeps collapsed rooms collapsed", (t) => {
   assert.ok(office.className.split(" ").includes("dc-room-collapsed"));
   assert.equal(gridCardKeys(container).some((key) => key.startsWith("ES/k1/")), false);
 });
+
+test("the floor list offers only floors with a heading and counts nested lights where they are shown", (t) => {
+  const lists = [];
+  const group = { ...placed("lightGroup", "ES/GRP", "Grupa", { id: "r1", label: "Ured 1", floorId: "f1" }), roles: { brightnessSet: point("brightnessSet", 50) } };
+  const upstairs = { ...placed("light", "ES/L2", "Svjetlo gore", { id: "r2", label: "Hodnik", floorId: "f2" }), roles: { brightnessSet: point("brightnessSet", 20, { id: "01/ES/L2/Values/LtPct" }) } };
+  const { view, update } = setup(t, [group, upstairs], undefined, false, undefined, { floors: twoFloors, onFloors: (floors) => lists.push(floors) });
+  update(undefined, undefined, { deviceSettings: [{ key: group.key, lightMembers: [upstairs.key] }] });
+  assert.deepEqual(lists.at(-1), [{ key: "f1", label: "1. kat", count: 2 }]);
+  for (const floor of lists.at(-1)) assert.equal(view.jumpToFloor(floor.key), true, floor.key);
+});
+
+test("an installation without rooms keeps one refresh for its devices", (t) => {
+  const calls = [];
+  const { container } = setup(t, [placed("sensor", "ES/A", "A"), placed("light", "ES/B", "B")], undefined, false, undefined, {
+    onRefresh: (target) => { calls.push(target); return new Promise(() => {}); },
+  });
+  assert.deepEqual(gridHeadings(container), ["F:Bez prostorije"]);
+  const refresh = byClass(container, "dc-heading-refresh")[0];
+  assert.equal(refresh.attributes["aria-label"], "Osvježi prostoriju: Bez prostorije");
+  refresh.dispatch("click");
+  assert.deepEqual(calls, [{ scope: "room", id: null }]);
+});

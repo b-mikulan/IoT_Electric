@@ -233,8 +233,11 @@
   $("history-more").addEventListener("click", () => void load("history", true));
   $("alarms-refresh").addEventListener("click", () => void load("alarms"));
   $("alarms-more").addEventListener("click", () => void load("alarms", true));
-  // The dashboard's alarm lamp links here; open the list it counted.
-  if (location.hash === "#alarmi") void load("alarms");
+  // The alarm lamp and the sidebar's Alarmi link here; open the list it counted,
+  // also when the link only moves to #alarmi on this already open page.
+  const alarmsLinked = () => { if (location.hash === "#alarmi") void load("alarms"); };
+  alarmsLinked();
+  window.addEventListener("hashchange", alarmsLinked);
   $("browse-form").addEventListener("submit", (event) => { event.preventDefault(); void browse(); });
   $("browse-root").addEventListener("click", () => { $("container-id").value = ""; void browse(); });
   $("trend-catalog-reload").addEventListener("click", () => void loadCatalog());

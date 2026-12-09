@@ -1912,18 +1912,23 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
       return { showFloors, showRooms, roomHeaded: (device) => showRooms && !(showFloors && !headingFloorKey(device)) };
     }
 
-    // The floors the sidebar offers as jump targets, in display order. Counts
-    // include nested lights and sensors and ignore the search.
+    // The floors the sidebar offers as jump targets: those with a heading, in
+    // display order. A nested light or sensor counts on the floor of the card
+    // that shows it (its first parent). Counts ignore the search.
     function reportFloors() {
       if (typeof onFloors !== "function") return;
-      const topLevel = devices.filter((device) => !(memberParents.get(device.key) || []).length);
+      const position = new Map(displayOrder.map((key, index) => [key, index]));
+      const ordered = displayOrder.map((key) => devicesByKey.get(key)).filter(Boolean);
+      const topLevel = ordered.filter((device) => !(memberParents.get(device.key) || []).length);
+      const floorOf = (device) => headingFloorKey(device) || "unassigned";
       const counts = new Map();
       if (headingLayout(topLevel).showFloors) {
-        for (const key of displayOrder) {
-          const device = devicesByKey.get(key);
-          if (!device) continue;
-          const floor = headingFloorKey(device) || "unassigned";
-          counts.set(floor, (counts.get(floor) || 0) + 1);
+        for (const device of topLevel) counts.set(floorOf(device), 0);
+        for (const device of ordered) {
+          const parents = memberParents.get(device.key) || [];
+          const shownIn = parents.length ? devicesByKey.get([...parents].sort((a, b) => position.get(a) - position.get(b))[0]) : device;
+          const floor = shownIn ? floorOf(shownIn) : null;
+          if (counts.has(floor)) counts.set(floor, counts.get(floor) + 1);
         }
       }
       const floors = [...counts].map(([key, count]) => ({ key, label: key === "unassigned" ? "Bez prostorije" : floorLabel(key), count }));
@@ -1988,6 +1993,9 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
       const { showFloors, showRooms } = layout;
       const nodes = [];
       let lastFloor, lastRoom;
+      // With no room anywhere there is no heading, so the one that carries the
+      // ↻ for these devices is added when refreshing is available.
+      if (!showFloors && !showRooms && entries.length && typeof onRefresh === "function") nodes.push(heading("floor:unassigned", "dc-grid-heading-floor", "Bez prostorije"));
       for (const device of entries) {
         const floorKey = headingFloorKey(device);
         const key = roomKey(device);
