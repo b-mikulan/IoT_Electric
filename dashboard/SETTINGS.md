@@ -28,11 +28,13 @@ changes so phones still get notifications (see
 
 ## Manual device, room and floor refresh
 
-Each card has an **Osvježi uređaj** icon beside its settings. Selecting a floor
-shows **Osvježi kat**; selecting a room also shows **Osvježi prostoriju** below
-the filters. These actions read every configured point owned by the selected
-devices, including hidden point definitions. Search, device type and progressive
-card loading do not reduce the scope. Membership follows saved room and floor
+Each card has an **Osvježi uređaj** icon beside its settings. Each floor and
+room heading in the device list has a ↻ button (**Osvježi kat: …**,
+**Osvježi prostoriju: …**); the floor-level **Bez prostorije** heading refreshes
+devices without a room. These actions read every configured point owned by the
+heading's devices, including hidden point definitions. Search and progressive
+card loading do not reduce the scope, and the result appears above the cards
+even when a search hides the heading. Membership follows saved room and floor
 IDs, including manual moves; identically named rooms stay separate. The unknown
 floor group includes assigned rooms without a floor; **Bez prostorije** reads
 devices with no assigned room.

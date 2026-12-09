@@ -202,10 +202,9 @@
     if (event.target.matches('.dc-search')) complete('filter');
     if (event.target.matches('.dc-range,.dc-number')) complete('controls');
   });
-  $('demo-cards').addEventListener('change', event => { if (event.target.matches('.dc-select')) complete('controls'); if (event.target.matches('.dc-type-filter')) complete('filter'); });
+  $('demo-cards').addEventListener('change', event => { if (event.target.matches('.dc-select')) complete('controls'); });
   $('demo-cards').addEventListener('click', event => {
     const button = event.target.closest('button'); if (!button || button.disabled) return;
-    if (button.matches('.dc-room-filter,.dc-floor-filter')) complete('filter');
     if (button.matches('.dc-toggle,.dc-step-button,.dc-power-toggle')) complete('controls');
   });
   for (const button of document.querySelectorAll('[data-demo-launch]')) button.addEventListener('click', () => {
