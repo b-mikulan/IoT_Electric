@@ -56,7 +56,7 @@ function setup(t, initialDevices, onWrite, demo = false, initialReadAt, options 
   // Devices are supplied ready-made; which card sits inside which is the real rule.
   globalThis.IoTDeviceModel = options.model || { buildDevices: () => devices, deviceMembership, sortDevicesForDisplay };
   const container = new Element("section");
-  const view = create({ container, onWrite, onSettings: options.onSettings, onRooms: options.onRooms, onMove: options.onMove, onRefresh: options.onRefresh,
+  const view = create({ container, onWrite, onSettings: options.onSettings, onRooms: options.onRooms, onMove: options.onMove, onRefresh: options.onRefresh, onFloors: options.onFloors,
     readOnly: options.readOnly, controlDeviceKeys: options.controlDeviceKeys });
   const update = (next = devices, nextReadAt = readAt, overrides = {}) => { devices = next; readAt = nextReadAt; view.update({ status: "connected", demo, readAt, settingsEnabled: options.settingsEnabled, floors: options.floors, roomDetails: options.roomDetails, ...overrides }); };
   update();
@@ -337,10 +337,9 @@ test("persisted card title, room and device-local metrics update without changin
   assert.equal(byClass(main, "dc-metric-value")[0].textContent, "24,1 °C");
   assert.equal(byClass(main, "dc-metric-label")[0].textContent, "Temperatura");
   assert.equal(byClass(container, "dc-metric-value")[1].textContent, "11 %");
-  byClass(container, "dc-floor-filter").find(button => button.dataset.floor === "unknown").dispatch("click");
-  const filters = byClass(container, "dc-room-filter");
-  const dining = filters.find((entry) => entry.textContent === "Dining room");
-  dining.dispatch("click");
+  const search = byClass(container, "dc-search")[0];
+  search.value = "dining";
+  search.dispatch("input");
   assert.equal(byClass(container, "dc-card")[0].hidden, false);
   assert.equal(byClass(container, "dc-card").length, 1);
   const slider = byClass(container, "dc-range")[0];
@@ -350,15 +349,17 @@ test("persisted card title, room and device-local metrics update without changin
   assert.deepEqual(writes, [{ widgetId: set.id, value: 67 }]);
   assert.equal(view.getDevices()[0].key, owner);
   assert.equal(view.getDevices()[0].metrics.primary.id, temperature.id);
+  search.value = "";
+  search.dispatch("input");
 
   update([], "second", { ...state, deviceSettings: [{ key: owner, room: "Bedroom", primaryPointId: null, secondaryPointIds: [] }] });
   assert.equal(byClass(container, "dc-card-title")[0].textContent, "L1");
   assert.equal(byClass(container, "dc-room")[0].textContent, "Bedroom");
   assert.equal(byClass(byClass(container, "dc-card")[0], "dc-metric-value").length, 1);
   assert.equal(byClass(container, "dc-metric-value")[0].textContent, "11 %");
-  assert.equal(byClass(container, "dc-room-filter").some((entry) => entry.textContent === "Dining room"), false);
-  assert.equal(byClass(container, "dc-room-filter").some((entry) => entry.textContent === "Bedroom"), true);
-  assert.equal(byClass(container, "dc-floor-filter").find(button => button.dataset.floor === "unknown").attributes["aria-pressed"], "true");
+  const roomNames = byClass(container, "dc-room-toggle-name").map((entry) => entry.textContent);
+  assert.equal(roomNames.includes("Dining room"), false);
+  assert.equal(roomNames.includes("Bedroom"), true);
 });
 
 test("a missing chosen metric displays an unavailable placeholder instead of owner feedback", (t) => {
@@ -413,13 +414,12 @@ test("an explicit humidity display unit remains literal instead of applying the 
   }
 });
 
-test("device search and type filters combine with room selection and survive reading updates", (t) => {
+test("device search narrows the list and survives reading updates", (t) => {
   const light = { ...device("light", { brightnessStatus: point("brightnessStatus", 20) }), label: "Svjetlo Čajna", room: { label: "Kitchen" } };
   const climate = { ...device("climate", { temperature: point("temperature", 22) }), key: "AS/Modbus/ACX01", label: "ACX01", room: { label: "Kitchen" } };
   const sensor = { ...device("sensor", { temperature: point("temperature", 21) }), label: "Outside" };
   const { container, update } = setup(t, [light, climate, sensor]);
   const search = byClass(container, "dc-search")[0];
-  const type = byClass(container, "dc-type-filter")[0];
   const visible = () => byClass(container, "dc-card").filter((card) => !card.hidden);
   search.value = "cajna";
   search.dispatch("input");
@@ -428,24 +428,20 @@ test("device search and type filters combine with room selection and survive rea
   search.value = "modbus";
   search.dispatch("input");
   assert.equal(visible().length, 1);
-  type.value = "light";
-  type.dispatch("change");
+  search.value = "nothing like this";
+  search.dispatch("input");
   assert.equal(visible().length, 0);
   assert.equal(byClass(container, "dc-empty")[0].hidden, false);
-  type.value = "climate";
-  type.dispatch("change");
-  assert.equal(visible().length, 1);
+  search.value = "modbus";
+  search.dispatch("input");
   update([light, { ...climate, label: "ACX01 updated" }, sensor]);
   assert.equal(visible().length, 1);
   assert.equal(search.value, "modbus");
   assert.match(byClass(container, "dc-summary")[0].textContent, /1 od 3/);
   search.value = "";
   search.dispatch("input");
-  type.value = "all";
-  type.dispatch("change");
-  byClass(container, "dc-floor-filter").find(button => button.dataset.floor === "unknown").dispatch("click");
-  byClass(container, "dc-room-filter").find((button) => button.textContent === "Kitchen").dispatch("click");
-  assert.equal(visible().length, 2);
+  assert.equal(visible().length, 3);
+  assert.ok(byClass(container, "dc-room-toggle-name").some((name) => name.textContent === "Kitchen"));
 });
 
 test("bulk selection follows shown cards, survives refreshes and filters, and passes exact keys to the move dialog", (t) => {
@@ -475,8 +471,8 @@ test("bulk selection follows shown cards, survives refreshes and filters, and pa
   assert.equal(byClass(container, "dc-selection-count")[0].textContent, "Odabrano: 2");
   byClass(container, "dc-move-selection")[0].dispatch("click");
   assert.deepEqual(moves, [[climate.key, light.key]]);
-  byClass(container, "dc-floor-filter").find(button => button.dataset.floor === "unknown").dispatch("click");
-  byClass(container, "dc-room-filter").find((button) => button.textContent === "Empty room").dispatch("click");
+  search.value = "no such device";
+  search.dispatch("input");
   assert.equal(byClass(container, "dc-card").filter((card) => !card.hidden).length, 0);
   assert.equal(byClass(container, "dc-selection-count")[0].textContent, "Odabrano: 2");
   update([climate], undefined, state);
@@ -580,13 +576,6 @@ function sensorWidgets(count = 30) {
   return Array.from({ length: count }, (_, index) => ({ id: `01/ES/Application/Items/Sensor${index}/Values/RmTmp`, value: 20, state: 0, unit: "°C", updatedAt: "initial" }));
 }
 
-function selectFloor(container, key) {
-  const button = byClass(container, "dc-floor-filter").find(entry => entry.dataset.floor === key);
-  assert(button, `Missing floor ${key}`);
-  button.dispatch("click");
-  return button;
-}
-
 test("a card refresh reads its own stable key, stays usable offline and never writes or resets a draft", async t => {
   let finish;
   const calls = [], writes = [];
@@ -611,7 +600,7 @@ test("a card refresh reads its own stable key, stays usable offline and never wr
   assert.deepEqual(writes, []);
 });
 
-test("room and floor refresh targets stay independent of search results and changes of selected room", async t => {
+test("heading refreshes keep their own target, and their status stays while searching", async t => {
   let finish;
   const calls = [];
   const devices = [
@@ -623,28 +612,20 @@ test("room and floor refresh targets stay independent of search results and chan
     floors: [{ id: "f1", name: "1. kat A" }, { id: "f2", name: "1. kat B" }],
     onRefresh: target => { calls.push(target); return new Promise(resolve => { finish = resolve; }); },
   });
-  const roomButton = byClass(container, "dc-refresh-room")[0];
-  const floorButton = byClass(container, "dc-refresh-floor")[0];
-  assert.equal(roomButton.hidden, true); assert.equal(floorButton.hidden, true);
-  selectFloor(container, "f1");
-  byClass(container, "dc-room-filter").find(button => button.dataset.room === "room:k1").dispatch("click");
+  const kitchens = byClass(container, "dc-grid-heading-room").filter(node => node.textContent === "Kitchen");
+  assert.equal(kitchens.length, 2, "rooms with the same name keep separate headings");
+  byClass(kitchens[1], "dc-heading-refresh")[0].dispatch("click");
+  assert.deepEqual(calls[0], { scope: "room", id: "k2" });
   const search = byClass(container, "dc-search")[0]; search.value = "no results"; search.dispatch("input");
-  assert.equal(floorButton.hidden, false); assert.equal(roomButton.hidden, false);
-  roomButton.dispatch("click");
-  assert.deepEqual(calls[0], { scope: "room", id: "k1" });
-  selectFloor(container, "f2");
+  assert.match(byClass(container, "dc-scope-status")[0].textContent, /Kitchen: čekam/, "the status stays while the heading is hidden");
   finish({ readAt: "2026-11-06T12:00:00Z", pointCount: 1, errorCount: 0 }); await flush();
-  assert.equal(byClass(container, "dc-scope-status")[0].hidden, true, "old room feedback must not appear under a different floor");
-  floorButton.dispatch("click");
-  assert.deepEqual(calls[1], { scope: "floor", id: "f2" });
+  assert.match(byClass(container, "dc-scope-status")[0].textContent, /Kitchen: osvježeno/);
+  search.value = ""; search.dispatch("input");
+  byClass(byClass(container, "dc-grid-heading-floor").find(node => node.textContent === "1. kat A"), "dc-heading-refresh")[0].dispatch("click");
+  assert.deepEqual(calls[1], { scope: "floor", id: "f1" });
   finish({ readAt: "2026-11-06T12:00:01Z", pointCount: 1, errorCount: 1 }); await flush();
-  assert.match(byClass(container, "dc-scope-status")[0].textContent, /1 bez očitanja/);
-  selectFloor(container, "f1");
-  byClass(container, "dc-room-filter").find(button => button.dataset.room === "room:k1").dispatch("click");
-  floorButton.dispatch("click");
-  assert.match(byClass(container, "dc-scope-status")[0].textContent, /1\. kat A: čekam/);
-  finish({ readAt: "2026-11-06T12:00:02Z", pointCount: 2, errorCount: 0 }); await flush();
-  assert.match(byClass(container, "dc-scope-status")[0].textContent, /1\. kat A: osvježeno/);
+  assert.match(byClass(container, "dc-scope-status")[0].textContent, /1\. kat A: .*1 bez očitanja/);
+  assert.equal(byClass(container, "dc-scope-status")[0].className.includes("dc-refresh-error"), true);
 });
 
 test("a failed card refresh shows a retryable local error", async t => {
@@ -657,109 +638,53 @@ test("a failed card refresh shows a retryable local error", async t => {
   assert.match(byClass(container, "dc-refresh-status").at(-1).textContent, /nije uspjelo.*EWS nedostupan/);
 });
 
-test("many rooms stay behind compact floor buttons and selecting a floor shows only its rooms", t => {
+test("the floor list names each floor once, known floors first, and every floor can be reached", t => {
   const devices = Array.from({ length: 52 }, (_, index) => ({
     ...device("sensor", {}), key: `ES/S${index}`, label: `S${index}`,
     room: { id: `r${index}`, label: index < 39 ? `Room ${index % 13}` : `Room · ZX${index}`, floorId: index < 39 ? `floor:${Math.floor(index / 13) + 1}` : null },
   }));
-  const { container, update } = setup(t, devices, undefined, false, undefined, { floors: [1, 2, 3].map(n => ({ id: `floor:${n}`, name: `${n}. kat` })) });
-  const roomList = byClass(container, "dc-room-filters")[0];
-  assert.equal(roomList.hidden, true);
-  assert.equal(byClass(container, "dc-room-filter").length, 1);
-  assert.deepEqual(byClass(container, "dc-floor-filter").map(button => button.dataset.floor), ["floor:1", "floor:2", "floor:3", "unknown"]);
-  const firstFloor = selectFloor(container, "floor:1");
-  assert.equal(firstFloor.attributes["aria-pressed"], "true");
-  assert.equal(roomList.hidden, false);
-  assert.equal(roomList.children.length, 14);
-  assert.equal(roomList.children.some(button => /kat|ZX/.test(button.textContent)), false, "the selected floor is already shown above the room list");
-  assert.equal(byClass(container, "dc-card").length, 13);
-  assert.match(byClass(container, "dc-summary")[0].textContent, /13 od 52/);
-  byClass(container, "dc-room-filter").find(button => button.dataset.room === "room:r1").dispatch("click");
-  assert.equal(byClass(container, "dc-card").length, 1);
-  assert.equal(byClass(container, "dc-card-title")[0].textContent, "S1");
-  update(devices);
-  assert.equal(byClass(container, "dc-floor-filter").find(button => button.dataset.floor === "floor:1"), firstFloor);
-  assert.equal(byClass(container, "dc-card").length, 1);
-  selectFloor(container, "floor:2");
-  assert.equal(byClass(container, "dc-card").length, 13);
-  assert.equal(roomList.children.every(button => !button.dataset.room.startsWith("room:") || devices.slice(13, 26).some(device => button.dataset.room === `room:${device.room.id}`)), true);
-  byClass(container, "dc-room-filter").find(button => button.dataset.room === "all").dispatch("click");
-  assert.equal(roomList.hidden, true);
-  assert.equal(byClass(container, "dc-card").length, 24);
+  const lists = [];
+  const { view } = setup(t, devices, undefined, false, undefined, { floors: [1, 2, 3].map(n => ({ id: `floor:${n}`, name: `${n}. kat` })), onFloors: floors => lists.push(floors) });
+  assert.deepEqual(lists.at(-1), [
+    { key: "floor:1", label: "1. kat", count: 13 }, { key: "floor:2", label: "2. kat", count: 13 },
+    { key: "floor:3", label: "3. kat", count: 13 }, { key: "unknown", label: "Kat nije određen", count: 13 },
+  ]);
+  for (const { key } of lists.at(-1)) assert.equal(view.jumpToFloor(key), true, key);
 });
 
-test("unknown floors, level zero, numbered room names and empty registered rooms remain separately accessible", t => {
+test("level zero, unknown floors and devices without a room each get a heading; an empty floor gets none", t => {
   const devices = [
     { ...device("sensor", {}), key: "ES/Level0", room: { label: "Guard room", floorId: "floor:0" } },
     { ...device("sensor", {}), key: "ES/Floor3", room: { label: "Kitchen", floorId: "floor:3" } },
     { ...device("sensor", {}), key: "ES/Unknown", room: { label: "Office 301 · ZX11" } },
     { ...device("sensor", {}), key: "ES/Unassigned" },
   ];
-  const { container, update } = setup(t, devices);
-  update(devices, undefined, { rooms: ["empty"], floors: [0, 2, 3].map(n => ({ id: `floor:${n}`, name: `${n}. kat` })), roomDetails: [{ id: "empty", name: "Empty room", floorId: "floor:2" }] });
-  assert.deepEqual(byClass(container, "dc-floor-filter").map(button => button.dataset.floor), ["floor:0", "floor:2", "floor:3", "unknown"]);
-  selectFloor(container, "floor:0");
-  assert.equal(byClass(container, "dc-card")[0].dataset.deviceKey, "ES/Level0");
-  selectFloor(container, "unknown");
-  assert.equal(byClass(container, "dc-card")[0].dataset.deviceKey, "ES/Unknown");
-  assert(byClass(container, "dc-room-filter").some(button => button.textContent === "Office 301 · ZX11"));
-  selectFloor(container, "floor:2");
-  assert.equal(byClass(container, "dc-card").length, 0);
-  assert(byClass(container, "dc-room-filter").some(button => button.textContent === "Empty room"));
-  byClass(container, "dc-room-filter").find(button => button.dataset.room === "unassigned").dispatch("click");
-  assert.equal(byClass(container, "dc-card")[0].dataset.deviceKey, "ES/Unassigned");
-  assert.equal(byClass(container, "dc-room-filters")[0].hidden, true);
-  assert(byClass(container, "dc-floor-filter").every(button => button.attributes["aria-pressed"] === "false"));
+  const lists = [];
+  const { container, update } = setup(t, devices, undefined, false, undefined, { onFloors: floors => lists.push(floors) });
+  update(devices, undefined, { floors: [0, 2, 3].map(n => ({ id: `floor:${n}`, name: `${n}. kat` })), roomDetails: [{ id: "empty", name: "Empty room", floorId: "floor:2" }] });
+  assert.deepEqual(gridSequence(container), ["F:0. kat", "R:Guard room", "ES/Level0", "F:3. kat", "R:Kitchen", "ES/Floor3",
+    "F:Kat nije određen", "R:Office 301 · ZX11", "ES/Unknown", "F:Bez prostorije", "ES/Unassigned"]);
+  assert.deepEqual(lists.at(-1).map(floor => floor.key), ["floor:0", "floor:3", "unknown", "unassigned"]);
 });
 
-test("floor filtering combines with search, type, paging and selection across unloaded devices", t => {
-  const devices = Array.from({ length: 90 }, (_, index) => ({
-    ...device(index % 2 ? "light" : "sensor", {}), key: `ES/Sensor${index}`, label: `Sensor ${index}`,
-    room: { id: `kitchen-${index < 60 ? 1 : 2}`, label: "Kitchen", floorId: `floor:${index < 60 ? 1 : 2}` },
-  }));
-  const moves = [];
-  const { container, update } = setup(t, devices, undefined, false, undefined, { onMove: selected => moves.push(selected.map(d => d.key)), floors: [1, 2].map(n => ({ id: `floor:${n}`, name: `${n}. kat` })) });
-  update(devices, undefined, { roomEditingEnabled: true });
-  selectFloor(container, "floor:1");
-  assert.equal(byClass(container, "dc-card").length, 24);
-  byClass(container, "dc-load-button")[0].dispatch("click");
-  assert.equal(byClass(container, "dc-card").length, 48);
-  byClass(container, "dc-select-devices")[0].dispatch("click");
-  byClass(container, "dc-select-shown")[0].dispatch("click");
-  assert.equal(byClass(container, "dc-selection-count")[0].textContent, "Odabrano: 60");
-  selectFloor(container, "floor:2");
-  assert.equal(byClass(container, "dc-card").length, 24, "floor changes reset progressive rendering");
-  const type = byClass(container, "dc-type-filter")[0];
-  type.value = "sensor"; type.dispatch("change");
-  assert.equal(byClass(container, "dc-card").length, 15);
-  const search = byClass(container, "dc-search")[0];
-  search.value = "sensor 82"; search.dispatch("input");
-  assert.equal(byClass(container, "dc-card").length, 1);
-  assert.equal(byClass(container, "dc-card-title")[0].textContent, "Sensor 82");
-  update(devices, undefined, { roomEditingEnabled: true });
-  assert.equal(byClass(container, "dc-card").length, 1);
-  byClass(container, "dc-move-selection")[0].dispatch("click");
-  assert.deepEqual(moves.map(keys => [...keys].sort()), [devices.slice(0, 60).map(d => d.key).sort()]);
-});
 
-test("incremental readings retain floor selection and button identity, and removed floors reset safely", t => {
+test("incremental readings keep heading identity, and a removed floor drops its heading and list entry", t => {
   const model = require("../public/devices/deviceModel");
   const first = { id: "01/ES/Zones/Z101/S1/Values/RmTmp", value: 20, state: 0, unit: "°C" };
   const second = { id: "01/ES/Zones/Z201/S2/Values/RmTmp", value: 21, state: 0, unit: "°C" };
-  const { container, update, view } = setup(t, [], undefined, false, "first", { model });
+  const lists = [];
+  const { container, update, view } = setup(t, [], undefined, false, "first", { model, onFloors: floors => lists.push(floors) });
   const options = { widgets: [first, second], roomByZone: { "ES/Zones/Z101": "Kitchen1", "ES/Zones/Z201": "Kitchen2" }, floors: [1, 2].map(n => ({ id: `floor:${n}`, name: `${n}. kat` })), roomDetails: [1, 2].map(n => ({ id: `Kitchen${n}`, name: "Kitchen", floorId: `floor:${n}` })) };
   update([], "first", options);
-  const button = selectFloor(container, "floor:2");
-  const room = byClass(container, "dc-room-filters")[0].children[1];
-  room.dispatch("click");
+  const heading = byClass(container, "dc-grid-heading-floor").find(node => node.textContent === "2. kat");
+  const reports = lists.length;
   assert.deepEqual(view.updateValues({ widgets: [{ id: second.id, value: 24 }], readAt: "second" }), { changedDevices: 1, updatedCards: 1 });
-  assert.equal(byClass(container, "dc-floor-filter").find(entry => entry.dataset.floor === "floor:2"), button);
-  assert.equal(byClass(container, "dc-room-filters")[0].children[1], room);
-  assert.equal(byClass(container, "dc-metric-value")[0].textContent, "24 °C");
+  assert.equal(byClass(container, "dc-grid-heading-floor").find(node => node.textContent === "2. kat"), heading);
+  assert.equal(lists.length, reports, "a reading does not resend the floor list");
   update([], "third", { ...options, widgets: [first], floors: options.floors.slice(0, 1), roomDetails: options.roomDetails.slice(0, 1) });
-  assert.equal(byClass(container, "dc-room-filters")[0].hidden, true);
-  assert.equal(byClass(container, "dc-room-filter")[0].attributes["aria-pressed"], "true");
-  assert.equal(byClass(container, "dc-card").length, 1);
+  assert.equal(byClass(container, "dc-grid-heading-floor").some(node => node.textContent === "2. kat"), false);
+  assert.deepEqual(lists.at(-1).map(floor => floor.key), ["floor:1"]);
+  assert.equal(view.jumpToFloor("floor:2"), false);
   assert.equal(byClass(container, "dc-card")[0].dataset.deviceKey, "ES/Zones/Z101/S1");
 });
 
@@ -770,12 +695,10 @@ test("incremental values touch only the changed visible card and skip filtering 
   const cards = byClass(container, "dc-card");
   const untouched = byClass(cards[0], "dc-metric-value")[0];
   const assignments = untouched.textAssignments;
-  const roomFilter = byClass(container, "dc-room-filter")[0];
   const result = view.updateValues({ widgets: [{ id: widgets[1].id, value: 25 }], readAt: "second" });
   assert.deepEqual(result, { changedDevices: 1, updatedCards: 1 });
   assert.equal(byClass(cards[1], "dc-metric-value")[0].textContent, "25 °C");
   assert.equal(untouched.textAssignments, assignments);
-  assert.equal(byClass(container, "dc-room-filter")[0], roomFilter);
   const titleAssignments = byClass(cards[1], "dc-card-title")[0].textAssignments;
   const summary = byClass(container, "dc-summary")[0];
   const summaryAssignments = summary.textAssignments;
@@ -900,17 +823,14 @@ test("light group cards hold their listed lights in a closed disclosure and rele
   assert.equal(panel.open, true);
   assert.equal(byClass(panel, "dc-group-member-list")[0].children[0], nestedNode);
 
-  // A type filter that hides the group shows the light on its own, captioned with its group.
-  const typeFilter = byClass(container, "dc-type-filter")[0];
-  typeFilter.value = "light";
-  typeFilter.dispatch("change");
+  // A search that leaves the group out shows the light on its own, captioned with its group.
+  const search = byClass(container, "dc-search")[0];
+  search.value = "svjetlo";
+  search.dispatch("input");
   assert.deepEqual(keys(grid), [member.key, loose.key]);
   assert.equal(byClass(nestedNode, "dc-group-note")[0].textContent, "U grupi: Grupa hodnik");
-  typeFilter.value = "all";
-  typeFilter.dispatch("change");
 
   // A text search lists matching lights flat instead of hiding them in a closed group.
-  const search = byClass(container, "dc-search")[0];
   search.value = "svjetlo 1";
   search.dispatch("input");
   assert.deepEqual(keys(grid), [member.key]);
@@ -997,8 +917,8 @@ test("a light listed by two groups shows a full row in each and shares its comma
   const checkboxA = byClass(rowA, "dc-device-checkbox")[0];
   checkboxA.checked = true;
   checkboxA.dispatch("change");
-  const typeFilter = byClass(container, "dc-type-filter")[0];
-  typeFilter.dispatch("change");
+  const search = byClass(container, "dc-search")[0];
+  search.dispatch("input");
   assert.equal(byClass(rowB, "dc-device-checkbox")[0].checked, true);
   assert.equal(rowB.className.split(" ").includes("dc-card-selected"), true);
   assert.equal(byClass(container, "dc-select-shown")[0].textContent, "Odaberi sve rezultate (3)");
@@ -1006,25 +926,17 @@ test("a light listed by two groups shows a full row in each and shares its comma
   assert.equal(byClass(container, "dc-selection-count")[0].textContent, "Odabrano: 3");
   byClass(container, "dc-select-devices")[0].dispatch("click");
 
-  // With both groups filtered out, the light stands alone once and names both groups.
-  typeFilter.value = "light";
-  typeFilter.dispatch("change");
+  // With both groups left out by a search, the light stands alone once and names both groups.
+  search.value = "svjetlo";
+  search.dispatch("input");
   assert.deepEqual(gridCardKeys(container), [light.key]);
   assert.equal(cardOf(light.key), rowA);
   assert.equal(rowB.hidden, true);
   assert.equal(byClass(rowA, "dc-group-note")[0].textContent, "U grupama: Grupa A, Grupa B");
-  typeFilter.value = "all";
-  typeFilter.dispatch("change");
+  search.value = "";
+  search.dispatch("input");
   assert.equal(byClass(rowA, "dc-group-note")[0].hidden, true);
   assert.equal(byClass(rowB, "dc-group-note")[0].hidden, true);
-
-  // Only Grupa B shown: the light sits inside it, not on the main list and not twice.
-  selectFloor(container, "f1");
-  byClass(container, "dc-room-filter").find((button) => button.dataset.room === "room:rB").dispatch("click");
-  assert.deepEqual(gridCardKeys(container), [groupB.key]);
-  assert.deepEqual(rowsOf(groupB.key).map((node) => node.dataset.deviceKey), [light.key]);
-  assert.equal(byClass(grid, "dc-card").filter((node) => node.dataset.deviceKey === light.key).length, 1);
-  byClass(container, "dc-room-filter").find((button) => button.textContent === "Svi uređaji").dispatch("click");
 
   // Removing the light from Grupa B removes only that row.
   update(undefined, undefined, { ...settings, deviceSettings: [settings.deviceSettings[0], { key: groupB.key, lightMembers: [] }] });
@@ -1045,8 +957,8 @@ test("a light listed by two groups shows a full row in each and shares its comma
   update(undefined, undefined, { ...settings, deviceSettings: [{ key: "ES/gone", lightMembers: [light.key] }, settings.deviceSettings[1], settings.deviceSettings[0]] });
   assert.equal(rowsOf(groupA.key)[0], rowA);
   assert.deepEqual(rowsOf(groupB.key).map((node) => node.dataset.deviceKey), [light.key]);
-  typeFilter.value = "light";
-  typeFilter.dispatch("change");
+  search.value = "svjetlo";
+  search.dispatch("input");
   assert.equal(byClass(rowA, "dc-group-note")[0].textContent, "U grupama: Grupa B, Grupa A");
 });
 
@@ -1099,11 +1011,11 @@ test("a zone card lists its paired sensors, and a saved or emptied list replaces
   assert.deepEqual(keys(grid), [zone.key, first.key, second.key, loose.key]);
   assert.equal(panel().hidden, true);
 
-  // With the zone filtered out, a paired sensor stands alone and names its zone.
+  // With the zone left out by a search, a paired sensor stands alone and names its zone.
   update(undefined, undefined, { deviceSettings: [] });
-  const typeFilter = byClass(container, "dc-type-filter")[0];
-  typeFilter.value = "sensor";
-  typeFilter.dispatch("change");
+  const search = byClass(container, "dc-search")[0];
+  search.value = "senzor";
+  search.dispatch("input");
   assert.deepEqual(keys(grid), [first.key, second.key, loose.key]);
   assert.equal(byClass(grid.children[0], "dc-group-note")[0].textContent, "U zoni: Zona Z1");
 });
@@ -1147,28 +1059,23 @@ const gridHeadings = (container) => byClass(byClass(container, "dc-grid")[0], "d
 const gridSequence = (container) => byClass(container, "dc-grid")[0].children
   .map((node) => node.dataset.deviceKey || `${node.className.includes("dc-grid-heading-floor") ? "F" : "R"}:${node.textContent}`);
 
-test("a floor view heads each room before its cards", (t) => {
+test("a floor heads each room before its cards", (t) => {
   const devices = [
     placed("climate", "ES/C10", "Klima", { id: "r10", label: "Ured 10", floorId: "f1" }),
     placed("light", "ES/L2", "Svjetlo", { id: "r2", label: "Ured 2", floorId: "f1" }),
     placed("zone", "ES/Z2", "Zona", { id: "r2", label: "Ured 2", floorId: "f1" }),
   ];
   const { container } = setup(t, devices, undefined, false, undefined, { floors: twoFloors });
-  selectFloor(container, "f1");
-  assert.deepEqual(gridSequence(container), ["R:Ured 2", "ES/Z2", "ES/L2", "R:Ured 10", "ES/C10"]);
+  assert.deepEqual(gridSequence(container), ["F:1. kat", "R:Ured 2", "ES/Z2", "ES/L2", "R:Ured 10", "ES/C10"]);
 });
 
-test("all floors adds floor headings; one selected room shows none", (t) => {
+test("every floor and room gets a heading", (t) => {
   const devices = [
     placed("light", "ES/A", "A", { id: "r1", label: "Ured 1", floorId: "f1" }),
     placed("light", "ES/B", "B", { id: "r2", label: "Hodnik", floorId: "f2" }),
   ];
   const { container } = setup(t, devices, undefined, false, undefined, { floors: twoFloors });
   assert.deepEqual(gridSequence(container), ["F:1. kat", "R:Ured 1", "ES/A", "F:2. kat", "R:Hodnik", "ES/B"]);
-  selectFloor(container, "f1");
-  byClass(container, "dc-room-filter").find((button) => button.dataset.room === "room:r1").dispatch("click");
-  assert.deepEqual(gridHeadings(container), []);
-  assert.deepEqual(gridSequence(container), ["ES/A"]);
 });
 
 test("a room split by load more keeps a single heading", (t) => {
@@ -1177,10 +1084,10 @@ test("a room split by load more keeps a single heading", (t) => {
     placed("light", "ES/X", "Svjetlo", { id: "small", label: "Ured", floorId: "f1" }),
   ];
   const { container } = setup(t, devices, undefined, false, undefined, { floors: twoFloors });
-  assert.deepEqual(gridHeadings(container), ["R:Dvorana"]);
+  assert.deepEqual(gridHeadings(container), ["F:1. kat", "R:Dvorana"]);
   assert.equal(byClass(container, "dc-card").length, 24);
   byClass(container, "dc-load-button")[0].dispatch("click");
-  assert.deepEqual(gridHeadings(container), ["R:Dvorana", "R:Ured"]);
+  assert.deepEqual(gridHeadings(container), ["F:1. kat", "R:Dvorana", "R:Ured"]);
   assert.equal(byClass(container, "dc-card").length, 31);
   assert.equal(byClass(container, "dc-load-count")[0].textContent, "Prikazane kartice: 31 od 31");
 });
@@ -1199,14 +1106,13 @@ test("two rooms with the same name get separate headings", (t) => {
     placed("zone", "ES/A0", "0", { id: "a", label: "Kuhinja", floorId: "f1" }),
   ];
   const { container } = setup(t, devices, undefined, false, undefined, { floors: twoFloors });
-  selectFloor(container, "f1");
-  assert.deepEqual(gridSequence(container), ["R:Kuhinja", "ES/A0", "ES/A1", "R:Kuhinja", "ES/B1"]);
+  assert.deepEqual(gridSequence(container), ["F:1. kat", "R:Kuhinja", "ES/A0", "ES/A1", "R:Kuhinja", "ES/B1"]);
 });
 
-test("unassigned devices follow the rooms under their own heading", (t) => {
+test("without known floors, unassigned devices follow the rooms under their own heading", (t) => {
   const devices = [
     placed("light", "ES/N", "N", undefined),
-    placed("light", "ES/A", "A", { id: "r1", label: "Ured 1", floorId: "f1" }),
+    placed("light", "ES/A", "A", { id: "r1", label: "Ured 1" }),
   ];
   const { container } = setup(t, devices, undefined, false, undefined, { floors: twoFloors });
   assert.deepEqual(gridSequence(container), ["R:Ured 1", "ES/A", "R:Bez prostorije", "ES/N"]);
@@ -1251,15 +1157,15 @@ test("a room heading collapses its cards, shows its count and remembers the stab
   assert.equal(toggle.attributes["aria-expanded"], "true");
   toggle.dispatch("click");
   assert.equal(toggle.attributes["aria-expanded"], "false");
-  assert.deepEqual(gridSequence(container), ["R:Hodnik", "ES/B", "R:Ured 12 uređaja"]);
+  assert.deepEqual(gridSequence(container), ["F:1. kat", "R:Hodnik", "ES/B", "R:Ured 12 uređaja"]);
   assert.match(toggle.attributes["aria-label"], /^Ured 1 · 2 uređaja$/);
   assert.deepEqual(storage.saved(), ["room:r1"]);
   assert.match(byClass(container, "dc-summary")[0].textContent, /2 u sklopljenim prostorijama/);
   // A full re-render (as after an SSE configuration update) keeps the room collapsed.
   update(twoRooms());
-  assert.deepEqual(gridSequence(container), ["R:Hodnik", "ES/B", "R:Ured 12 uređaja"]);
+  assert.deepEqual(gridSequence(container), ["F:1. kat", "R:Hodnik", "ES/B", "R:Ured 12 uređaja"]);
   toggle.dispatch("click");
-  assert.deepEqual(gridSequence(container), ["R:Hodnik", "ES/B", "R:Ured 1", "ES/A1", "ES/A2"]);
+  assert.deepEqual(gridSequence(container), ["F:1. kat", "R:Hodnik", "ES/B", "R:Ured 1", "ES/A1", "ES/A2"]);
   assert.deepEqual(storage.saved(), []);
 });
 
@@ -1267,38 +1173,26 @@ test("collapsed rooms are restored from storage by id, even after a rename", (t)
   stubStorage(t, ["room:r1"]);
   const renamed = twoRooms().map((entry) => entry.room.id === "r1" ? { ...entry, room: { ...entry.room, label: "Sastanci" } } : entry);
   const { container } = setup(t, renamed, undefined, false, undefined, { floors: twoFloors });
-  assert.deepEqual(gridSequence(container), ["R:Hodnik", "ES/B", "R:Sastanci2 uređaja"]);
+  assert.deepEqual(gridSequence(container), ["F:1. kat", "R:Hodnik", "ES/B", "R:Sastanci2 uređaja"]);
   assert.equal(roomToggle(container, "Sastanci").attributes["aria-expanded"], "false");
 });
 
-test("search and type filters show matches inside collapsed rooms without changing the saved state", (t) => {
+test("search shows matches inside collapsed rooms without changing the saved state", (t) => {
   const storage = stubStorage(t, ["room:r1"]);
   const devices = [...twoRooms(), placed("climate", "ES/K", "Klima", { id: "r1", label: "Ured 1", floorId: "f1" })];
   const { container } = setup(t, devices, undefined, false, undefined, { floors: twoFloors });
   const search = byClass(container, "dc-search")[0];
   search.value = "A2"; search.dispatch("input");
-  assert.deepEqual(gridSequence(container), ["ES/A2"]);
+  assert.deepEqual(gridSequence(container), ["F:1. kat", "R:Ured 1", "ES/A2"]);
   search.value = "es/"; search.dispatch("input");
   assert.ok(gridSequence(container).includes("ES/A1"));
   const toggle = roomToggle(container, "Ured 1");
   assert.equal(toggle.attributes["aria-expanded"], "true");
   assert.equal(toggle.disabled, true);
   search.value = ""; search.dispatch("input");
-  const type = byClass(container, "dc-type-filter")[0];
-  type.value = "light"; type.dispatch("change");
-  assert.deepEqual(gridSequence(container), ["R:Hodnik", "ES/B", "R:Ured 1", "ES/A1", "ES/A2"]);
-  type.value = "all"; type.dispatch("change");
   assert.equal(toggle.disabled, false);
-  assert.deepEqual(gridSequence(container).slice(0, 1), ["R:Hodnik"]);
+  assert.deepEqual(gridSequence(container).slice(0, 2), ["F:1. kat", "R:Hodnik"]);
   assert.deepEqual(storage.saved(), ["room:r1"]);
-});
-
-test("a single selected room ignores its collapsed state because it has no heading", (t) => {
-  stubStorage(t, ["room:r1"]);
-  const { container } = setup(t, twoRooms(), undefined, false, undefined, { floors: twoFloors });
-  selectFloor(container, "f1");
-  byClass(container, "dc-room-filter").find((button) => button.dataset.room === "room:r1").dispatch("click");
-  assert.deepEqual(gridSequence(container), ["ES/A1", "ES/A2"]);
 });
 
 test("a collapsed room does not use up the progressive display limit", (t) => {
@@ -1308,7 +1202,7 @@ test("a collapsed room does not use up the progressive display limit", (t) => {
     placed("light", "ES/X", "Svjetlo", { id: "small", label: "Ured", floorId: "f1" }),
   ];
   const { container } = setup(t, devices, undefined, false, undefined, { floors: twoFloors });
-  assert.deepEqual(gridSequence(container), ["R:Dvorana30 uređaja", "R:Ured", "ES/X"]);
+  assert.deepEqual(gridSequence(container), ["F:1. kat", "R:Dvorana30 uređaja", "R:Ured", "ES/X"]);
   assert.equal(byClass(container, "dc-load-more")[0].hidden, true);
   roomToggle(container, "Dvorana").dispatch("click");
   assert.equal(byClass(container, "dc-card").length, 24);
@@ -1328,9 +1222,9 @@ test("a card updated while its room is collapsed shows the new state when expand
 test("blocked storage leaves rooms expanded and toggles still work", (t) => {
   stubStorage(t, ["room:r1"], { fail: true });
   const { container } = setup(t, twoRooms(), undefined, false, undefined, { floors: twoFloors });
-  assert.deepEqual(gridSequence(container), ["R:Hodnik", "ES/B", "R:Ured 1", "ES/A1", "ES/A2"]);
+  assert.deepEqual(gridSequence(container), ["F:1. kat", "R:Hodnik", "ES/B", "R:Ured 1", "ES/A1", "ES/A2"]);
   roomToggle(container, "Ured 1").dispatch("click");
-  assert.deepEqual(gridSequence(container), ["R:Hodnik", "ES/B", "R:Ured 12 uređaja"]);
+  assert.deepEqual(gridSequence(container), ["F:1. kat", "R:Hodnik", "ES/B", "R:Ured 12 uređaja"]);
 });
 
 test("a collapsed room counts the lights nested in its group card", (t) => {
@@ -1341,7 +1235,7 @@ test("a collapsed room counts the lights nested in its group card", (t) => {
   const other = placed("light", "ES/B", "B", { id: "r2", label: "Hodnik", floorId: "f1" });
   const { container, update } = setup(t, [group, ...members, other], undefined, false, undefined, { floors: twoFloors });
   update(undefined, undefined, { deviceSettings: [{ key: group.key, lightMembers: members.map((member) => member.key) }] });
-  assert.deepEqual(gridSequence(container), ["R:Hodnik", "ES/B", "R:Ured 13 uređaja"]);
+  assert.deepEqual(gridSequence(container), ["F:1. kat", "R:Hodnik", "ES/B", "R:Ured 13 uređaja"]);
   assert.match(byClass(container, "dc-summary")[0].textContent, /^Uređaji: 4 · kartice: 1 · 3 u sklopljenim prostorijama/);
 });
 
@@ -1354,13 +1248,6 @@ test("devices under the floor-level Bez prostorije heading are never collapsed",
   ];
   const { container } = setup(t, devices, undefined, false, undefined, { floors: twoFloors });
   assert.deepEqual(gridSequence(container), ["F:1. kat", "R:Ured 1", "ES/A", "F:2. kat", "R:Hodnik", "ES/B", "F:Bez prostorije", "ES/N"]);
-});
-
-test("a selected floor keeps its collapsed rooms collapsed", (t) => {
-  stubStorage(t, ["room:r1"]);
-  const { container } = setup(t, twoRooms(), undefined, false, undefined, { floors: twoFloors });
-  selectFloor(container, "f1");
-  assert.deepEqual(gridSequence(container), ["R:Hodnik", "ES/B", "R:Ured 12 uređaja"]);
 });
 
 const hasClass = (node, name) => node.className.split(" ").includes(name);
@@ -1469,13 +1356,12 @@ test("in the mobile app tiles are the default view, and a stored choice still wi
   assert.equal(hasClass(again.container, "dc-view-tiles"), false, "the app remembers that cards were chosen");
 });
 
-test("in the mobile app search and type filter open from a search button and reset when closed", (t) => {
+test("in the mobile app the search opens from a search button and resets when closed", (t) => {
   const sensor = { ...device("sensor", { temperature: point("temperature", 21.4, { unit: "°C", control: null }) }), key: "ES/sensor", label: "Senzor sobe" };
   const climate = { ...device("climate", { temperature: point("temperature", 22, { unit: "°C", control: null }) }), key: "ES/climate", label: "Klima" };
   const { container } = setup(t, [sensor, climate], async () => {}, false, undefined, { app: true });
   const [toggle] = byClass(container, "dc-search-toggle");
   const [search] = byClass(container, "dc-search");
-  const [typeFilter] = byClass(container, "dc-type-filter");
   const cardFor = (label) => byClass(container, "dc-card").find((node) => byClass(node, "dc-card-title")[0].textContent === label);
   assert.equal(toggle.type, "button");
   assert.equal(toggle.attributes["aria-label"], "Pretraži uređaje");
@@ -1487,13 +1373,10 @@ test("in the mobile app search and type filter open from a search button and res
   search.value = "Senzor";
   search.dispatch("input");
   assert.equal(cardFor("Klima"), undefined, "the search filters the devices");
-  typeFilter.value = "sensor";
-  typeFilter.dispatch("change");
   toggle.dispatch("click");
   assert.equal(hasClass(container, "dc-search-open"), false);
   assert.equal(toggle.attributes["aria-expanded"], "false");
   assert.equal(search.value, "");
-  assert.equal(typeFilter.value, "all");
   assert.ok(cardFor("Klima"), "closing the search shows every device again");
 });
 
@@ -1661,4 +1544,132 @@ test("a controllable light has no note, and the climate mode reading hides only 
   climate.roles.modeStatus = { ...climate.roles.modeStatus, value: 2 };
   update([light, climate]);
   assert.equal(modeReading().hidden, false);
+});
+
+// Sidebar navigation: search is the only filter; floors are reached by jumping to their headings.
+const kitchenAndOffice = () => [
+  placed("sensor", "ES/K", "Kitchen sensor", { id: "kitchen", label: "Kitchen", floorId: "k1" }),
+  placed("sensor", "ES/O", "Office sensor", { id: "office", label: "Office", floorId: "k1" }),
+];
+
+test("the section offers search only", (t) => {
+  const { container } = setup(t, kitchenAndOffice(), undefined, false, undefined, { floors: [{ id: "k1", name: "1. kat" }] });
+  for (const name of ["dc-type-filter", "dc-room-panel", "dc-floor-filters", "dc-room-filters", "dc-scope-actions"]) assert.equal(byClass(container, name).length, 0, name);
+  assert.equal(byClass(container, "dc-search").length, 1);
+});
+
+test("one floor with rooms still shows its heading and a refresh for it", (t) => {
+  const calls = [];
+  const { container } = setup(t, kitchenAndOffice(), undefined, false, undefined, {
+    floors: [{ id: "k1", name: "1. kat" }], onRefresh: (target) => { calls.push(target); return new Promise(() => {}); },
+  });
+  const floorHeadings = byClass(container, "dc-grid-heading-floor");
+  const roomHeadings = byClass(container, "dc-grid-heading-room");
+  assert.equal(floorHeadings.length, 1);
+  assert.equal(roomHeadings.length, 2);
+  for (const node of [...floorHeadings, ...roomHeadings]) assert.equal(byClass(node, "dc-heading-refresh").length, 1);
+  const floorRefresh = byClass(floorHeadings[0], "dc-heading-refresh")[0];
+  assert.equal(floorRefresh.attributes["aria-label"], "Osvježi kat: 1. kat");
+  assert.equal(floorRefresh.title, "Osvježi kat: 1. kat");
+  floorRefresh.dispatch("click");
+  assert.deepEqual(calls, [{ scope: "floor", id: "k1" }]);
+  assert.equal(floorRefresh.disabled, true, "a running refresh is not started twice");
+  const office = roomHeadings.find((node) => /Office/.test(node.textContent));
+  assert.equal(byClass(office, "dc-heading-refresh")[0].attributes["aria-label"], "Osvježi prostoriju: Office");
+  byClass(office, "dc-heading-refresh")[0].dispatch("click");
+  assert.deepEqual(calls[1], { scope: "room", id: "office" });
+  assert.match(byClass(container, "dc-scope-status")[0].textContent, /Office: čekam/);
+});
+
+test("devices without a room or floor refresh as their own scope", (t) => {
+  const calls = [];
+  const devices = [
+    placed("sensor", "ES/A", "A", { id: "a", label: "Attic" }),
+    placed("sensor", "ES/K", "K", { id: "kitchen", label: "Kitchen", floorId: "k1" }),
+    placed("sensor", "ES/U", "U"),
+  ];
+  const { container } = setup(t, devices, undefined, false, undefined, {
+    floors: [{ id: "k1", name: "1. kat" }], onRefresh: (target) => { calls.push(target); return new Promise(() => {}); },
+  });
+  const floorHeading = (text) => byClass(container, "dc-grid-heading-floor").find((node) => node.textContent === text);
+  byClass(floorHeading("Kat nije određen"), "dc-heading-refresh")[0].dispatch("click");
+  byClass(floorHeading("Bez prostorije"), "dc-heading-refresh")[0].dispatch("click");
+  assert.deepEqual(calls, [{ scope: "floor", id: null }, { scope: "room", id: null }]);
+});
+
+test("an installation without floors or rooms gets no headings and no floor list", (t) => {
+  const lists = [];
+  const { container } = setup(t, [placed("sensor", "ES/A", "A"), placed("light", "ES/B", "B")], undefined, false, undefined, { onFloors: (floors) => lists.push(floors) });
+  assert.equal(byClass(container, "dc-grid-heading").length, 0);
+  assert.ok(lists.length >= 1);
+  assert.ok(lists.at(-1).length <= 1);
+});
+
+test("read-only demo cards have no heading refresh", (t) => {
+  const { container } = setup(t, kitchenAndOffice(), undefined, true, undefined, { floors: [{ id: "k1", name: "1. kat" }] });
+  assert.ok(byClass(container, "dc-grid-heading").length > 0);
+  assert.equal(byClass(container, "dc-heading-refresh").length, 0);
+});
+
+function twoFloorBuilding(ground = 6, first = 4) {
+  const floorDevices = (count, floorId, room) => Array.from({ length: count }, (_, index) =>
+    placed("sensor", `ES/${floorId}/${String(index).padStart(3, "0")}`, `${room} ${String(index).padStart(3, "0")}`, { id: `${floorId}-room`, label: room, floorId }));
+  return [...floorDevices(ground, "p", "Hall"), ...floorDevices(first, "k1", "Office")];
+}
+const groundAndFirst = [{ id: "p", name: "Prizemlje" }, { id: "k1", name: "1. kat" }];
+
+test("the floor list follows display order and counts every device", (t) => {
+  const lists = [];
+  const { container } = setup(t, twoFloorBuilding(6, 4), undefined, false, undefined, { floors: groundAndFirst, onFloors: (floors) => lists.push(floors) });
+  assert.deepEqual(lists.at(-1), [{ key: "p", label: "Prizemlje", count: 6 }, { key: "k1", label: "1. kat", count: 4 }]);
+  const before = lists.length;
+  const search = byClass(container, "dc-search")[0];
+  search.value = "office";
+  search.dispatch("input");
+  assert.equal(lists.length, before, "searching does not change the floor list");
+});
+
+test("jumping to a floor beyond the first batch shows it and focuses its heading", (t) => {
+  const { container, view } = setup(t, twoFloorBuilding(30, 3), undefined, false, undefined, { floors: groundAndFirst });
+  const grid = byClass(container, "dc-grid")[0];
+  assert.equal(byClass(grid, "dc-grid-heading-floor").some((node) => node.textContent === "1. kat"), false, "the first floor is past the first batch");
+  const focused = [];
+  const scrolled = [];
+  const previous = { scrollIntoView: Object.getOwnPropertyDescriptor(Object.getPrototypeOf(grid), "scrollIntoView"), focus: Object.getOwnPropertyDescriptor(Object.getPrototypeOf(grid), "focus") };
+  const proto = Object.getPrototypeOf(grid);
+  proto.scrollIntoView = function (options) { scrolled.push({ node: this, options }); };
+  proto.focus = function (options) { focused.push({ node: this, options }); };
+  t.after(() => { for (const [name, descriptor] of Object.entries(previous)) { if (descriptor) Object.defineProperty(proto, name, descriptor); else delete proto[name]; } });
+  assert.equal(view.jumpToFloor("k1"), true);
+  const heading = byClass(grid, "dc-grid-heading-floor").find((node) => node.textContent === "1. kat");
+  assert.ok(heading, "the floor heading is in the grid");
+  assert.equal(heading.tabIndex, -1);
+  assert.equal(scrolled.at(-1).node, heading);
+  assert.equal(scrolled.at(-1).options.block, "start");
+  assert.equal(focused.at(-1).node, heading);
+  assert.deepEqual(focused.at(-1).options, { preventScroll: true });
+  assert.equal(view.jumpToFloor("nowhere"), false);
+});
+
+test("jumping clears an active search first", (t) => {
+  const { container, view } = setup(t, twoFloorBuilding(6, 3), undefined, false, undefined, { floors: groundAndFirst });
+  const search = byClass(container, "dc-search")[0];
+  search.value = "xyz";
+  search.dispatch("input");
+  assert.equal(byClass(container, "dc-card").filter((card) => !card.hidden).length, 0);
+  assert.equal(view.jumpToFloor("k1"), true);
+  assert.equal(search.value, "");
+  assert.ok(byClass(byClass(container, "dc-grid")[0], "dc-grid-heading-floor").some((node) => node.textContent === "1. kat"));
+  assert.match(byClass(container, "dc-sr-only")[0].textContent, /Pretraga je obrisana\./);
+});
+
+test("jumping keeps collapsed rooms collapsed", (t) => {
+  stubStorage(t, ["room:k1-room"]);
+  const { container, view } = setup(t, twoFloorBuilding(6, 3), undefined, false, undefined, { floors: groundAndFirst });
+  assert.equal(view.jumpToFloor("k1"), true);
+  const grid = byClass(container, "dc-grid")[0];
+  assert.ok(byClass(grid, "dc-grid-heading-floor").some((node) => node.textContent === "1. kat"));
+  const office = byClass(grid, "dc-grid-heading-room").find((node) => /Office/.test(node.textContent));
+  assert.ok(office.className.split(" ").includes("dc-room-collapsed"));
+  assert.equal(gridCardKeys(container).some((key) => key.startsWith("ES/k1/")), false);
 });

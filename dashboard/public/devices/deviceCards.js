@@ -178,7 +178,7 @@
   }
 
   // showModeBadge: false when the page header already shows the control mode.
-  function create({ container, onWrite, onSettings, onRooms, onMove, onRefresh, readOnly = false, controlDeviceKeys = new Set(), showModeBadge = true }) {
+  function create({ container, onWrite, onSettings, onRooms, onMove, onRefresh, onFloors, readOnly = false, controlDeviceKeys = new Set(), showModeBadge = true }) {
     const canControl = device => !readOnly || controlDeviceKeys.has(device.key);
     if (!container || typeof container.append !== "function") throw new TypeError("Device cards need a DOM container.");
     const cards = new Map();
@@ -188,22 +188,20 @@
     let refreshSequence = 0;
     let devices = [];
     let connection = "idle";
-    let selectedRoom = "all";
-    let selectedFloor = "all";
-    let availableRooms = new Map();
-    let floors = new Map();
     let floorNames = new Map();
-    let roomFloors = new Map();
     let registeredFloors = [];
     let roomDefinitions = [];
-    let roomsSignature = "";
+    // Floors as the sidebar lists them; onFloors hears only about changes.
+    let floorsSignature = "";
+    // Page entries from the last applyFilter, for jumping to a floor.
+    let lastEntries = [];
+    let shownNodes = new Set();
     let destroyed = false;
     let demoMode = false;
     let latestReadAt;
     let readClockAvailable = false;
     let settingsEnabled = false;
     let roomEditingEnabled = false;
-    let registeredRooms = [];
     let selectionMode = false;
     const selectedKeys = new Set();
     let devicesByKey = new Map();
@@ -260,8 +258,8 @@
       viewSwitch.append(button);
       return button;
     });
-    // In the mobile app search and type filter stay folded behind this button
-    // (CSS shows it only there). Closing resets both, so no filter stays on unseen.
+    // In the mobile app the search stays folded behind this button (CSS shows
+    // it only there). Closing clears it, so no search stays on unseen.
     const searchToggle = el("button", "dc-search-toggle");
     searchToggle.type = "button";
     searchToggle.setAttribute("aria-label", "Pretraži uređaje");
@@ -274,9 +272,8 @@
       container.classList.toggle("dc-search-open", searchOpen);
       searchToggle.setAttribute("aria-expanded", String(searchOpen));
       if (searchOpen) { if (typeof search.focus === "function") search.focus(); return; }
-      if (search.value === "" && typeFilter.value === "all") return;
+      if (search.value === "") return;
       search.value = "";
-      typeFilter.value = "all";
       applyFilter();
     });
     headerActions.append(viewSwitch, searchToggle, simulationBadge, reset);
@@ -292,21 +289,7 @@
     const searchLabel = el("label", "", "Pretraži uređaje");
     searchLabel.setAttribute("for", search.id);
     searchField.append(el("legend", "", "Pretraži uređaje"), search, searchLabel);
-    const typeField = el("fieldset", "form-field dc-type-field");
-    const typeFilter = el("select", "browser-default dc-type-filter");
-    typeFilter.id = "device-type-filter";
-    typeFilter.setAttribute("aria-label", "Vrsta uređaja");
-    for (const [value, label] of [["all", "Sve vrste"], ...Object.entries(typeLabels)]) {
-      const option = el("option", "", label);
-      option.value = value;
-      typeFilter.append(option);
-    }
-    typeFilter.value = "all";
-    typeFilter.addEventListener("change", applyFilter);
-    const typeLabel = el("label", "", "Vrsta uređaja");
-    typeLabel.setAttribute("for", typeFilter.id);
-    typeField.append(el("legend", "", "Vrsta uređaja"), typeFilter, typeLabel);
-    searchTools.append(searchField, typeField, headerActions);
+    searchTools.append(searchField, headerActions);
     const management = el("div", "dc-management");
     const manageRooms = el("button", "btn-small outlined dc-manage-rooms", "Prostorije");
     manageRooms.type = "button";
@@ -342,76 +325,6 @@
     const managementStatus = el("p", "dc-management-status");
     managementStatus.setAttribute("role", "status");
     managementStatus.hidden = true;
-    const floorFilters = el("div", "dc-floor-filters");
-    floorFilters.setAttribute("role", "group");
-    floorFilters.setAttribute("aria-label", "Prikaz uređaja po katu");
-    const roomListLabel = el("p", "dc-room-list-label");
-    const floorHint = el("p", "dc-floor-hint");
-    const filters = el("div", "dc-room-filters");
-    filters.setAttribute("role", "group");
-    filters.setAttribute("aria-label", "Prikaz uređaja po prostoriji");
-    const roomPanel = el("details", "collapsible app-disclosure dc-room-panel");
-    const roomSummary = el("summary", "collapsible-header", "Kat i prostorija: svi uređaji");
-    const roomPanelBody = el("div", "collapsible-body");
-    roomPanelBody.append(floorFilters, roomListLabel, filters, floorHint);
-    roomPanel.append(roomSummary, roomPanelBody);
-    let roomPanelAnimation;
-    const locationMotion = () => typeof roomPanel.animate === "function"
-      && globalThis.matchMedia?.("(prefers-reduced-motion: no-preference)").matches;
-    roomSummary.addEventListener("click", (event) => {
-      const animate = locationMotion();
-      if (!animate && !roomPanelAnimation) return;
-
-      event.preventDefault();
-      const opening = !roomPanel.open || roomPanelBody.inert;
-      const startHeight = roomPanel.getBoundingClientRect().height;
-      stopRoomPanelAnimation();
-      if (!opening && roomPanelBody.contains(document.activeElement)) roomSummary.focus({ preventScroll: true });
-      roomPanel.open = opening;
-      if (animate) animateRoomPanelHeight(startHeight, opening);
-    });
-
-    function stopRoomPanelAnimation() {
-      roomPanelAnimation?.cancel();
-      roomPanelAnimation = undefined;
-      roomPanelBody.inert = false;
-      roomPanel.classList.remove("dc-room-panel-animating", "dc-room-panel-closing");
-    }
-
-    function animateRoomPanelHeight(startHeight, opening) {
-      const endHeight = roomPanel.getBoundingClientRect().height;
-      if (startHeight === endHeight) return;
-      // Keep the native contents rendered during closing, while the panel shrinks.
-      roomPanel.open = true;
-      roomPanelBody.inert = !opening;
-      roomPanel.classList.add("dc-room-panel-animating");
-      roomPanel.classList.toggle("dc-room-panel-closing", !opening);
-      const animation = roomPanel.animate(
-        [{ height: `${startHeight}px` }, { height: `${endHeight}px` }],
-        { duration: 260, easing: "ease-out", fill: "both" }
-      );
-      roomPanelAnimation = animation;
-      animation.onfinish = () => {
-        if (roomPanelAnimation !== animation) return;
-        roomPanel.open = opening;
-        stopRoomPanelAnimation();
-      };
-    }
-    const scopeActions = el("div", "dc-scope-actions");
-    const refreshFloor = el("button", "btn-small outlined dc-refresh-floor");
-    const refreshRoom = el("button", "btn-small outlined dc-refresh-room");
-    const floorRefreshLabel = el("span");
-    const roomRefreshLabel = el("span");
-    refreshFloor.type = refreshRoom.type = "button";
-    refreshFloor.append(icon("refresh"), floorRefreshLabel);
-    refreshRoom.append(icon("refresh"), roomRefreshLabel);
-    refreshFloor.title = "Osvježi sve uređaje na odabranom katu, bez obzira na pretragu i vrstu uređaja.";
-    refreshRoom.title = "Osvježi sve uređaje u odabranoj prostoriji, bez obzira na pretragu i vrstu uređaja.";
-    const floorTarget = () => ({ scope: "floor", id: selectedFloor === "unknown" ? null : selectedFloor });
-    const roomTarget = () => ({ scope: "room", id: selectedRoom === "unassigned" ? null : selectedRoom.slice(5) });
-    refreshFloor.addEventListener("click", () => { if (!refreshFloor.hidden) void startRefresh(floorTarget(), floorLabel(selectedFloor)); });
-    refreshRoom.addEventListener("click", () => { if (!refreshRoom.hidden) void startRefresh(roomTarget(), selectedRoom === "unassigned" ? "Bez prostorije" : availableRooms.get(selectedRoom)); });
-    scopeActions.append(refreshFloor, refreshRoom);
     const scopeStatus = el("p", "dc-refresh-status dc-scope-status");
     scopeStatus.setAttribute("role", "status");
     scopeStatus.setAttribute("aria-live", "polite");
@@ -437,7 +350,7 @@
     const announce = el("div", "dc-sr-only");
     announce.setAttribute("role", "status");
     announce.setAttribute("aria-live", "polite");
-    container.replaceChildren(searchTools, management, selectionActions, managementStatus, roomPanel, scopeActions, scopeStatus, summary, readWarning, grid, loadMore, empty, sheetBackdrop, announce);
+    container.replaceChildren(searchTools, management, selectionActions, managementStatus, scopeStatus, summary, readWarning, grid, loadMore, empty, sheetBackdrop, announce);
     // Esc closes the sheet wherever focus is, e.g. after a drag left it on the page.
     const sheetKeydown = (event) => { if (event.key === "Escape" && openCard) { event.preventDefault?.(); closeSheet(); } };
     container.addEventListener("keydown", sheetKeydown);
@@ -545,26 +458,16 @@
         status.classList.toggle("dc-refresh-error", state?.error === true);
       }
     }
+    // Floor and room refreshes start beside their headings and report here, latest first.
     function renderScopeActions() {
-      const enabled = typeof onRefresh === "function";
-      refreshFloor.hidden = !enabled || selectedFloor === "all";
-      refreshRoom.hidden = !enabled || selectedRoom === "all";
-      scopeActions.hidden = refreshFloor.hidden && refreshRoom.hidden;
-      floorRefreshLabel.textContent = "Osvježi kat";
-      roomRefreshLabel.textContent = "Osvježi prostoriju";
-      refreshFloor.setAttribute("aria-label", `Osvježi kat: ${floorLabel(selectedFloor)}`);
-      refreshRoom.setAttribute("aria-label", `Osvježi prostoriju: ${availableRooms.get(selectedRoom) || "Bez prostorije"}`);
-      paintRefresh(refreshFloor, floorTarget());
-      paintRefresh(refreshRoom, roomTarget());
-      const state = [!refreshRoom.hidden && refreshes.get(refreshKey(roomTarget())),
-        !refreshFloor.hidden && refreshes.get(refreshKey(floorTarget()))].filter(Boolean).sort((a, b) => b.sequence - a.sequence)[0];
+      const state = [...refreshes.values()].filter((entry) => entry.scope !== "device").sort((a, b) => b.sequence - a.sequence)[0];
       scopeStatus.hidden = !state;
       scopeStatus.textContent = state?.message || "";
       scopeStatus.classList.toggle("dc-refresh-error", state?.error === true);
     }
     async function startRefresh(target, label, button, status) {
       if (destroyed || typeof onRefresh !== "function" || refreshes.get(refreshKey(target))?.pending) return;
-      const state = { pending: true, message: `${label}: čekam očitanja…`, error: false, sequence: ++refreshSequence };
+      const state = { pending: true, message: `${label}: čekam očitanja…`, error: false, scope: target.scope, sequence: ++refreshSequence };
       refreshes.set(refreshKey(target), state);
       const paint = () => { if (!destroyed) { if (button) paintRefresh(button, target, status); renderScopeActions(); } };
       paint();
@@ -653,26 +556,80 @@
       displayOrder = (typeof sort === "function" ? sort(devices, registeredFloors) : devices).map((device) => device.key);
     }
 
-    // A heading opens each floor and room in the shown slice, but only when
-    // the whole result spans more than one of them; a room continued after
-    // "Prikaži još uređaja" keeps its single heading. When floors are headed,
-    // devices without a room sit under their own floor-level "Bez prostorije"
-    // heading, matching the filter bar where it stands beside the floors.
+    // A heading opens each floor and room in the shown slice, and each one can
+    // refresh what it heads. Floors are headed once any device has a known floor
+    // (or there are several), rooms once any device has a room; a room continued
+    // after "Prikaži još uređaja" keeps its single heading. When floors are
+    // headed, devices without a room sit under their own floor-level
+    // "Bez prostorije" heading, which is also a jump target in the sidebar.
     function headingFloorKey(device) { return device.room?.label ? device.room.floorId || "unknown" : null; }
+
+    function refreshTarget(key) {
+      if (key === "floor:unassigned" || key === "unassigned") return { scope: "room", id: null };
+      if (key.startsWith("floor:")) return { scope: "floor", id: key === "floor:unknown" ? null : key.slice(6) };
+      return { scope: "room", id: key.slice(5) };
+    }
+
+    // The ↻ beside a heading; none on read-only views without onRefresh.
+    function headingRefresh(node, key, text) {
+      if (typeof onRefresh !== "function") return;
+      let button = node.headingRefresh;
+      if (!button) {
+        button = el("button", "dc-heading-refresh");
+        button.type = "button";
+        button.append(icon("refresh"));
+        button.addEventListener("click", () => void startRefresh(refreshTarget(key), button.headingText, button));
+        node.append(button);
+        node.headingRefresh = button;
+      }
+      const label = key.startsWith("floor:") && key !== "floor:unassigned" ? `Osvježi kat: ${text}` : `Osvježi prostoriju: ${text}`;
+      button.headingText = text;
+      button.setAttribute("aria-label", label);
+      button.title = label;
+      paintRefresh(button, refreshTarget(key));
+    }
 
     function heading(key, className, text) {
       let node = headings.get(key);
-      if (!node) { node = el("h3", `dc-grid-heading ${className}`); headings.set(key, node); }
-      if (node.textContent !== text) node.textContent = text;
+      if (!node) {
+        node = el("h3", `dc-grid-heading ${className}`);
+        node.headingName = el("span", "dc-heading-name");
+        node.append(node.headingName);
+        headings.set(key, node);
+      }
+      if (node.headingName.textContent !== text) node.headingName.textContent = text;
+      headingRefresh(node, key, text);
       return node;
     }
 
     function headingLayout(page) {
-      const showFloors = new Set(page.map(headingFloorKey).filter(Boolean)).size > 1;
-      const showRooms = new Set(page.map(roomKey)).size > 1;
+      const floorKeys = new Set(page.map(headingFloorKey).filter(Boolean));
+      const showFloors = floorKeys.size > 1 || [...floorKeys].some((key) => key !== "unknown");
+      const showRooms = page.some((device) => roomKey(device) !== "unassigned");
       // Only a device under a room heading can be collapsed, so a hidden card
       // always has a visible toggle that brings it back.
       return { showFloors, showRooms, roomHeaded: (device) => showRooms && !(showFloors && !headingFloorKey(device)) };
+    }
+
+    // The floors the sidebar offers as jump targets, in display order. Counts
+    // include nested lights and sensors and ignore the search.
+    function reportFloors() {
+      if (typeof onFloors !== "function") return;
+      const topLevel = devices.filter((device) => !(memberParents.get(device.key) || []).length);
+      const counts = new Map();
+      if (headingLayout(topLevel).showFloors) {
+        for (const key of displayOrder) {
+          const device = devicesByKey.get(key);
+          if (!device) continue;
+          const floor = headingFloorKey(device) || "unassigned";
+          counts.set(floor, (counts.get(floor) || 0) + 1);
+        }
+      }
+      const floors = [...counts].map(([key, count]) => ({ key, label: key === "unassigned" ? "Bez prostorije" : floorLabel(key), count }));
+      const signature = JSON.stringify(floors);
+      if (signature === floorsSignature) return;
+      floorsSignature = signature;
+      onFloors(floors);
     }
 
     // A room heading is a disclosure button. Its count is shown only while the
@@ -717,9 +674,10 @@
       toggle.disabled = !collapsible;
       toggle.setAttribute("aria-expanded", String(!folded));
       toggle.setAttribute("aria-label", `${text} · ${deviceCount(count)}`);
-      toggle.title = !collapsible ? "Sklapanje prostorija ne vrijedi dok su pretraga ili vrsta uređaja aktivne."
+      toggle.title = !collapsible ? "Sklapanje prostorija ne vrijedi dok je pretraga aktivna."
         : folded ? "Prikaži uređaje u prostoriji" : "Sakrij uređaje u prostoriji";
       node.classList.toggle("dc-room-collapsed", folded);
+      headingRefresh(node, key, text);
       return node;
     }
 
@@ -750,11 +708,9 @@
 
     function applyFilter() {
       const query = searchText(search.value.trim());
-      const signature = JSON.stringify([query, selectedFloor, selectedRoom, typeFilter.value]);
+      const signature = query;
       if (signature !== filterSignature) { filterSignature = signature; displayLimit = CARD_BATCH_SIZE; }
-      filteredDevices = displayOrder.map((key) => devicesByKey.get(key)).filter((device) => device && (selectedRoom === "all" || roomKey(device) === selectedRoom)
-        && (selectedFloor === "all" || device.room && (device.room.floorId || "unknown") === selectedFloor)
-        && (typeFilter.value === "all" || device.type === typeFilter.value) && searchIndex.get(device.key)?.includes(query));
+      filteredDevices = displayOrder.map((key) => devicesByKey.get(key)).filter((device) => device && searchIndex.get(device.key)?.includes(query));
       const count = filteredDevices.length;
       // A text search lists matching lights on their own, captioned with their
       // groups. Otherwise a shown group holds all of its accessible lights,
@@ -765,9 +721,9 @@
       const filteredParents = (key) => (memberParents.get(key) || []).filter((parent) => filteredIndex.has(parent))
         .sort((a, b) => filteredIndex.get(a) - filteredIndex.get(b));
       pageDevices = nested ? filteredDevices.filter((device) => !filteredParents(device.key).length) : filteredDevices;
-      // Collapsing is ignored while a search or type filter is active, so a
-      // match inside a collapsed room is never hidden. The saved state is kept.
-      const collapsible = query === "" && typeFilter.value === "all";
+      // Collapsing is ignored while a search is active, so a match inside a
+      // collapsed room is never hidden. The saved state is kept.
+      const collapsible = query === "";
       const layout = headingLayout(pageDevices);
       const roomCounts = new Map();
       // Counts include lights and sensors nested in group or zone cards, like the room registry.
@@ -785,6 +741,7 @@
       }
       foldedTotal = [...markedRooms].reduce((total, key) => total + (roomCounts.get(key) || 0), 0);
       pageEntryCount = entries.length;
+      lastEntries = entries;
       visibleTotal = pageDevices.length - foldedCards;
       const shownEntries = entries.slice(0, displayLimit);
       const shownDevices = shownEntries.filter((device) => !folded(device));
@@ -831,6 +788,7 @@
       // Moving existing nodes preserves focused controls and their drafts.
       // Only the requested slice, with its headings, belongs to the live grid.
       const nodes = withHeadings(shownEntries, layout, { folded, roomCounts, collapsible });
+      shownNodes = new Set(nodes);
       for (let index = 0; index < nodes.length; index++) {
         if (grid.children[index] !== nodes[index]) grid.insertBefore(nodes[index], grid.children[index] || null);
       }
@@ -845,24 +803,11 @@
       loadButton.disabled = loadMore.hidden;
       selectShown.title = `Odaberi sve uređaje koji odgovaraju filtrima (${count}), uključujući one niže na popisu.`;
       selectShown.textContent = `Odaberi sve rezultate (${count})`;
-      for (const button of filters.querySelectorAll("button")) {
-        button.setAttribute("aria-pressed", String(button.dataset.room === selectedRoom));
-      }
-      for (const button of floorFilters.querySelectorAll("button")) {
-        const pressed = button.dataset.floor ? button.dataset.floor === selectedFloor
-          : selectedFloor === "all" && button.dataset.room === selectedRoom;
-        button.setAttribute("aria-pressed", String(pressed));
-      }
-      roomSummary.textContent = selectedRoom === "unassigned" ? "Kat i prostorija: bez prostorije"
-        : selectedRoom !== "all" ? `Prostorije: ${availableRooms.get(selectedRoom)}${selectedFloor !== "all" ? ` · ${floorLabel(selectedFloor)}` : ""}`
-          : selectedFloor === "all" ? "Kat i prostorija: svi uređaji"
-            : `Kat i prostorija: ${floorLabel(selectedFloor)} · sve prostorije`;
       updateSummary();
       emptyTitle.textContent = devices.length ? "Nema pronađenih uređaja" : "Kartice čekaju vrijednosti";
-      emptyDescription.textContent = devices.length ? "Promijeni pretragu, vrstu uređaja, kat ili prostoriju." : "Dodaj vrijednosti uređaja u postojeći prikaz. Njihove prepoznate funkcije pojavit će se zajedno ovdje.";
+      emptyDescription.textContent = devices.length ? "Promijeni pretragu." : "Dodaj vrijednosti uređaja u postojeći prikaz. Njihove prepoznate funkcije pojavit će se zajedno ovdje.";
       empty.hidden = count !== 0;
       grid.hidden = count === 0;
-      roomPanel.hidden = devices.length === 0;
       management.hidden = !roomEditingEnabled;
       manageRooms.hidden = !roomEditingEnabled || typeof onRooms !== "function";
       selectDevices.hidden = !roomEditingEnabled || typeof onMove !== "function";
@@ -874,105 +819,29 @@
       moveSelected.disabled = selectedKeys.size === 0;
       selectShown.disabled = count === 0;
       renderScopeActions();
+      reportFloors();
     }
 
-    let locationAnimations = [];
-    function chooseLocation(floor, room) {
-      const floorChanged = floor !== selectedFloor;
-      if (!floorChanged && room === selectedRoom) return;
-
-      const animate = locationMotion();
-      const resizePanel = animate && floorChanged && roomPanel.open;
-      const startHeight = resizePanel ? roomPanel.getBoundingClientRect().height : 0;
-      if (resizePanel) stopRoomPanelAnimation();
-      for (const animation of locationAnimations) animation.cancel();
-      locationAnimations = [];
-      selectedFloor = floor;
-      selectedRoom = room;
-      if (floorChanged) renderRoomFilters();
-      applyFilter();
-
-      if (resizePanel) animateRoomPanelHeight(startHeight, true);
-      if (!animate) return;
-      const results = empty.hidden ? [...grid.children] : [empty];
-      if (floorChanged && !filters.hidden) results.push(roomListLabel, filters);
-      locationAnimations = results.map(node => node.animate([{ opacity: .4 }, { opacity: 1 }], {
-        duration: 180,
-        easing: "ease-out",
-      }));
-    }
-
-    function renderRoomFilters() {
-      filters.replaceChildren();
-      const choosingFloor = selectedFloor === "all";
-      filters.hidden = choosingFloor;
-      roomListLabel.hidden = choosingFloor;
-      roomListLabel.textContent = choosingFloor ? "" : `Prostorije · ${floorLabel(selectedFloor)}`;
-      floorHint.hidden = !choosingFloor || selectedRoom === "unassigned" || !floors.size;
-      floorHint.textContent = "Odaberi kat za prikaz njegovih prostorija.";
-      if (choosingFloor) return;
-      const available = [["all", "Sve prostorije"], ...[...availableRooms].filter(([key]) => roomFloors.get(key) === selectedFloor)];
-      for (const [key, label] of available) {
-        const button = el("button", "btn-small outlined dc-room-filter", label);
-        button.type = "button";
-        button.dataset.room = key;
-        if (key !== "all") button.title = label;
-        button.addEventListener("click", () => chooseLocation(selectedFloor, key));
-        filters.append(button);
+    // Shows a floor's heading from the sidebar: clears the search, loads the
+    // batches up to the floor and focuses its heading. Collapsed rooms stay collapsed.
+    function jumpToFloor(key) {
+      if (destroyed) return false;
+      if (search.value !== "") {
+        search.value = "";
+        announce.textContent = "Pretraga je obrisana.";
+        applyFilter();
       }
-    }
-
-    function updateFilters() {
-      const available = new Map();
-      const definitions = new Map(roomDefinitions.map(room => [room.id, room]));
-      const nextRoomFloors = new Map();
-      for (const room of registeredRooms) if (typeof room === "string" && room) {
-        const detail = definitions.get(room);
-        available.set(`room:${room}`, detail?.name || room);
-        nextRoomFloors.set(`room:${room}`, detail?.floorId || "unknown");
-      }
-      for (const room of roomDefinitions) {
-        available.set(`room:${room.id}`, room.name);
-        nextRoomFloors.set(`room:${room.id}`, room.floorId || "unknown");
-      }
-      for (const device of devices) if (device.room?.label) {
-        available.set(roomKey(device), device.room.label);
-        nextRoomFloors.set(roomKey(device), device.room.floorId || "unknown");
-      }
-      const ordered = [...available].sort((a, b) => a[1].localeCompare(b[1], "hr", { numeric: true }));
-      const hasUnassigned = devices.some(device => !device.room?.label);
-      const signature = JSON.stringify([ordered, [...nextRoomFloors], registeredFloors, hasUnassigned]);
-      if (signature === roomsSignature) return;
-      roomsSignature = signature;
-      availableRooms = new Map(ordered);
-      roomFloors = nextRoomFloors;
-      floorNames = new Map(registeredFloors.map(floor => [floor.id, floor.name]));
-      floors = new Map(registeredFloors.map(floor => [floor.id, 0]));
-      for (const [id] of ordered) {
-        const key = roomFloors.get(id);
-        floors.set(key, (floors.get(key) || 0) + 1);
-      }
-      if (selectedFloor !== "all" && !floors.has(selectedFloor)) { selectedFloor = "all"; selectedRoom = "all"; }
-      if (selectedRoom !== "all" && !(selectedRoom === "unassigned" ? hasUnassigned : availableRooms.has(selectedRoom))) selectedRoom = "all";
-      floorFilters.replaceChildren();
-      for (const [key, label] of [["all", "Svi uređaji"], ...(hasUnassigned ? [["unassigned", "Bez prostorije"]] : [])]) {
-        const button = el("button", "btn-small outlined dc-room-filter", label);
-        button.type = "button";
-        button.dataset.room = key;
-        button.addEventListener("click", () => chooseLocation("all", key));
-        floorFilters.append(button);
-      }
-      const orderedFloors = [...floors].filter(([key]) => key !== "unknown").concat(floors.has("unknown") ? [["unknown", floors.get("unknown")]] : []);
-      for (const [key, count] of orderedFloors) {
-        const button = el("button", "btn-small outlined dc-floor-filter");
-        button.type = "button";
-        button.dataset.floor = key;
-        button.setAttribute("aria-label", `${floorLabel(key)} · ${count} prostorija`);
-        button.append(el("span", "dc-floor-name", floorLabel(key)), el("span", "dc-floor-count", count));
-        button.addEventListener("click", () => chooseLocation(key, "all"));
-        floorFilters.append(button);
-      }
-      renderRoomFilters();
+      const index = lastEntries.findIndex((device) => (headingFloorKey(device) || "unassigned") === key);
+      if (index < 0) return false;
+      const needed = Math.ceil((index + 1) / CARD_BATCH_SIZE) * CARD_BATCH_SIZE;
+      if (needed > displayLimit) { displayLimit = needed; applyFilter(); }
+      const node = headings.get(`floor:${key}`);
+      if (!node || !shownNodes.has(node)) return false;
+      node.tabIndex = -1;
+      const still = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      node.scrollIntoView?.({ block: "start", behavior: still ? "auto" : "smooth" });
+      node.focus?.({ preventScroll: true });
+      return true;
     }
 
     function makeCard(initial) {
@@ -1680,13 +1549,13 @@
       return card;
     }
 
-    function update({ widgets = [], status = "idle", metadataById = {}, roomByZone = {}, deviceSettings = [], roomRules = [], rooms = [], floors: savedFloors = [], roomDetails = [], roomEditingEnabled: roomsEnabled = false, demo = false, warnings = [], readAt, syncedAt, settingsEnabled: editingEnabled = false } = {}) {
+    function update({ widgets = [], status = "idle", metadataById = {}, roomByZone = {}, deviceSettings = [], roomRules = [], floors: savedFloors = [], roomDetails = [], roomEditingEnabled: roomsEnabled = false, demo = false, warnings = [], readAt, syncedAt, settingsEnabled: editingEnabled = false } = {}) {
       if (destroyed) return;
       settingsEnabled = editingEnabled === true;
       roomEditingEnabled = roomsEnabled === true;
-      registeredRooms = Array.isArray(rooms) ? rooms : [];
       registeredFloors = Array.isArray(savedFloors) ? savedFloors : [];
       roomDefinitions = Array.isArray(roomDetails) ? roomDetails : [];
+      floorNames = new Map(registeredFloors.map((floor) => [floor.id, floor.name]));
       if (!roomEditingEnabled) { selectionMode = false; selectedKeys.clear(); }
       if (demoMode !== Boolean(demo)) { drafts.clear(); commands.clear(); }
       demoMode = Boolean(demo);
@@ -1726,7 +1595,6 @@
       reset.hidden = !demoMode || drafts.size === 0;
       for (const device of devices) updateCard(device);
       reset.hidden = !demoMode || drafts.size === 0;
-      updateFilters();
       applyFilter();
     }
 
@@ -1762,18 +1630,18 @@
       }
       let updatedCards = 0;
       for (const key of dirty) if (updateCard(devicesByKey.get(key))) updatedCards++;
-      if (filtersChanged) { memberParents = groupMembership(); computeDisplayOrder(); updateFilters(); applyFilter(); }
+      if (filtersChanged) { memberParents = groupMembership(); computeDisplayOrder(); applyFilter(); }
       else if (connectionChanged) updateSummary();
       return { changedDevices: changed.length, updatedCards };
     }
 
     update();
-    return { update, updateValues, getDevices() { return devices.slice(); },
+    return { update, updateValues, jumpToFloor, getDevices() { return devices.slice(); },
       clearSelection(message = "") {
         selectedKeys.clear(); selectionMode = false; applyFilter();
         managementStatus.textContent = message; managementStatus.hidden = !message;
       },
-      destroy() { roomPanelAnimation?.cancel(); for (const animation of locationAnimations) animation.cancel(); closeSheet({ immediate: true }); if (closingCard) finishClose(closingCard); pageDocument?.removeEventListener?.("keydown", sheetKeydown); destroyed = true; scrollObserver?.disconnect(); drafts.clear(); commands.clear(); refreshes.clear(); cards.clear(); mirrors.clear(); selectedKeys.clear(); devices = []; displayOrder = []; headings.clear(); deviceIndex = null; devicePositions.clear(); devicesByKey.clear(); searchIndex.clear(); container.replaceChildren(); } };
+      destroy() { closeSheet({ immediate: true }); if (closingCard) finishClose(closingCard); pageDocument?.removeEventListener?.("keydown", sheetKeydown); destroyed = true; scrollObserver?.disconnect(); drafts.clear(); commands.clear(); refreshes.clear(); cards.clear(); mirrors.clear(); selectedKeys.clear(); devices = []; displayOrder = []; headings.clear(); deviceIndex = null; devicePositions.clear(); devicesByKey.clear(); searchIndex.clear(); container.replaceChildren(); } };
   }
 
   const api = { create };
