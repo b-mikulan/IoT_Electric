@@ -204,7 +204,7 @@ Sve stranice osim logina imaju isti izbornik s lijeve strane: `partials/sidebar.
 - **Aktivna stavka** ima `aria-current="page"`, svjetliju podlogu i okomitu oznaku `--sidebar-action` uz lijevi rub. Postavlja ju server prema zastavici stranice, ne JavaScript.
 - **Dno izbornika.** Prekidač teme, na glavnoj stranici u aplikaciji Moje obavijesti, zatim uloga i gumb Odjava.
 - **Sklapanje (desktop).** Gumb pored branda sklapa izbornik na ikone; nazivi ostaju dostupni čitačima zaslona i u `title`. Izbor se pamti u `localStorage` (`iotElectric.dashboard.sidebar`), a `theme.js` ga primijeni prije prvog iscrtavanja.
-- **Ladica (ispod 760 px i u mobilnoj aplikaciji).** Gumb `#sidebar-open` na početku zaglavlja otvara izbornik preko stranice; ostatak stranice je `inert` dok je otvoren. Esc, dodir pozadine ili odabir stavke ga zatvaraju i vraćaju fokus na gumb.
+- **Ladica (ispod 760 px i u mobilnoj aplikaciji).** Gumb `#sidebar-open` na početku zaglavlja otvara izbornik preko stranice; ostatak stranice je `inert` dok je otvoren. Gumb ✕ u izborniku, Esc, dodir pozadine ili odabir stavke ga zatvaraju i vraćaju fokus na gumb. Dijalozi stranice stoje izvan `.app-main`, pa dijalog otvoren iz ladice (Moje obavijesti) radi, a Esc tada zatvara samo dijalog.
 - **Prečaci katova.** Ispod Uređaja, samo na glavnoj stranici i samo kad zgrada ima barem dva kata. Klik ne filtrira: briše pretragu ako je aktivna, učita kartice do kata i fokusira naslov kata.
 - **Lampica alarma.** Uz Alarme, samo administratoru i samo na glavnoj stranici: crvena lampica s brojem zapisa na listi alarma kontrolera (`N+` kad EWS javlja još stranica). Skrivena je kad je lista prazna ili nečitljiva.
 

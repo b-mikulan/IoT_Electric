@@ -57,8 +57,10 @@
   }
   opener?.addEventListener("click", () => (isOpen() ? closeDrawer() : openDrawer()));
   backdrop?.addEventListener("click", () => closeDrawer());
+  document.getElementById("sidebar-close")?.addEventListener("click", () => closeDrawer());
+  // Escape in a dialog opened from the drawer (Moje obavijesti) closes only that dialog.
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && isOpen()) closeDrawer();
+    if (event.key === "Escape" && isOpen() && !document.querySelector("dialog[open]")) closeDrawer();
   });
   sidebar.addEventListener("click", (event) => {
     if (event.target?.closest?.("a")) closeDrawer();

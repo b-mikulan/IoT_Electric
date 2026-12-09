@@ -117,6 +117,19 @@ test("composed pages are private to the session that asked for them", async (t) 
   }
 });
 
+test("dialogs sit outside the page area the open drawer makes inert", async (t) => {
+  const base = await serve(t);
+  const depth = (html, end) => count(html.slice(0, end), "<div") - count(html.slice(0, end), "</div>");
+  for (const url of ["/", "/technical.html"]) {
+    const html = await (await fetch(base + url)).text();
+    const layout = html.indexOf('class="app-layout"');
+    const dialog = html.indexOf("<dialog");
+    assert.ok(layout > 0 && dialog > layout, url);
+    // At the first dialog the layout and the page area inside it are both closed again.
+    assert.equal(depth(html, dialog), depth(html, layout) - 1, url);
+  }
+});
+
 test("every page carries one sidebar with its own page marked current", async (t) => {
   const base = await serve(t);
   for (const url of ["/", "/technical.html", "/trends.html", "/transfer.html"]) {

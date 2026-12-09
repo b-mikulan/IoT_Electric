@@ -21,7 +21,7 @@ class Element {
   get text() { return [this.textContent, ...this.children.map(child => (typeof child === "string" ? child : child.text))].join(""); }
 }
 
-function load({ storageThrows = false, withSidebar = true } = {}) {
+function load({ storageThrows = false, withSidebar = true, openDialog = false } = {}) {
   const store = new Map();
   const document = { activeElement: null, listeners: {} };
   const make = (tag, props) => Object.assign(new Element(tag, props), { ownerDocument: document });
@@ -31,11 +31,13 @@ function load({ storageThrows = false, withSidebar = true } = {}) {
     "app-sidebar": sidebar,
     "sidebar-collapse": make("button"),
     "sidebar-open": make("button"),
+    "sidebar-close": make("button"),
     "sidebar-floors": make("ul", { hidden: true }),
     "sidebar-alarm": make("span", { hidden: true }),
     "sidebar-alarm-text": make("span"),
   } : {};
   const classes = withSidebar ? { ".app-main": make("div", { inert: false }), ".sidebar-backdrop": make("div", { hidden: true }) } : {};
+  if (openDialog) classes["dialog[open]"] = make("dialog");
   Object.assign(document, {
     documentElement: { dataset: {} },
     getElementById: id => ids[id] ?? null,
@@ -96,6 +98,22 @@ test("the drawer opens over the page and Escape closes it", () => {
   opener.dispatch("click");
   ids["app-sidebar"].dispatch("click", { target: firstLink });
   assert.equal("sidebarOpen" in root.dataset, false, "following a link closes it");
+});
+
+test("the close button inside the drawer closes it and returns focus", () => {
+  const { root, ids, classes, document } = load();
+  ids["sidebar-open"].dispatch("click");
+  ids["sidebar-close"].dispatch("click");
+  assert.equal("sidebarOpen" in root.dataset, false);
+  assert.equal(classes[".app-main"].inert, false);
+  assert.equal(document.activeElement, ids["sidebar-open"]);
+});
+
+test("Escape in a dialog opened from the drawer closes only the dialog", () => {
+  const { root, ids, key } = load({ openDialog: true });
+  ids["sidebar-open"].dispatch("click");
+  key("Escape");
+  assert.ok("sidebarOpen" in root.dataset);
 });
 
 test("floor shortcuts appear only for two or more floors and call back with the key", () => {
