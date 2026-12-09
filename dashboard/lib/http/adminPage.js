@@ -1,3 +1,11 @@
+const { renderSections } = require("./pageTemplates");
+const { readPartial } = require("./staticAssets");
+
+// The admin page is always an admin's, so its sidebar shows the whole admin group.
+function sidebar() {
+  return renderSections(readPartial("sidebar"), new Set(["adminPage", "signedIn", "admin", "manage"]));
+}
+
 function sendAdminPage(response) {
   return response.set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'").send(`<!doctype html>
 <html lang="hr">
@@ -19,18 +27,18 @@ function sendAdminPage(response) {
   </head>
   <body class="admin-page">
     <a class="admin-skip" href="#users">Preskoči na upravljanje korisnicima</a>
+    <div class="app-layout">
+${sidebar()}
+    <div class="app-main">
     <header class="app-header page-header admin-header">
       <div class="admin-container page-header-inner">
         <div class="page-header-copy">
-          <a class="brand" href="/" aria-label="IoT Electric"><span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span><span class="brand-name">IoT Electric</span></a>
-          <h1>Administracija</h1>
+${renderSections(readPartial("sidebar-toggle"))}          <h1>Administracija</h1>
           <p class="page-header-description">Korisnici, pristup prostorijama i postavke sustava.</p>
         </div>
         <div class="page-header-side">
           <p class="page-header-status admin-account">Administrator <strong id="admin-current-user">—</strong></p>
           <div class="admin-actions page-header-actions">
-            <a class="admin-button secondary" href="/">Natrag na dashboard</a>
-            <form action="/logout" method="post"><button class="admin-button secondary" type="submit">Odjava</button></form>
           </div>
         </div>
       </div>
@@ -42,12 +50,6 @@ function sendAdminPage(response) {
         <div><dt>Aktivne sesije</dt><dd id="admin-session-count">—</dd><dd class="admin-stat-hint">Uključuju prijavljene administratore</dd></div>
         <div><dt>Izvor podataka</dt><dd id="admin-source">—</dd><dd id="admin-health-status" class="admin-stat-hint">Učitavam stanje…</dd></div>
       </dl>
-      <nav class="admin-section-nav" aria-label="Administracija">
-        <a href="#users">Korisnici i prava</a>
-        <a href="#system">Sustav i konfiguracija</a>
-        <a href="#organization">Organizacija zgrade</a>
-        <a href="#catalog">Skeniranje zgrade</a>
-      </nav>
       <noscript><p class="admin-warning">Za upravljanje korisnicima i postavkama potrebno je omogućiti JavaScript u pregledniku.</p></noscript>
 
       <section id="users" class="admin-section" aria-labelledby="admin-users-title">
@@ -238,6 +240,8 @@ function sendAdminPage(response) {
       </section>
       <footer class="admin-footer">IoT Electric · Administracija</footer>
     </main>
+    </div>
+    </div>
   </body>
 </html>`);
 }

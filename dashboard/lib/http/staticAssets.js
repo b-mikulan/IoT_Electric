@@ -76,7 +76,9 @@ function createStaticAssets() {
     if (!name) return next();
     // The sidebar differs by role, so a shared cache must never keep these pages.
     const session = response.locals.dashboardSession;
-    const flags = new Set(session ? ["signedIn", ...(session.role === "admin" ? ["admin"] : [])] : []);
+    // manage: the transfer page works for admins and, without sign-in, for everyone.
+    const admin = session?.role === "admin";
+    const flags = new Set([...(session ? ["signedIn"] : []), ...(admin ? ["admin"] : []), ...(admin || !session ? ["manage"] : [])]);
     const page = composePage(fs.readFileSync(path.join(pagesDirectory, name), "utf8"), readPartial, flags);
     return response.set("Cache-Control", "private, max-age=0").type("html").send(page);
   });

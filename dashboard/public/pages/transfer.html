@@ -14,14 +14,17 @@
     <script src="/dashboardSettings.js" data-standalone defer></script>
   </head>
   <body>
+    <div class="app-layout">
+    {{> sidebar transfer}}
+    <div class="app-main">
     <header class="app-header page-header"><div class="container page-header-inner">
       <div class="page-header-copy">
-        <a class="brand" href="/" aria-label="IoT Electric"><span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span><span class="brand-name">IoT Electric</span></a>
+        {{> sidebar-toggle}}
         <h1>Prijenos postavki</h1>
         <p class="page-header-description">Spremi prikaz lokalno, zatim ga učitaj na serveru.</p>
       </div>
       <div class="page-header-side">
-        <div class="page-header-actions"><a class="btn outlined transfer-back" href="/">Natrag na dashboard</a><button id="refresh-pause" hidden class="refresh-pause" type="button" aria-label="Pauziraj osvježavanje" aria-pressed="false" disabled>
+        <div class="page-header-actions"><button id="refresh-pause" hidden class="refresh-pause" type="button" aria-label="Pauziraj osvježavanje" aria-pressed="false" disabled>
             <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14" stroke-width="3" stroke-linecap="round" /></svg>
             <svg class="resume-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 10 7-10 7Z" fill="currentColor" stroke-linejoin="round" /></svg><span>Pauziraj</span>
           </button>
@@ -67,5 +70,7 @@
       </section>
       <p class="transfer-footer">Veza s EWS serverom i raspored osvježavanja koriste postavke odredišnog servera.</p>
     </main>
+    </div>
+    </div>
   </body>
 </html>

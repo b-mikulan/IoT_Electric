@@ -116,3 +116,20 @@ test("composed pages are private to the session that asked for them", async (t) 
     assert.equal((await response.text()).includes("{{"), false, url);
   }
 });
+
+test("every page carries one sidebar with its own page marked current", async (t) => {
+  const base = await serve(t);
+  for (const url of ["/", "/technical.html", "/trends.html", "/transfer.html"]) {
+    const html = await (await fetch(base + url)).text();
+    const own = url === "/" ? "/" : url;
+    assert.equal(count(html, 'id="app-sidebar"'), 1, url);
+    assert.equal(count(html, 'id="sidebar-open"'), 1, url);
+    assert.equal(count(html, 'aria-current="page"'), 1, url);
+    assert.match(html, new RegExp(`<a [^>]*href="${own}"[^>]*aria-current="page"`), url);
+    assert.equal(html.includes('id="sidebar-floors"'), url === "/", url);
+    // Without sign-in there is no admin page, but transferring settings still works.
+    assert.doesNotMatch(html, /href="\/admin/, url);
+    assert.match(html, /href="\/transfer\.html"/, url);
+    assert.doesNotMatch(html, /class="brand"[^>]*>[\s\S]{0,400}<h1/, `${url} keeps the brand out of the header`);
+  }
+});

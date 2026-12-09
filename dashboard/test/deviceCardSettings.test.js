@@ -386,7 +386,8 @@ test("technical value view lives on its own page instead of the main dashboard",
   assert.doesNotMatch(main, /id="(?:raw-widgets-panel|widget-grid|widget-template|write-form)"/);
   assert.match(technical, /id="widget-grid"/);
   assert.match(technical, /id="widget-template"/);
-  assert.match(technical, /href="\/">Natrag na uređaje/);
+  assert.doesNotMatch(technical, /Natrag na uređaje/, "the sidebar leads back to the devices");
+  assert.match(technical, /\{\{> sidebar technical\}\}/);
   assert.doesNotMatch(technical, /id="device-cards-section"/);
 });
 

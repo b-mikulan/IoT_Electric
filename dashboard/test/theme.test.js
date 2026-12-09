@@ -81,8 +81,8 @@ for (const [themeName, tokens, extraPairs] of [["light", lightTokens, []], ["dar
   });
 }
 
-function loadTheme({ stored, systemDark = false, storageThrows = false, reducedMotion = false, userAgent = "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0", elements, appTheme, body = null } = {}) {
-  const store = new Map(stored ? [["iotElectric.dashboard.theme", stored]] : []);
+function loadTheme({ stored, storedSidebar, systemDark = false, storageThrows = false, reducedMotion = false, userAgent = "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0", elements, appTheme, body = null } = {}) {
+  const store = new Map([...(stored ? [["iotElectric.dashboard.theme", stored]] : []), ...(storedSidebar ? [["iotElectric.dashboard.sidebar", storedSidebar]] : [])]);
   const localStorage = {
     getItem(key) { if (storageThrows) throw new Error("blocked"); return store.has(key) ? store.get(key) : null; },
     setItem(key, value) { if (storageThrows) throw new Error("blocked"); store.set(key, value); },
@@ -196,24 +196,30 @@ test("the mobile app shows the brand and last check in one line and hides the pa
   assert.match(ruleFor(css, ':root[data-app="mobile"]', "#page-title") || "", /clip|position:\s*absolute/);
 });
 
-test("search fields and the app menu exist only in the mobile app", () => {
+test("search fields open only in the mobile app, and the sidebar replaces the app menu", () => {
   const css = appCss();
   assert.match(ruleFor(css, ".dc-search-toggle") || "", /display:\s*none/, "search button is hidden on the web");
   assert.match(ruleFor(css, ':root[data-app="mobile"]', ".dc-search-toggle") || "", /display:\s*(inline-)?(flex|grid|block)/);
   const fields = ruleFor(css, ':root[data-app="mobile"]', ":not(.dc-search-open)", ".dc-search-field");
-  assert.ok(fields && /display:\s*none/.test(fields), "search and type fields stay closed until opened");
-  assert.match(ruleFor(css, ".app-menu") || "", /display:\s*none/, "app menu is hidden on the web");
-  assert.match(ruleFor(css, ':root[data-app="mobile"]', ".app-menu") || "", /display:\s*(block|inline-block|flex)/);
-  const hidden = ruleFor(css, ':root[data-app="mobile"]', ".logout-form");
-  assert.ok(hidden && /display:\s*none/.test(hidden), "the header sign-out moves into the menu");
+  assert.ok(fields && /display:\s*none/.test(fields), "the search field stays closed until opened");
+  assert.equal(ruleFor(css, ".app-menu"), null, "no app menu rules are left");
   const page = fs.readFileSync(path.join(publicDirectory, "pages/index.html"), "utf8");
-  const menu = page.match(/<details class="app-menu"[\s\S]*?<\/details>/);
-  assert.ok(menu, "index.html has the app menu");
-  assert.match(menu[0], /<summary[^>]*aria-label="Izbornik"/);
-  assert.match(menu[0], /class="app-menu-panel"/);
-  assert.match(menu[0], /<form method="post" action="\/logout">/);
-  assert.doesNotMatch(menu[0], /app-menu-home/, "the header's back arrow leads home, not the menu");
-  assert.match(page, /<form class="logout-form" method="post" action="\/logout">/);
+  assert.doesNotMatch(page, /class="app-menu"/);
+  assert.doesNotMatch(page, /class="logout-form"/, "sign-out lives in the sidebar");
+});
+
+test("the theme switch sits in the sidebar footer when the page has one", () => {
+  const sidebar = [];
+  const header = [];
+  loadTheme({ elements: { ".sidebar-theme": { append: (node) => sidebar.push(node) }, ".page-header-actions": { append: (node) => header.push(node) } } });
+  assert.equal(sidebar[0]?.className, "theme-switch");
+  assert.deepEqual(header, []);
+});
+
+test("a collapsed sidebar is restored before the page renders", () => {
+  assert.equal(loadTheme({ storedSidebar: "collapsed" }).root.dataset.sidebar, "collapsed");
+  assert.equal(loadTheme({}).root.dataset.sidebar, undefined);
+  assert.equal(loadTheme({ storedSidebar: "collapsed", storageThrows: true }).root.dataset.sidebar, undefined);
 });
 
 const appAgent = "Mozilla/5.0 (Linux; Android 16; wv) Chrome/158.0 Mobile Safari/537.36 IoTElectricApp/0.1";
@@ -284,7 +290,7 @@ test("in the app the search opens below the view switch and the header keeps one
   const page = fs.readFileSync(path.join(publicDirectory, "pages/index.html"), "utf8");
   // One flex item, so the web badge keeps its old spacing.
   assert.match(page, /<div id="demo-badge" class="demo-badge" hidden><span>Demo<span class="demo-badge-more"> podaci · simulacija upravljanja<\/span><\/span><\/div>/, "the web still reads the full label");
-  assert.match(ruleFor(css, ':root[data-app="mobile"]', ".page-header-inner") || "", /grid-template-columns:[^;]*var\(--control-h\)/, "the menu's column is kept even without a status");
+  assert.doesNotMatch(ruleFor(css, ':root[data-app="mobile"]', ".page-header-inner") || "", /grid-template-columns:[^;]*var\(--control-h\)/, "no column is kept for the old menu");
 });
 
 test("the state line on a filled tile keeps 4.5:1 in both themes", () => {

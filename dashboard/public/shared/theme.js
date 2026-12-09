@@ -10,6 +10,9 @@
 // stylesheets can show a simpler view there without a flash of the full one.
 // There the theme comes from the app, the page draws under the status bar and
 // a back arrow leads to the app's home screen.
+//
+// It also restores a collapsed sidebar (data-sidebar="collapsed", see sidebar.js)
+// before the first paint, so the page does not jump when the sidebar narrows.
 (function () {
   "use strict";
   const storageKey = "iotElectric.dashboard.theme";
@@ -27,6 +30,11 @@
     // Draw under the status bar; the header pads itself with the safe-area inset.
     const viewport = document.querySelector("meta[name=viewport]");
     if (viewport && !/viewport-fit=/.test(viewport.content)) viewport.content += ", viewport-fit=cover";
+  }
+  try {
+    if (window.localStorage.getItem("iotElectric.dashboard.sidebar") === "collapsed") root.dataset.sidebar = "collapsed";
+  } catch {
+    // Without storage the sidebar starts open.
   }
   const media = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
 
@@ -157,12 +165,12 @@
     document.body.prepend(bar);
   }
 
-  // Every page with the shared header gets the switch at the end of its
-  // actions; the sign-in pages get it under the panel.
+  // Pages with the sidebar get the switch in its footer, other pages with the
+  // shared header at the end of its actions; the sign-in pages under the panel.
   function mount() {
     if (inApp) return mountApp();
     if (document.querySelector(".theme-switch")) return;
-    const actions = document.querySelector(".page-header-actions");
+    const actions = document.querySelector(".sidebar-theme") || document.querySelector(".page-header-actions");
     if (actions) actions.append(createSwitch());
     else if (document.querySelector(".dashboard-auth-panel")) document.body.append(createSwitch());
     syncSwitches();
