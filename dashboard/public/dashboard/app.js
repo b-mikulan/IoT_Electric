@@ -2540,6 +2540,8 @@ async function boot() {
       if (requestedAction === "rooms" && deviceSettingsEnabled) openRoomsDialog();
       else if (requestedAction === "visibility" && widgetEditingEnabled) openVisibilityDialog();
       else if (requestedAction === "discovery" && discoveryAllowed) openDiscoveryDialog();
+      // A linked dialog has no opener for the browser to return focus to.
+      [roomsUi.dialog, visibilityDialog, discoveryDialog].find((dialog) => dialog?.open)?.addEventListener("close", focusEditEntry, { once: true });
     }
     void refreshDeviceMetadata();
 
