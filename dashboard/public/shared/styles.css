@@ -708,7 +708,8 @@ body:has(#pause-bar:not([hidden])) .app-header { border-bottom-color: var(--warn
 :root[data-app="mobile"] .app-sidebar { position: fixed; inset: 0 auto 0 0; width: min(304px, 85vw); padding-top: calc(env(safe-area-inset-top, 0px) + var(--sp-4)); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--sp-4)); transform: translateX(-100%); visibility: hidden; box-shadow: var(--shadow-dialog); transition: transform 200ms ease, visibility 200ms; }
 :root[data-app="mobile"][data-sidebar-open] .app-sidebar { transform: none; visibility: visible; transition: transform 200ms ease; }
 :root[data-app="mobile"][data-sidebar-open] .sidebar-backdrop:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 29; background: var(--backdrop); }
-:root[data-app="mobile"] .sidebar-open { display: inline-grid; }
+/* A full 44px touch target, clear of the back arrow before it. */
+:root[data-app="mobile"] .sidebar-open { display: inline-grid; width: 44px; height: 44px; margin-left: 0; }
 :root[data-app="mobile"] .sidebar-collapse { display: none; }
 :root[data-app="mobile"] .app-sidebar .sidebar-close { display: inline-grid; }
 

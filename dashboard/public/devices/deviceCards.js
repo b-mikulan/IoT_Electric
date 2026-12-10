@@ -344,6 +344,7 @@
       pageDocument.addEventListener("keydown", sheetKeydown);
       pageDocument.addEventListener("iot-cardviewchange", cardViewChange);
     }
+    globalThis.addEventListener?.("storage", cardViewStorage);
     const scrollObserver = typeof IntersectionObserver === "function" ? new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting) && !loadMore.hidden) showMore();
     }, { rootMargin: "0px 0px 500px 0px" }) : null;
@@ -359,6 +360,8 @@
     }
     // Moje postavke (shared/mySettings.js) announces a new choice of cards or tiles.
     function cardViewChange(event) { setView(event.detail?.view); }
+    // Another tab chose (or storage was cleared): read it back, so an unknown value falls back to the default.
+    function cardViewStorage(event) { if (event.key === CARD_VIEW_KEY || event.key === null) setView(readCardView()); }
 
     // The sheet slides in and out. Without matchMedia (tests) or with reduced
     // motion it opens and closes at once.
@@ -1629,7 +1632,7 @@
         selectedKeys.clear(); selectionMode = false; applyFilter();
         managementStatus.textContent = message; managementStatus.hidden = !message;
       },
-      destroy() { closeSheet({ immediate: true }); if (closingCard) finishClose(closingCard); pageDocument?.removeEventListener?.("keydown", sheetKeydown); pageDocument?.removeEventListener?.("iot-cardviewchange", cardViewChange); destroyed = true; scrollObserver?.disconnect(); drafts.clear(); commands.clear(); refreshes.clear(); cards.clear(); mirrors.clear(); selectedKeys.clear(); devices = []; displayOrder = []; headings.clear(); deviceIndex = null; devicePositions.clear(); devicesByKey.clear(); searchIndex.clear(); container.replaceChildren(); } };
+      destroy() { closeSheet({ immediate: true }); if (closingCard) finishClose(closingCard); pageDocument?.removeEventListener?.("keydown", sheetKeydown); pageDocument?.removeEventListener?.("iot-cardviewchange", cardViewChange); globalThis.removeEventListener?.("storage", cardViewStorage); destroyed = true; scrollObserver?.disconnect(); drafts.clear(); commands.clear(); refreshes.clear(); cards.clear(); mirrors.clear(); selectedKeys.clear(); devices = []; displayOrder = []; headings.clear(); deviceIndex = null; devicePositions.clear(); devicesByKey.clear(); searchIndex.clear(); container.replaceChildren(); } };
   }
 
   const api = { create };
