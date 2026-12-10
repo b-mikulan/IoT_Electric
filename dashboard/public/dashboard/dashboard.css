@@ -94,25 +94,12 @@
 }
 
 
-/* Mobile app (theme.js sets data-app="mobile"): compact header, no footer.
+/* Mobile app (theme.js sets data-app="mobile"): no footer; the one-line header is in shared/styles.css.
    Navigation, theme and sign-out live in the sidebar drawer. The web dashboard is unaffected. */
 :root[data-app="mobile"] .app-footer { display: none; }
-/* The first column never narrows below the menu button, so a long status wraps instead of covering them. */
-:root[data-app="mobile"] .page-header-inner { position: relative; display: grid; grid-template-columns: minmax(min-content, 1fr) auto; align-items: center; gap: var(--sp-3) var(--sp-2); padding-block: var(--sp-2) var(--sp-3); }
-/* One top line: menu, last check and demo label (the way back to the home screen is in the drawer). The actions take the second line. */
-:root[data-app="mobile"] .page-header-side { display: contents; }
-:root[data-app="mobile"] .page-header-copy { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: var(--sp-2); min-width: 0; min-height: var(--control-h); }
-:root[data-app="mobile"] .page-header-copy .last-sync { flex: 1 1 0; width: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:root[data-app="mobile"] .page-header-status { grid-column: 2; grid-row: 1; }
-:root[data-app="mobile"] .page-header-actions { grid-column: 1 / -1; }
-:root[data-app="mobile"] .demo-badge { padding: 4px 8px; font-size: var(--fs-xs); }
-:root[data-app="mobile"] .demo-badge-more { display: none; }
 /* Dialogs stay clear of the status bar and the gesture bar (the app draws edge to edge). */
 :root[data-app="mobile"] .dashboard-page .discovery-dialog { margin-top: calc(env(safe-area-inset-top, 0px) + 12px); max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 24px); }
 :root[data-app="mobile"] .dashboard-page .discovery-dialog :is(.discovery-shell, .general-settings-shell) { max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 26px); }
-:root[data-app="mobile"] .page-header .page-header-description { margin: 0; font-size: var(--fs-sm); }
-/* The page title stays for screen readers only. */
-:root[data-app="mobile"] #page-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .push-form { display: grid; gap: var(--sp-4); }
 .push-row { display: flex; align-items: center; gap: var(--sp-2); }
 .push-fieldset { display: grid; gap: var(--sp-2); border: 0; padding: 0; }

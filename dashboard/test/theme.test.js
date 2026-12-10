@@ -171,7 +171,7 @@ test("the mobile app hides device card details", () => {
   assert.doesNotMatch(after, /\.dc-details[^{]*\{[^}]*display:\s*block/);
 });
 
-const appCss = () => ["devices/deviceCards.css", "dashboard/dashboard.css"]
+const appCss = () => ["shared/styles.css", "devices/deviceCards.css", "dashboard/dashboard.css"]
   .map((file) => fs.readFileSync(path.join(publicDirectory, file), "utf8")).join("\n");
 // The declaration block of the first rule whose selector list contains every given part.
 function ruleFor(css, ...parts) {
@@ -190,10 +190,16 @@ test("the mobile app drops the footer, the device count and the type label", () 
   }
 });
 
-test("the mobile app shows the brand and last check in one line and hides the page title visually", () => {
-  const css = appCss();
+test("every page in the mobile app has the one-line header, and the status bar keeps its dark band while scrolling", () => {
+  // The shared stylesheet, so Trendovi, Prijenos and the admin page get it too, not only Uređaji.
+  const css = fs.readFileSync(path.join(publicDirectory, "shared/styles.css"), "utf8");
   assert.match(ruleFor(css, ':root[data-app="mobile"]', ".page-header-copy") || "", /flex-direction:\s*row|display:\s*flex/);
   assert.match(ruleFor(css, ':root[data-app="mobile"]', "#page-title") || "", /clip|position:\s*absolute/);
+  assert.match(ruleFor(css, ':root[data-app="mobile"]', ".page-header-description") || "", /display:\s*none/);
+  assert.match(ruleFor(css, ':root[data-app="mobile"]', ".page-header-actions:not(:has(") || "", /display:\s*none/, "a header with no visible action keeps no empty second line");
+  const band = ruleFor(css, ':root[data-app="mobile"]', "body::before") || "";
+  assert.match(band, /position:\s*fixed/, "fixed, so content and the drawer scroll beneath it");
+  assert.match(band, /safe-area-inset-top/);
 });
 
 test("search fields open only in the mobile app, and the sidebar replaces the app menu", () => {

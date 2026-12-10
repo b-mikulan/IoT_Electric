@@ -2043,8 +2043,25 @@ h1 {
 :root[data-app="mobile"] { --font-din: "IoT Barlow", Bahnschrift, Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
 :root[data-app="mobile"] body { padding-bottom: env(safe-area-inset-bottom, 0px); }
 :root[data-app="mobile"] .app-header { padding-top: env(safe-area-inset-top, 0px); }
-/* The status bar's light icons stay on anthracite above the light header, as on the sign-in bar. */
-:root[data-app="mobile"] .app-header::before { content: ""; position: absolute; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); background: var(--anthracite); }
+/* The status bar's light icons stay on anthracite, also while the page or the drawer scrolls beneath it. */
+:root[data-app="mobile"] body::before { content: ""; position: fixed; inset: 0 0 auto; z-index: 35; height: env(safe-area-inset-top, 0px); background: var(--anthracite); pointer-events: none; }
+/* The first column never narrows below the menu button, so a long status wraps instead of covering them. */
+:root[data-app="mobile"] .page-header-inner { position: relative; display: grid; grid-template-columns: minmax(min-content, 1fr) auto; align-items: center; gap: var(--sp-3) var(--sp-2); padding-block: var(--sp-2) var(--sp-3); }
+/* One top line on every page: menu, then the title (Uređaji: the last check), then the status. The actions take the second line.
+   The way back to the home screen is in the drawer. */
+:root[data-app="mobile"] .page-header-side { display: contents; }
+:root[data-app="mobile"] .page-header-copy { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: var(--sp-2); min-width: 0; min-height: var(--control-h); }
+:root[data-app="mobile"] .page-header-copy .last-sync { flex: 1 1 0; width: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-app="mobile"] .page-header-status { grid-column: 2; grid-row: 1; }
+:root[data-app="mobile"] .page-header-actions { grid-column: 1 / -1; }
+/* Admin page, or Uređaji for a user without "Uredi raspored": no empty second line. */
+:root[data-app="mobile"] .page-header-actions:not(:has(> :not([hidden]))) { display: none; }
+:root[data-app="mobile"] .demo-badge { padding: 4px 8px; font-size: var(--fs-xs); }
+:root[data-app="mobile"] .demo-badge-more { display: none; }
+/* Uređaji shows the last check in the title's place; other pages a smaller title. The description is for the web. */
+:root[data-app="mobile"] .page-header-copy h1 { flex: 1 1 0; min-width: 0; margin: 0; overflow: hidden; font-size: var(--fs-lg); text-overflow: ellipsis; white-space: nowrap; }
+:root[data-app="mobile"] #page-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:root[data-app="mobile"] .page-header .page-header-description:not(.last-sync) { display: none; }
 
 .app-back { display: none; }
 :root[data-app="mobile"] .app-back { display: inline-grid; flex: 0 0 auto; place-items: center; width: 44px; height: 44px; margin-left: -10px; border-radius: 50%; color: var(--ink); }
