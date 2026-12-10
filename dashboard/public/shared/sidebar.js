@@ -70,6 +70,23 @@
     if (event.matches && root.dataset.app !== "mobile") closeDrawer(false);
   });
 
+  // The server marks the current page. Links to parts of that page (Alarmi on
+  // Trendovi, the admin sections) differ only by #hash, so the hash picks one.
+  const pageLink = sidebar.querySelector('a.sidebar-link[aria-current="page"]');
+  const samePage = pageLink ? [...sidebar.querySelectorAll("a.sidebar-link")].filter((link) => link.pathname === pageLink.pathname) : [];
+  function markSection() {
+    const hash = window.location.hash;
+    const current = samePage.find((link) => link.hash === hash) || samePage.find((link) => !link.hash) || pageLink;
+    for (const link of samePage) {
+      if (link === current) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    }
+  }
+  if (samePage.length > 1) {
+    markSection();
+    window.addEventListener("hashchange", markSection);
+  }
+
   const floorList = document.getElementById("sidebar-floors");
   function setFloors(floors, onPick) {
     if (!floorList) return;
