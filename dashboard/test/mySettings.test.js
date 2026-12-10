@@ -106,3 +106,11 @@ test("blocked storage still switches the view for this page", () => {
   assert.deepEqual(plain(events.map((event) => event.detail)), [{ view: "tiles" }]);
   assert.deepEqual(pressed(), ["tiles"]);
 });
+
+test("the dialog shows a view chosen in another tab after this page chose one", () => {
+  const page = load({ stored: "cards" });
+  page.api.setCardView("tiles");
+  page.store.set("iotElectric.dashboard.cardView", "cards");
+  page.open.dispatch("click");
+  assert.deepEqual(plain(page.pressed()), ["cards"]);
+});

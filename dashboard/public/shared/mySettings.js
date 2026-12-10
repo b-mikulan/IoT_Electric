@@ -15,11 +15,11 @@
     return inApp() ? "tiles" : "cards";
   }
 
-  let pageView = null;
+  // Only a choice storage refused; a saved one is read back, so another tab's later choice shows.
+  let unsavedView = null;
   function setCardView(view) {
     if (view !== "cards" && view !== "tiles") return;
-    pageView = view;
-    try { globalThis.localStorage?.setItem(CARD_VIEW_KEY, view); } catch { /* This page still switches. */ }
+    try { globalThis.localStorage.setItem(CARD_VIEW_KEY, view); unsavedView = null; } catch { unsavedView = view; }
     document.dispatchEvent(new CustomEvent("iot-cardviewchange", { detail: { view } }));
   }
 
@@ -29,7 +29,7 @@
     if (!open || !dialog) return;
     const views = [...dialog.querySelectorAll("[data-card-view]")];
     const showView = () => {
-      const current = pageView || readCardView();
+      const current = unsavedView || readCardView();
       for (const button of views) button.setAttribute("aria-pressed", String(button.dataset.cardView === current));
     };
     // pushSettings.js decides whether its entry shows, so the sections are settled on every opening.
