@@ -708,8 +708,13 @@ body:has(#pause-bar:not([hidden])) .app-header { border-bottom-color: var(--warn
 :root[data-app="mobile"] .app-sidebar { position: fixed; inset: 0 auto 0 0; width: min(304px, 85vw); padding-top: calc(env(safe-area-inset-top, 0px) + var(--sp-4)); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--sp-4)); transform: translateX(-100%); visibility: hidden; box-shadow: var(--shadow-dialog); transition: transform 200ms ease, visibility 200ms; }
 :root[data-app="mobile"][data-sidebar-open] .app-sidebar { transform: none; visibility: visible; transition: transform 200ms ease; }
 :root[data-app="mobile"][data-sidebar-open] .sidebar-backdrop:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 29; background: var(--backdrop); }
-/* A full 44px touch target, clear of the back arrow before it. */
-:root[data-app="mobile"] .sidebar-open { display: inline-grid; width: 44px; height: 44px; margin-left: 0; }
+/* A full 44px touch target; the icon lines up with the page edge. */
+:root[data-app="mobile"] .sidebar-open { display: inline-grid; width: 44px; height: 44px; margin-left: -10px; }
+/* The app's way back to its home screen (theme.js), above the brand. */
+.sidebar-home { display: flex; align-items: center; gap: var(--sp-2); min-height: 44px; margin: calc(-1 * var(--sp-2)) 0 var(--sp-3); padding: 0 var(--sp-3) 0 6px; border-bottom: 1px solid rgba(255, 255, 255, .14); color: rgba(255, 255, 255, .75); font: 500 var(--fs-base)/1.2 var(--font-ui); text-decoration: none; }
+.sidebar-home svg { width: 22px; height: 22px; stroke-width: 2.2; }
+.sidebar-home:hover, .sidebar-home:active { color: #fff; }
+.sidebar-home:focus-visible { outline: 2px solid #fff; outline-offset: -2px; border-radius: var(--r-sm); }
 :root[data-app="mobile"] .sidebar-collapse { display: none; }
 :root[data-app="mobile"] .app-sidebar .sidebar-close { display: inline-grid; }
 

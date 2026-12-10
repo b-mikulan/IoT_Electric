@@ -240,13 +240,15 @@ test("inside the app the theme comes from the app, is never stored and has no sw
   assert.equal(web[0].className, "theme-switch", "the web keeps its switch and ignores the app's value");
 });
 
-test("inside the app a back arrow leads to the app's home screen, in the header or in a bar of its own", () => {
+test("inside the app a back arrow leads to the app's home screen, in the drawer or in a bar of its own", () => {
+  const drawer = [];
   const header = [];
-  loadTheme({ userAgent: appAgent, elements: { ".page-header-copy": { prepend: (node) => header.push(node) } } });
-  assert.equal(header.length, 1);
-  assert.equal(header[0].className, "app-back");
-  assert.equal(header[0].href, "https://localhost/");
-  assert.equal(header[0].attributes["aria-label"], "Natrag na početnu");
+  loadTheme({ userAgent: appAgent, elements: { "#app-sidebar": { prepend: (node) => drawer.push(node) }, ".page-header-copy": { prepend: (node) => header.push(node) } } });
+  assert.deepEqual(header, [], "the header keeps only the menu button");
+  assert.equal(drawer.length, 1);
+  assert.equal(drawer[0].className, "sidebar-home");
+  assert.equal(drawer[0].href, "https://localhost/");
+  assert.match(drawer[0].innerHTML, /Početni ekran/);
   const body = [];
   loadTheme({ userAgent: appAgent, elements: { ".dashboard-auth-panel": {} }, body: { prepend: (node) => body.push(node) } });
   assert.equal(body[0].className, "app-bar", "the sign-in page gets a bar with the arrow");

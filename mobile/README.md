@@ -13,9 +13,9 @@ Capacitor 8 Android app. It opens on a bundled home screen with modules:
 The module list and icons are in `www/shell.js`; `www/shell.css` mirrors the
 dashboard's tokens and uses the bundled Barlow (`www/fonts`, SIL OFL). Back (button
 or gesture) returns to the home screen from every other page, the dashboard
-included. Inside the dashboard a back arrow at the start of the header (or in a bar
-of its own on the sign-in page) links to `https://localhost/`, Capacitor's local
-origin on Android. iOS uses a different origin (`capacitor://localhost`).
+included. Inside the dashboard the first row of the menu drawer, "Početni ekran"
+(or a back arrow in a bar of its own on the sign-in page), links to
+`https://localhost/`, Capacitor's local origin on Android. iOS uses a different origin (`capacitor://localhost`).
 
 ### Theme
 

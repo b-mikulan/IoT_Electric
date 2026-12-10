@@ -97,9 +97,9 @@
 /* Mobile app (theme.js sets data-app="mobile"): compact header, no footer.
    Navigation, theme and sign-out live in the sidebar drawer. The web dashboard is unaffected. */
 :root[data-app="mobile"] .app-footer { display: none; }
-/* The first column never narrows below the back arrow and menu button, so a long status wraps instead of covering them. */
+/* The first column never narrows below the menu button, so a long status wraps instead of covering them. */
 :root[data-app="mobile"] .page-header-inner { position: relative; display: grid; grid-template-columns: minmax(min-content, 1fr) auto; align-items: center; gap: var(--sp-3) var(--sp-2); padding-block: var(--sp-2) var(--sp-3); }
-/* One top line: back arrow (home screen), menu, last check and demo label. The actions take the second line. */
+/* One top line: menu, last check and demo label (the way back to the home screen is in the drawer). The actions take the second line. */
 :root[data-app="mobile"] .page-header-side { display: contents; }
 :root[data-app="mobile"] .page-header-copy { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: var(--sp-2); min-width: 0; min-height: var(--control-h); }
 :root[data-app="mobile"] .page-header-copy .last-sync { flex: 1 1 0; width: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
