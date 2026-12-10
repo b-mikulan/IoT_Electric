@@ -526,7 +526,7 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
       <div id="demo-app" hidden>
         <div class="demo-lessons" aria-label="Vježbe"><button type="button" data-lesson="filter"><span>01</span>Pronađi uređaj</button><button type="button" data-lesson="controls"><span>02</span>Promijeni vrijednost</button><button type="button" data-lesson="settings"><span>03</span>Uredi karticu</button><button type="button" data-lesson="move"><span>04</span>Premjesti uređaj</button><button type="button" data-lesson="offline"><span>05</span>Provjeri vezu</button></div>
         <div class="demo-coach"><p id="demo-instruction" role="status">Kreni od bilo koje vježbe ili slobodno istraži kartice.</p><span id="demo-progress">0 / 5 isprobano</span></div>
-        <div class="demo-toolbar"><div><strong id="demo-connection">Demo očitanja dostupna</strong><small id="demo-read-at"></small></div><div class="demo-actions"><button type="button" id="demo-refresh">Osvježi očitanja</button><button type="button" id="demo-pause" aria-pressed="false">Pauziraj</button><button type="button" id="demo-rooms">Prostorije</button><button type="button" id="demo-select" aria-pressed="false">Odaberi uređaje</button><button type="button" id="demo-reset">Vrati početno stanje</button></div></div>
+        <div class="demo-toolbar"><div><strong id="demo-connection">Demo očitanja dostupna</strong><small id="demo-read-at"></small></div><div class="demo-actions"><button type="button" id="demo-refresh">Osvježi očitanja</button><button type="button" id="demo-pause" aria-pressed="false">Pauziraj</button><button type="button" id="demo-rooms">Prostorije</button><button type="button" id="demo-select" aria-pressed="false">Odaberi uređaje</button><button type="button" data-demo-view="cards" aria-pressed="true">Kartice</button><button type="button" data-demo-view="tiles" aria-pressed="false">Pločice</button><button type="button" id="demo-reset">Vrati početno stanje</button></div></div>
         <div class="demo-scenario"><label for="demo-state">Isprobaj stanje</label><select id="demo-state"><option value="connected">Uredna veza</option><option value="offline">Prekid veze</option><option value="forced">Forsirana rasvjeta L3307</option></select><span>Automatsko demo osvježavanje svakih 10 s.</span></div>
         <div id="demo-feedback" class="demo-feedback" role="status" aria-live="polite">Savjet: u „Detalji funkcija” vidiš što predstavlja pojedino očitanje.</div>
         <div id="demo-cards"></div>
@@ -3093,6 +3093,11 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
     $('demo-select').textContent = active ? 'Završi odabir' : 'Odaberi uređaje';
     $('demo-select').setAttribute('aria-pressed', String(active));
   }
+  // Kartice / Pločice is in "Moje postavke" on the dashboard; the guide has no such dialog.
+  function showView(view) {
+    document.dispatchEvent(new CustomEvent('iot-cardviewchange', { detail: { view } }));
+    for (const button of document.querySelectorAll('[data-demo-view]')) button.setAttribute('aria-pressed', String(button.dataset.demoView === view));
+  }
   function renderTrend() {
     const week = $('demo-period').value === 'week';
     const values = week ? [21.8, 22.3, 23.1, 22.7, 22.2, 21.9, 22.4] : [21.8, 21.6, 21.9, 22.4, 23.1, 23.5, 22.8, 22.4];
@@ -3121,7 +3126,7 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
   function reset() {
     generation++; cards?.destroy(); data = clone(initial); scenario = 'connected'; paused = false; ticks = 0; lastRead = new Date().toISOString(); done.clear(); activeLesson = '';
     cards = IoTDeviceCards.create({ container: $('demo-cards'), onSettings: openSettings, onMove: openMove, onRefresh: refresh, onSelectionMode: showSelecting });
-    showSelecting(false);
+    showSelecting(false); showView('cards');
     $('demo-state').value = scenario; $('demo-period').value = 'day'; $('demo-alarm-filter').value = 'all';
     for (const button of document.querySelectorAll('[data-lesson]')) { delete button.dataset.done; button.setAttribute('aria-pressed', 'false'); }
     $('demo-progress').textContent = '0 / 5 isprobano'; $('demo-instruction').textContent = 'Kreni od bilo koje vježbe ili slobodno istraži kartice.';
@@ -3140,6 +3145,7 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
   });
   $('demo-reset').addEventListener('click', reset);
   $('demo-rooms').addEventListener('click', openRooms);
+  for (const button of document.querySelectorAll('[data-demo-view]')) button.addEventListener('click', () => showView(button.dataset.demoView));
   $('demo-select').addEventListener('click', () => cards.setSelectionMode(!selecting));
   $('demo-period').addEventListener('change', renderTrend); $('demo-alarm-filter').addEventListener('change', renderAlarms);
   for (const button of document.querySelectorAll('[data-lesson]')) button.addEventListener('click', () => chooseLesson(button.dataset.lesson));

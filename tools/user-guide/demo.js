@@ -157,6 +157,11 @@
     $('demo-select').textContent = active ? 'Završi odabir' : 'Odaberi uređaje';
     $('demo-select').setAttribute('aria-pressed', String(active));
   }
+  // Kartice / Pločice is in "Moje postavke" on the dashboard; the guide has no such dialog.
+  function showView(view) {
+    document.dispatchEvent(new CustomEvent('iot-cardviewchange', { detail: { view } }));
+    for (const button of document.querySelectorAll('[data-demo-view]')) button.setAttribute('aria-pressed', String(button.dataset.demoView === view));
+  }
   function renderTrend() {
     const week = $('demo-period').value === 'week';
     const values = week ? [21.8, 22.3, 23.1, 22.7, 22.2, 21.9, 22.4] : [21.8, 21.6, 21.9, 22.4, 23.1, 23.5, 22.8, 22.4];
@@ -185,7 +190,7 @@
   function reset() {
     generation++; cards?.destroy(); data = clone(initial); scenario = 'connected'; paused = false; ticks = 0; lastRead = new Date().toISOString(); done.clear(); activeLesson = '';
     cards = IoTDeviceCards.create({ container: $('demo-cards'), onSettings: openSettings, onMove: openMove, onRefresh: refresh, onSelectionMode: showSelecting });
-    showSelecting(false);
+    showSelecting(false); showView('cards');
     $('demo-state').value = scenario; $('demo-period').value = 'day'; $('demo-alarm-filter').value = 'all';
     for (const button of document.querySelectorAll('[data-lesson]')) { delete button.dataset.done; button.setAttribute('aria-pressed', 'false'); }
     $('demo-progress').textContent = '0 / 5 isprobano'; $('demo-instruction').textContent = 'Kreni od bilo koje vježbe ili slobodno istraži kartice.';
@@ -204,6 +209,7 @@
   });
   $('demo-reset').addEventListener('click', reset);
   $('demo-rooms').addEventListener('click', openRooms);
+  for (const button of document.querySelectorAll('[data-demo-view]')) button.addEventListener('click', () => showView(button.dataset.demoView));
   $('demo-select').addEventListener('click', () => cards.setSelectionMode(!selecting));
   $('demo-period').addEventListener('change', renderTrend); $('demo-alarm-filter').addEventListener('change', renderAlarms);
   for (const button of document.querySelectorAll('[data-lesson]')) button.addEventListener('click', () => chooseLesson(button.dataset.lesson));
