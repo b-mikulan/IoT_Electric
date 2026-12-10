@@ -945,7 +945,6 @@ h1 {
 
 .admin-button,
 .general-button,
-.general-settings-open,
 .refresh-pause {
   display: inline-flex;
   align-items: center;
@@ -972,27 +971,14 @@ h1 {
   background: var(--action-strong);
   border-color: var(--action-strong);
 }
-:is(.general-settings-open, .refresh-pause) svg {
-  width: 18px;
-  height: 18px;
-  flex: 0 0 auto;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 /* Secondary buttons. */
 :is(.admin-button, .general-button).secondary,
-.general-settings-open,
 .refresh-pause {
   color: var(--ink);
   background: var(--surface);
   border-color: var(--line-strong);
 }
 :is(.admin-button, .general-button).secondary:hover,
-.general-settings-open:hover,
 .refresh-pause:hover {
   color: var(--action-strong);
   background: var(--action-tint);
@@ -1002,7 +988,7 @@ h1 {
 .admin-button.danger { color: var(--on-alarm); background: var(--alarm); border-color: var(--alarm); }
 .admin-button.danger:hover { color: var(--on-alarm); background: var(--alarm-ink); border-color: var(--alarm-ink); }
 
-:is(.admin-button, .general-button, .general-settings-open, .refresh-pause):disabled {
+:is(.admin-button, .general-button, .refresh-pause):disabled {
   opacity: .5;
   cursor: not-allowed;
 }

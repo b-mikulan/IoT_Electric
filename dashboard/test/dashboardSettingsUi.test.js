@@ -28,6 +28,7 @@ function load({ pauseBar = true, admin = false } = {}) {
   const own = {
     "#pause-bar": pauseBar ? element() : null,
     "#pause-bar-settings": pauseBar ? element() : null,
+    "#pause-announce": pauseBar ? element({ textContent: "" }) : null,
     "#general-settings-open": admin ? element() : null,
     "#refresh-pause": admin ? element({ disabled: true, classList: { toggle() {} }, querySelector: () => quickLabel }) : null,
     "#general-settings-dialog": dialog,
@@ -50,6 +51,22 @@ test("a paused dashboard shows the pause bar and resuming hides it", () => {
   assert.equal(own["#pause-bar"].hidden, false);
   view.setPolling({ paused: false });
   assert.equal(own["#pause-bar"].hidden, true);
+});
+
+test("pausing is announced through a status region that is always on the page", () => {
+  const { view, own } = load();
+  const announce = own["#pause-announce"];
+  let writes = 0;
+  let text = "";
+  Object.defineProperty(announce, "textContent", { get: () => text, set: (value) => { writes++; text = value; } });
+  view.setPolling({ paused: true });
+  assert.equal(text, "Osvježavanje je pauzirano.");
+  view.setPolling({ paused: true, active: true });
+  assert.equal(writes, 1, "an unchanged state is not announced again");
+  view.setPolling({ paused: false });
+  assert.equal(text, "");
+  view.setPolling({ paused: true, catalogScan: true });
+  assert.equal(text, "");
 });
 
 test("the pause bar stays hidden while a building scan runs", () => {

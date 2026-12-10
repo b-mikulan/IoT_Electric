@@ -92,8 +92,12 @@
         ? polling.paused && polling.scope === "all" && !polling.manual ? "Zaustavljam nakon trenutačnog zahtjeva…" : polling.scope === "partial" ? "Provjeravam odabrane uređaje…" : "Provjeravam sve pointove…"
         : polling.paused ? "Automatsko osvježavanje je pauzirano." : "Automatsko osvježavanje je uključeno.";
       // The amber bar under the page header; the admin page has none and shows the state itself.
+      const showBar = polling.paused && !polling.catalogScan;
       const bar = document.querySelector("#pause-bar");
-      if (bar) bar.hidden = !(polling.paused && !polling.catalogScan);
+      if (bar) bar.hidden = !showBar;
+      const announce = document.querySelector("#pause-announce");
+      const message = showBar ? "Osvježavanje je pauzirano." : "";
+      if (announce && announce.textContent !== message) announce.textContent = message;
       onPolling?.(polling);
     }
 

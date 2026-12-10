@@ -1,7 +1,9 @@
 {{! Shown by dashboardSettings.js while automatic polling is paused. Only those who manage the dashboard get it:
     admins resume in the admin area; without sign-in there is no admin area, so the refresh settings open here. }}
 {{#manage}}
-<div id="pause-bar" class="pause-bar" role="status" hidden>
+{{! A live region that appears together with its text is often not read, so the announcement stays on the page. }}
+<p id="pause-announce" class="visually-hidden" role="status"></p>
+<div id="pause-bar" class="pause-bar" hidden>
   <div class="container pause-bar-inner">
     <span>Osvježavanje je pauzirano.</span>
     {{#admin}}<a href="/admin#system">Nastavi u administraciji</a>{{/admin}}{{^admin}}<button id="pause-bar-settings" class="btn-small outlined" type="button">Postavke osvježavanja</button>{{/admin}}
