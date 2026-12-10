@@ -2501,6 +2501,7 @@ async function boot() {
       container: deviceContainer,
       readOnly,
       controlDeviceKeys,
+      searchToggleSlot: document.querySelector(".page-header-actions"),
       onWrite: !readOnly || controlDeviceKeys.size ? writeDeviceCommand : undefined,
       onSettings: openDeviceCardSettingsDialog,
       onMove: openBulkRoomDialog,

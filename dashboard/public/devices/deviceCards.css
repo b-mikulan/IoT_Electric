@@ -428,8 +428,8 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
 :root[data-app="mobile"] .device-cards-section .dc-summary { display: none; }
 :root[data-app="mobile"] .device-cards-section .dc-card .dc-type-label { display: none; }
 
-/* Mobile app: the search fields open below the view switch, so the search button stays where it was tapped. */
-:root[data-app="mobile"] .dc-search-tools > .dc-header-actions { order: -1; }
+/* Mobile app: the search field opens just under the header, wherever the page is scrolled. */
+:root[data-app="mobile"] .dc-search-open .dc-search-tools { position: sticky; top: var(--app-header-h, 0px); z-index: 19; padding-block: 8px; background: var(--canvas, #151A1D); }
 /* The sheet clears the gesture bar (the app draws edge to edge). */
 :root[data-app="mobile"] .dc-view-tiles .dc-grid > .dc-card.dc-sheet-open { padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
 

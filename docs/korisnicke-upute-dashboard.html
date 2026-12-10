@@ -450,8 +450,8 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
 :root[data-app="mobile"] .device-cards-section .dc-summary { display: none; }
 :root[data-app="mobile"] .device-cards-section .dc-card .dc-type-label { display: none; }
 
-/* Mobile app: the search fields open below the view switch, so the search button stays where it was tapped. */
-:root[data-app="mobile"] .dc-search-tools > .dc-header-actions { order: -1; }
+/* Mobile app: the search field opens just under the header, wherever the page is scrolled. */
+:root[data-app="mobile"] .dc-search-open .dc-search-tools { position: sticky; top: var(--app-header-h, 0px); z-index: 19; padding-block: 8px; background: var(--canvas, #151A1D); }
 /* The sheet clears the gesture bar (the app draws edge to edge). */
 :root[data-app="mobile"] .dc-view-tiles .dc-grid > .dc-card.dc-sheet-open { padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
 
@@ -1474,7 +1474,7 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
   }
 
   // showModeBadge: false when the page header already shows the control mode.
-  function create({ container, onWrite, onSettings, onSelectionMode, onMove, onRefresh, onFloors, readOnly = false, controlDeviceKeys = new Set(), showModeBadge = true }) {
+  function create({ container, onWrite, onSettings, onSelectionMode, onMove, onRefresh, onFloors, readOnly = false, controlDeviceKeys = new Set(), showModeBadge = true, searchToggleSlot = null }) {
     const canControl = device => !readOnly || controlDeviceKeys.has(device.key);
     if (!container || typeof container.append !== "function") throw new TypeError("Device cards need a DOM container.");
     const cards = new Map();
@@ -1561,7 +1561,9 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
       search.value = "";
       applyFilter();
     });
-    headerActions.append(searchToggle, simulationBadge, reset);
+    // The page may give it a place in its header, which stays at the top in the app.
+    headerActions.append(...(searchToggleSlot ? [] : [searchToggle]), simulationBadge, reset);
+    searchToggleSlot?.append(searchToggle);
     const searchTools = el("div", "dc-search-tools");
     const searchField = el("fieldset", "form-field dc-search-field");
     const search = el("input", "dc-search");
@@ -2928,7 +2930,7 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
         selectedKeys.clear(); selectionMode = false; applyFilter();
         managementStatus.textContent = message; managementStatus.hidden = !message;
       },
-      destroy() { closeSheet({ immediate: true }); if (closingCard) finishClose(closingCard); pageDocument?.removeEventListener?.("keydown", sheetKeydown); pageDocument?.removeEventListener?.("iot-cardviewchange", cardViewChange); globalThis.removeEventListener?.("storage", cardViewStorage); destroyed = true; scrollObserver?.disconnect(); drafts.clear(); commands.clear(); refreshes.clear(); cards.clear(); mirrors.clear(); selectedKeys.clear(); devices = []; displayOrder = []; headings.clear(); deviceIndex = null; devicePositions.clear(); devicesByKey.clear(); searchIndex.clear(); container.replaceChildren(); } };
+      destroy() { closeSheet({ immediate: true }); if (closingCard) finishClose(closingCard); pageDocument?.removeEventListener?.("keydown", sheetKeydown); pageDocument?.removeEventListener?.("iot-cardviewchange", cardViewChange); globalThis.removeEventListener?.("storage", cardViewStorage); destroyed = true; searchToggle.remove(); scrollObserver?.disconnect(); drafts.clear(); commands.clear(); refreshes.clear(); cards.clear(); mirrors.clear(); selectedKeys.clear(); devices = []; displayOrder = []; headings.clear(); deviceIndex = null; devicePositions.clear(); devicesByKey.clear(); searchIndex.clear(); container.replaceChildren(); } };
   }
 
   const api = { create };

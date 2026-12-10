@@ -206,8 +206,10 @@ test("every page in the mobile app has the one-line header, and the status bar k
 
 test("search fields open only in the mobile app, and the sidebar replaces the app menu", () => {
   const css = appCss();
-  assert.match(ruleFor(css, ".dc-search-toggle") || "", /display:\s*none/, "search button is hidden on the web");
-  assert.match(ruleFor(css, ':root[data-app="mobile"]', ".dc-search-toggle") || "", /display:\s*(inline-)?(flex|grid|block)/);
+  const webToggle = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].find((match) => match[1].trim().endsWith(".dc-search-toggle") && !match[1].includes("data-app"));
+  assert.match(webToggle?.[2] || "", /display:\s*none/, "search button is hidden on the web");
+  assert.match(ruleFor(css, ':root[data-app="mobile"]', ".page-header-actions > .dc-search-toggle") || "", /margin-left:\s*auto/, "in the app it sits at the right of the header");
+  assert.match([...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].find((match) => match[1].trim().endsWith(':root[data-app="mobile"] .dc-search-toggle'))?.[2] || "", /display:\s*(inline-)?(flex|grid|block)/);
   const fields = ruleFor(css, ':root[data-app="mobile"]', ":not(.dc-search-open)", ".dc-search-field");
   assert.ok(fields && /display:\s*none/.test(fields), "the search field stays closed until opened");
   assert.equal(ruleFor(css, ".app-menu"), null, "no app menu rules are left");
@@ -292,9 +294,11 @@ test("the bundled Barlow is only used inside the app and the sign-in page may lo
   assert.match(font.headers.get("content-type"), /font\/woff2/);
 });
 
-test("in the app the search opens below the view switch and the header keeps one top line", () => {
+test("in the app the search field opens just under the header and the header keeps one top line", () => {
   const css = appCss();
-  assert.match(ruleFor(css, ':root[data-app="mobile"]', ".dc-header-actions") || "", /order:\s*-1/);
+  const field = ruleFor(css, ':root[data-app="mobile"]', ".dc-search-open", ".dc-search-tools") || "";
+  assert.match(field, /position:\s*sticky/, "seen wherever the page is scrolled");
+  assert.match(field, /top:\s*var\(--app-header-h/);
   assert.match(ruleFor(css, ':root[data-app="mobile"]', ".page-header-side") || "", /display:\s*contents/);
   assert.match(ruleFor(css, ':root[data-app="mobile"]', ".demo-badge-more") || "", /display:\s*none/);
   const page = fs.readFileSync(path.join(publicDirectory, "pages/index.html"), "utf8");

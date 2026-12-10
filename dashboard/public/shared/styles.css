@@ -2055,8 +2055,10 @@ h1 {
 :root[data-app="mobile"] .page-header-copy { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: var(--sp-2); min-width: 0; min-height: var(--control-h); }
 :root[data-app="mobile"] .page-header-copy .last-sync { flex: 1 1 0; width: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root[data-app="mobile"] .page-header-status { grid-column: 2; grid-row: 1; }
-:root[data-app="mobile"] .page-header-actions { grid-column: 1 / -1; }
-/* Admin page, or Uređaji for a user without "Uredi raspored": no empty second line. */
+:root[data-app="mobile"] .page-header-actions { display: flex; grid-column: 1 / -1; align-items: center; gap: var(--sp-2); }
+/* Uređaji: the search button (devices/deviceCards.js) at the right of the second line. */
+:root[data-app="mobile"] .page-header-actions > .dc-search-toggle { margin-left: auto; color: var(--ink); }
+/* Admin page: no empty second line. */
 :root[data-app="mobile"] .page-header-actions:not(:has(> :not([hidden]))) { display: none; }
 :root[data-app="mobile"] .demo-badge { padding: 4px 8px; font-size: var(--fs-xs); }
 :root[data-app="mobile"] .demo-badge-more { display: none; }
