@@ -81,7 +81,7 @@ for (const [themeName, tokens, extraPairs] of [["light", lightTokens, []], ["dar
   });
 }
 
-function loadTheme({ stored, storedSidebar, systemDark = false, storageThrows = false, reducedMotion = false, userAgent = "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0", elements, appTheme, body = null } = {}) {
+function loadTheme({ stored, storedSidebar, systemDark = false, storageThrows = false, reducedMotion = false, userAgent = "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0", elements, appTheme, body = null, windowExtra = {} } = {}) {
   const store = new Map([...(stored ? [["iotElectric.dashboard.theme", stored]] : []), ...(storedSidebar ? [["iotElectric.dashboard.sidebar", storedSidebar]] : [])]);
   const localStorage = {
     getItem(key) { if (storageThrows) throw new Error("blocked"); return store.has(key) ? store.get(key) : null; },
@@ -103,6 +103,7 @@ function loadTheme({ stored, storedSidebar, systemDark = false, storageThrows = 
     },
     documentElement: {
       dataset: {},
+      style: { props: {}, setProperty(name, value) { this.props[name] = value; } },
       classList: {
         add(name) { classes.add(name); classLog.push(`+${name}`); },
         remove(name) { classes.delete(name); classLog.push(`-${name}`); },
@@ -123,6 +124,7 @@ function loadTheme({ stored, storedSidebar, systemDark = false, storageThrows = 
     addEventListener() {},
   };
   const setTimeout = (callback, ms) => timers.push({ callback, ms });
+  Object.assign(window, windowExtra);
   vm.runInNewContext(themeScript, { window, document, CustomEvent, setTimeout, clearTimeout() {} });
   const runTimers = () => { for (const timer of timers.splice(0)) timer.callback(); };
   return { root: document.documentElement, theme: window.IoTTheme, store, events, classes, classLog, timers, runTimers };
@@ -383,4 +385,21 @@ test("every page applies the theme before its stylesheets, including the sign-in
     assert.equal(response.status, 200, page);
     assertThemeLoadsFirst(await response.text(), page);
   }
+});
+
+test("in the app the header stays at the top, and jumps to a floor or section land below it", () => {
+  const css = appCss();
+  assert.match(ruleFor(css, ':root[data-app="mobile"]', ".app-header {") || ruleFor(css, ':root[data-app="mobile"] .app-header') || "", /position:\s*sticky/);
+  assert.match(css, /:root\[data-app="mobile"\]\s*\{[^}]*scroll-padding-top:\s*var\(--app-header-h/);
+  const header = { offsetHeight: 120 };
+  const observed = [];
+  class ResizeObserver { constructor(callback) { this.callback = callback; } observe(node) { observed.push([node, this.callback]); } }
+  const app = loadTheme({ userAgent: appAgent, elements: { "#app-sidebar": { prepend() {} }, ".app-header": header }, windowExtra: { ResizeObserver } });
+  assert.equal(app.root.style.props["--app-header-h"], "120px");
+  assert.equal(observed[0][0], header, "a header that grows (Uredi raspored, a wrapped status) is measured again");
+  header.offsetHeight = 180;
+  observed[0][1]();
+  assert.equal(app.root.style.props["--app-header-h"], "180px");
+  const web = loadTheme({ elements: { ".app-header": header, ".page-header-actions": { append() {} } }, windowExtra: { ResizeObserver } });
+  assert.equal(web.root.style.props["--app-header-h"], undefined, "the web header scrolls with the page");
 });

@@ -176,10 +176,23 @@
     document.body.prepend(bar);
   }
 
+  // The app's header stays at the top (shared/styles.css); its height, kept current,
+  // is the scroll padding, so a jump to a floor or section is not hidden under it.
+  function trackHeader() {
+    const header = document.querySelector(".app-header");
+    if (!header) return;
+    const update = () => root.style.setProperty("--app-header-h", `${header.offsetHeight}px`);
+    update();
+    if (typeof window.ResizeObserver === "function") new window.ResizeObserver(update).observe(header);
+  }
+
   // Pages with the sidebar get the switch in Moje postavke, other pages with the
   // shared header at the end of its actions; the sign-in pages under the panel.
   function mount() {
-    if (inApp) return mountApp();
+    if (inApp) {
+      trackHeader();
+      return mountApp();
+    }
     if (document.querySelector(".theme-switch")) return;
     const actions = document.querySelector(".my-settings-theme") || document.querySelector(".page-header-actions");
     if (actions) actions.append(createSwitch());

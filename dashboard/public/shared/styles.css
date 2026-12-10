@@ -2042,7 +2042,9 @@ h1 {
 
 :root[data-app="mobile"] { --font-din: "IoT Barlow", Bahnschrift, Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
 :root[data-app="mobile"] body { padding-bottom: env(safe-area-inset-bottom, 0px); }
-:root[data-app="mobile"] .app-header { padding-top: env(safe-area-inset-top, 0px); }
+/* The header stays at the top, so the menu is always one tap away; theme.js measures it, and jumps to a floor or section land below it. */
+:root[data-app="mobile"] { scroll-padding-top: var(--app-header-h, 0px); }
+:root[data-app="mobile"] .app-header { position: sticky; top: 0; z-index: 20; padding-top: env(safe-area-inset-top, 0px); }
 /* The status bar's light icons stay on anthracite, also while the page or the drawer scrolls beneath it. */
 :root[data-app="mobile"] body::before { content: ""; position: fixed; inset: 0 0 auto; z-index: 35; height: env(safe-area-inset-top, 0px); background: var(--anthracite); pointer-events: none; }
 /* The first column never narrows below the menu button, so a long status wraps instead of covering them. */
