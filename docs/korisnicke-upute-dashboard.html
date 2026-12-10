@@ -3094,9 +3094,16 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
     $('demo-select').setAttribute('aria-pressed', String(active));
   }
   // Kartice / Pločice is in "Moje postavke" on the dashboard; the guide has no such dialog.
+  function markView(view) {
+    for (const button of document.querySelectorAll('[data-demo-view]')) button.setAttribute('aria-pressed', String(button.dataset.demoView === view));
+  }
   function showView(view) {
     document.dispatchEvent(new CustomEvent('iot-cardviewchange', { detail: { view } }));
-    for (const button of document.querySelectorAll('[data-demo-view]')) button.setAttribute('aria-pressed', String(button.dataset.demoView === view));
+    markView(view);
+  }
+  // The view the cards loaded with: same key and web default as readCardView in deviceCards.js.
+  function savedView() {
+    try { return localStorage.getItem('iotElectric.dashboard.cardView') === 'tiles' ? 'tiles' : 'cards'; } catch { return 'cards'; }
   }
   function renderTrend() {
     const week = $('demo-period').value === 'week';
@@ -3123,10 +3130,11 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
       details.append(summary, node('p', `${alarm.time} · ${alarm.text}`)); return details;
     }));
   }
-  function reset() {
+  // Opening the guide keeps the saved view; only an explicit reset returns to cards (and saves it).
+  function reset(explicit = false) {
     generation++; cards?.destroy(); data = clone(initial); scenario = 'connected'; paused = false; ticks = 0; lastRead = new Date().toISOString(); done.clear(); activeLesson = '';
     cards = IoTDeviceCards.create({ container: $('demo-cards'), onSettings: openSettings, onMove: openMove, onRefresh: refresh, onSelectionMode: showSelecting });
-    showSelecting(false); showView('cards');
+    showSelecting(false); if (explicit) showView('cards'); else markView(savedView());
     $('demo-state').value = scenario; $('demo-period').value = 'day'; $('demo-alarm-filter').value = 'all';
     for (const button of document.querySelectorAll('[data-lesson]')) { delete button.dataset.done; button.setAttribute('aria-pressed', 'false'); }
     $('demo-progress').textContent = '0 / 5 isprobano'; $('demo-instruction').textContent = 'Kreni od bilo koje vježbe ili slobodno istraži kartice.';
@@ -3143,7 +3151,7 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
     const button = event.currentTarget; button.disabled = true;
     try { await refresh(); feedback('Demo očitanja su osvježena. Pogledaj temperaturu, osvijetljenost i vrijeme provjere.'); } catch (error) { feedback(error.message, true); } finally { button.disabled = false; }
   });
-  $('demo-reset').addEventListener('click', reset);
+  $('demo-reset').addEventListener('click', () => reset(true));
   $('demo-rooms').addEventListener('click', openRooms);
   for (const button of document.querySelectorAll('[data-demo-view]')) button.addEventListener('click', () => showView(button.dataset.demoView));
   $('demo-select').addEventListener('click', () => cards.setSelectionMode(!selecting));
