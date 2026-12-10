@@ -22,7 +22,7 @@ class Element {
   get text() { return [this.textContent, ...this.children.map(child => (typeof child === "string" ? child : child.text))].join(""); }
 }
 
-function load({ storageThrows = false, withSidebar = true, openDialog = false, links = [], hash = "" } = {}) {
+function load({ storageThrows = false, withSidebar = true, openDialog = false, links = [], hash = "", sections = {}, page = { height: 1000, length: 1000 } } = {}) {
   const store = new Map();
   const document = { activeElement: null, listeners: {} };
   const make = (tag, props) => Object.assign(new Element(tag, props), { ownerDocument: document });
@@ -47,10 +47,15 @@ function load({ storageThrows = false, withSidebar = true, openDialog = false, l
     "sidebar-alarm": make("span", { hidden: true }),
     "sidebar-alarm-text": make("span"),
   } : {};
+  // sections: id -> { top (from the top of the page), hidden }; the window scrolls over them.
+  const view = { scrollY: 0 };
+  for (const [id, section] of Object.entries(sections)) {
+    ids[id] = make("section", { hidden: Boolean(section.hidden), getBoundingClientRect: () => ({ top: section.top - view.scrollY }) });
+  }
   const classes = withSidebar ? { ".app-main": make("div", { inert: false }), ".sidebar-backdrop": make("div", { hidden: true }) } : {};
   if (openDialog) classes["dialog[open]"] = make("dialog");
   Object.assign(document, {
-    documentElement: { dataset: {} },
+    documentElement: { dataset: {}, scrollHeight: page.length },
     getElementById: id => ids[id] ?? null,
     querySelector: selector => classes[selector] ?? null,
     createElement: tag => make(tag),
@@ -63,14 +68,15 @@ function load({ storageThrows = false, withSidebar = true, openDialog = false, l
   };
   const windowListeners = {};
   const window = {
-    localStorage, location: { hash }, matchMedia: () => ({ matches: false, addEventListener() {} }),
+    localStorage, location: { hash }, innerHeight: page.height, get scrollY() { return view.scrollY; }, matchMedia: () => ({ matches: false, addEventListener() {} }),
     addEventListener(type, listener) { (windowListeners[type] ||= []).push(listener); },
   };
   vm.runInNewContext(script, { window, document });
   const key = (name) => { for (const listener of document.listeners.keydown || []) listener({ key: name }); };
   const goTo = (next) => { window.location.hash = next; for (const listener of windowListeners.hashchange || []) listener({}); };
   const marked = () => linkNodes.filter(link => link.getAttribute("aria-current") === "page").map(link => link.pathname + link.hash);
-  return { api: window.IoTSidebar, root: document.documentElement, document, ids, classes, firstLink, store, key, goTo, marked };
+  const scrollTo = (y) => { view.scrollY = y; for (const listener of windowListeners.scroll || []) listener({}); };
+  return { api: window.IoTSidebar, root: document.documentElement, document, ids, classes, firstLink, store, key, goTo, marked, scrollTo };
 }
 
 test("collapsing the sidebar is remembered and announced", () => {
@@ -185,4 +191,47 @@ test("the marked link follows the hash and falls back to the page the server mar
   const trends = load({ links: trendsLinks, hash: "#alarmi" });
   trends.goTo("");
   assert.deepEqual(trends.marked(), ["/trends.html"]);
+});
+
+const adminSections = { users: { top: 100 }, push: { top: 900 }, system: { top: 1700 } };
+const adminPage = { height: 1000, length: 3000 };
+
+test("scrolling marks the section that has passed the upper part of the window", () => {
+  const admin = load({ links: adminLinks, sections: adminSections, page: adminPage });
+  assert.deepEqual(admin.marked(), ["/admin#users"]);
+  admin.scrollTo(700);
+  assert.deepEqual(admin.marked(), ["/admin#push"]);
+  admin.scrollTo(1450);
+  assert.deepEqual(admin.marked(), ["/admin#system"]);
+  admin.scrollTo(0);
+  assert.deepEqual(admin.marked(), ["/admin#users"]);
+});
+
+test("a hidden section is skipped while scrolling", () => {
+  const admin = load({ links: adminLinks, sections: { ...adminSections, push: { top: 900, hidden: true } }, page: adminPage });
+  admin.scrollTo(700);
+  assert.deepEqual(admin.marked(), ["/admin#users"]);
+});
+
+test("at the bottom a short last section is marked, or the linked one when it is on screen", () => {
+  const sections = { users: { top: 100 }, push: { top: 900 }, system: { top: 1600 } };
+  const admin = load({ links: adminLinks, sections, page: { height: 1000, length: 2000 } });
+  admin.scrollTo(1000);
+  assert.deepEqual(admin.marked(), ["/admin#system"]);
+  admin.goTo("#push");
+  assert.deepEqual(admin.marked(), ["/admin#push"]);
+});
+
+test("on a page too short to scroll the address hash decides", () => {
+  const trends = load({ links: trendsLinks, hash: "#alarmi", sections: { alarmi: { top: 600 } }, page: { height: 1000, length: 1000 } });
+  assert.deepEqual(trends.marked(), ["/trends.html#alarmi"]);
+  trends.goTo("");
+  assert.deepEqual(trends.marked(), ["/trends.html"]);
+});
+
+test("on Trendovi the page link stays marked until the alarms section is reached", () => {
+  const trends = load({ links: trendsLinks, sections: { alarmi: { top: 1500 } }, page: { height: 1000, length: 3000 } });
+  assert.deepEqual(trends.marked(), ["/trends.html"]);
+  trends.scrollTo(1300);
+  assert.deepEqual(trends.marked(), ["/trends.html#alarmi"]);
 });
