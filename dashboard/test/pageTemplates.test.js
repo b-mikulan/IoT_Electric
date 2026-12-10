@@ -123,9 +123,10 @@ test("dialogs sit outside the page area the open drawer makes inert", async (t) 
   for (const url of ["/", "/technical.html"]) {
     const html = await (await fetch(base + url)).text();
     const layout = html.indexOf('class="app-layout"');
-    const dialog = html.indexOf("<dialog");
+    // Moje postavke sits with the sidebar (tested on its own); the shared page dialogs follow the layout.
+    const dialog = html.indexOf('<dialog id="discovery-dialog"');
     assert.ok(layout > 0 && dialog > layout, url);
-    // At the first dialog the layout and the page area inside it are both closed again.
+    // At the first shared dialog the layout and the page area inside it are both closed again.
     assert.equal(depth(html, dialog), depth(html, layout) - 1, url);
   }
 });
@@ -144,5 +145,61 @@ test("every page carries one sidebar with its own page marked current", async (t
     assert.doesNotMatch(html, /href="\/admin/, url);
     assert.match(html, /href="\/transfer\.html"/, url);
     assert.doesNotMatch(html, /class="brand"[^>]*>[\s\S]{0,400}<h1/, `${url} keeps the brand out of the header`);
+  }
+});
+
+test("no page outside the admin area carries the refresh settings or pause buttons", async (t) => {
+  const base = await serve(t);
+  for (const url of ["/", "/technical.html", "/trends.html", "/transfer.html"]) {
+    const html = await (await fetch(base + url)).text();
+    assert.equal(html.includes('id="general-settings-open"'), false, url);
+    assert.equal(html.includes('id="refresh-pause"'), false, url);
+    assert.equal(html.includes("general-shortcuts"), false, url);
+    assert.equal(count(html, 'id="pause-bar"'), 1, url);
+  }
+});
+
+test("the pause bar links admins to the admin area and gives the unsigned dashboard its settings", () => {
+  const { readPartial } = require("../lib/http/staticAssets");
+  const admin = renderSections(readPartial("pause-bar"), flags("manage", "admin", "signedIn"));
+  assert.match(admin, /href="\/admin#system"/);
+  assert.doesNotMatch(admin, /pause-bar-settings/);
+  const unsigned = renderSections(readPartial("pause-bar"), flags("manage"));
+  assert.match(unsigned, /id="pause-bar-settings"[^>]*>Postavke osvježavanja</);
+  assert.doesNotMatch(unsigned, /\/admin/);
+  assert.equal(renderSections(readPartial("pause-bar"), flags("signedIn")).trim(), "");
+});
+
+test("every page offers Moje postavke once, outside the page area", async (t) => {
+  const base = await serve(t);
+  for (const url of ["/", "/technical.html", "/trends.html", "/transfer.html"]) {
+    const html = await (await fetch(base + url)).text();
+    assert.equal(count(html, 'id="my-settings-open"'), 1, url);
+    assert.equal(count(html, 'id="my-settings-dialog"'), 1, url);
+    assert.equal(html.includes('class="sidebar-theme"'), false, url);
+    assert.equal(html.includes('id="push-open"'), url === "/", url);
+    assert.match(html, /<script src="\/mySettings\.js" defer><\/script>/, url);
+    // The sidebar comes before the page area, which the open drawer makes inert.
+    assert.ok(html.indexOf('id="my-settings-dialog"') < html.indexOf('class="app-main"'), `${url}: the dialog is outside .app-main`);
+  }
+});
+
+test("edit mode markup reaches only those who manage, with page-specific tools", async (t) => {
+  const { readPartial } = require("../lib/http/staticAssets");
+  const has = (html, id) => html.includes(`id="${id}"`);
+  const devicesAdmin = renderSections(readPartial("edit-bar"), flags("devices", "manage", "admin", "signedIn"));
+  for (const id of ["edit-rooms", "edit-select", "edit-visibility", "edit-discovery"]) assert.ok(has(devicesAdmin, id), id);
+  assert.equal(has(devicesAdmin, "edit-settings"), false);
+  const technical = renderSections(readPartial("edit-bar"), flags("manage", "admin", "signedIn"));
+  assert.equal(has(technical, "edit-rooms") || has(technical, "edit-select"), false);
+  assert.ok(has(renderSections(readPartial("edit-bar"), flags("manage")), "edit-settings"));
+  for (const name of ["edit-bar", "edit-toggle"]) assert.equal(renderSections(readPartial(name), flags("signedIn", "devices")).trim(), "", name);
+  const base = await serve(t);
+  for (const url of ["/", "/technical.html"]) {
+    const html = await (await fetch(base + url)).text();
+    assert.equal(count(html, 'id="layout-edit"'), 1, url);
+    assert.equal(count(html, 'id="edit-bar"'), 1, url);
+    assert.equal(html.includes('id="visibility-open"') || html.includes('id="discovery-open"'), false, url);
+    assert.match(html, /<script src="\/editMode\.js" defer><\/script>\s*<script src="\/app\.js" defer><\/script>/, url);
   }
 });

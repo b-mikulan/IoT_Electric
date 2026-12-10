@@ -482,18 +482,29 @@ body {
 }
 
 .app-header:has(.connection-dot.is-online) { border-bottom-color: var(--ok); }
-/* Polling is paused for the whole dashboard, so every page shows it; the pause button carries the state. */
+/* Polling is paused for the whole dashboard, so every page shows it; the pause bar carries the state. */
 .app-header:has(.connection-dot.is-paused),
-body:has(#refresh-pause.is-paused) .app-header { border-bottom-color: var(--warn); }
+body:has(#pause-bar:not([hidden])) .app-header { border-bottom-color: var(--warn); }
+
+/* Under the header while polling is paused (only for those who manage the dashboard). */
+.pause-bar { background: var(--warn-tint); border-bottom: 1px solid var(--warn-line); color: var(--warn-ink); }
+.pause-bar[hidden] { display: none; }
+/* "Uredi raspored": the admin tools of the page, under the header while edit mode is on. */
+.edit-bar { background: var(--surface); border-bottom: 1px solid var(--line); }
+.edit-bar[hidden] { display: none; }
+.edit-bar-inner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding-block: var(--sp-3); }
+.edit-bar-inner .btn-small[hidden] { display: none; }
+:is(#layout-edit, #edit-select)[aria-pressed="true"] { color: var(--action-strong); background: var(--action-tint); border-color: var(--action); }
+.pause-bar-inner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); padding-block: var(--sp-2); font-size: var(--fs-sm); }
 :root .app-header:has(.connection-dot.is-offline) { border-bottom-color: var(--alarm); }
 
 /* One content width for the header, page and footer on every page. */
-:is(.page-header-inner, .dashboard-shell, .app-footer).container {
+:is(.page-header-inner, .pause-bar-inner, .edit-bar-inner, .dashboard-shell, .app-footer).container {
   width: min(var(--page-max), calc(100% - 48px));
   max-width: var(--page-max);
 }
 @media (max-width: 650px) {
-  :is(.page-header-inner, .dashboard-shell, .app-footer).container { width: calc(100% - 32px); }
+  :is(.page-header-inner, .pause-bar-inner, .edit-bar-inner, .dashboard-shell, .app-footer).container { width: calc(100% - 32px); }
 }
 
 /*
@@ -556,12 +567,6 @@ body:has(#refresh-pause.is-paused) .app-header { border-bottom-color: var(--warn
 }
 .page-header-actions form { margin: 0; }
 .page-header-actions .btn { height: var(--control-h); min-height: var(--control-h); padding-inline: var(--sp-4); white-space: nowrap; }
-
-.page-header .refresh-pause.is-paused {
-  color: var(--warn-ink);
-  background: var(--warn-tint);
-  border-color: var(--warn-line);
-}
 
 /*
   Sidebar (partials/sidebar.html, sidebar.js): the anthracite panel of the
@@ -666,7 +671,6 @@ body:has(#refresh-pause.is-paused) .app-header { border-bottom-color: var(--warn
 .sidebar-floor:hover { color: #fff; background: rgba(255, 255, 255, .07); }
 .sidebar-floor-count { margin-left: auto; color: rgba(255, 255, 255, .72); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .sidebar-footer { display: grid; gap: var(--sp-3); margin-top: auto; padding-top: var(--sp-4); }
-.sidebar-theme:empty { display: none; }
 .sidebar-account { display: flex; align-items: center; gap: 10px; padding-top: var(--sp-3); border-top: 1px solid rgba(255, 255, 255, .14); }
 .sidebar-avatar { display: grid; flex: 0 0 auto; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: #fff; background: rgba(255, 255, 255, .12); font: 600 15px/1 var(--font-din); }
 .sidebar-role { flex: 1 1 auto; min-width: 0; color: #fff; font-size: var(--fs-sm); font-weight: 600; }
@@ -685,7 +689,7 @@ body:has(#refresh-pause.is-paused) .app-header { border-bottom-color: var(--warn
   :root[data-sidebar="collapsed"]:not([data-app="mobile"]) :is(.sidebar-top, .sidebar-account) { flex-direction: column; }
   :root[data-sidebar="collapsed"]:not([data-app="mobile"]) .sidebar-link { justify-content: center; padding: 0; }
   :root[data-sidebar="collapsed"]:not([data-app="mobile"]) .sidebar-group { padding: var(--sp-3) var(--sp-2); font-size: 0; }
-  :root[data-sidebar="collapsed"]:not([data-app="mobile"]) :is(.sidebar-floors, .sidebar-theme) { display: none; }
+  :root[data-sidebar="collapsed"]:not([data-app="mobile"]) .sidebar-floors { display: none; }
   :root[data-sidebar="collapsed"]:not([data-app="mobile"]) .sidebar-alarm { position: absolute; top: 9px; right: 12px; }
   /* The same chevrons, pointing the other way: the button now widens the sidebar. */
   :root[data-sidebar="collapsed"]:not([data-app="mobile"]) .sidebar-collapse svg { transform: scaleX(-1); }
@@ -1074,24 +1078,18 @@ h1 {
   color: var(--on-action);
   background: var(--action);
 }
-.app-sidebar .theme-switch {
-  border-color: rgba(255, 255, 255, .4);
-  background: transparent;
-}
-.app-sidebar .theme-option {
-  color: rgba(255, 255, 255, .75);
-}
-.app-sidebar .theme-option:is(:hover, :focus) {
-  color: #fff;
-  background: rgba(255, 255, 255, .1);
-}
-.app-sidebar .theme-option[aria-pressed="true"] {
-  color: var(--anthracite);
-  background: #fff;
-}
 
-.discovery-open,
-.dashboard-menu-open,
+/* Moje postavke: per-browser choices, in the dialog opened from the sidebar footer. */
+.my-settings-section { display: grid; gap: var(--sp-2); padding-block: var(--sp-3); border-top: 1px solid var(--line-soft); }
+.my-settings-section:first-of-type { border-top: 0; }
+.my-settings-section[hidden] { display: none; }
+.my-settings-section h3 { margin: 0; font-size: var(--fs-sm); font-weight: 600; }
+.my-settings-section > .btn { justify-self: start; }
+.my-settings-views { display: inline-flex; justify-self: start; gap: 2px; padding: 2px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); }
+.my-settings-view { min-height: var(--control-h-sm); padding: 0 var(--sp-3); border: 0; border-radius: 2px; color: var(--muted); background: transparent; font: 600 var(--fs-sm)/1 var(--font-ui); cursor: pointer; }
+.my-settings-view:is(:hover, :focus) { color: var(--action-strong); background: var(--action-tint); }
+.my-settings-view[aria-pressed="true"] { color: var(--on-action); background: var(--action); }
+
 .dialog-close {
   display: grid;
   place-items: center;
@@ -1099,40 +1097,6 @@ h1 {
   border: 0;
   cursor: pointer;
 }
-
-.discovery-open,
-.dashboard-menu-open {
-  width: var(--control-h);
-  height: var(--control-h);
-  flex: 0 0 var(--control-h);
-  color: var(--on-action);
-  background: var(--action);
-  border-radius: var(--r-sm);
-  box-shadow: none;
-  font-size: var(--fs-xl);
-  transition: background-color 120ms ease;
-}
-
-.dashboard-menu-open {
-  grid-template-rows: repeat(3, 2px);
-  align-content: center;
-  gap: 4px;
-}
-
-.dashboard-menu-open span {
-  width: 18px;
-  height: 2px;
-  background: currentColor;
-  border-radius: 999px;
-}
-
-.discovery-open:hover,
-.discovery-open:focus-visible,
-.dashboard-menu-open:hover,
-.dashboard-menu-open:focus-visible {
-  background: var(--brand-dark);
-}
-
 
 .raw-widgets-panel {
   margin: 32px 0 24px;

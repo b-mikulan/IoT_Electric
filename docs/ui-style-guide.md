@@ -193,7 +193,7 @@ Potpuno okrugli su samo lampice, prekidači i točke statusa. Radijus prati hije
 
 Ne dodajte gradijente, staklo ni podizanje kartice na hover. Hover mijenja boju ruba, ne položaj.
 
-**Širina.** Sadržaj je najviše `--page-max` (1200 px) širok, s 24 px ruba sa svake strane na desktopu i 16 px na mobitelu. Zaglavlje, sadržaj i podnožje dijele istu širinu preko pravila `:is(.page-header-inner, .dashboard-shell, .app-footer).container` u `styles.css`; stranice ga ne ponavljaju.
+**Širina.** Sadržaj je najviše `--page-max` (1200 px) širok, s 24 px ruba sa svake strane na desktopu i 16 px na mobitelu. Zaglavlje, trake ispod njega, sadržaj i podnožje dijele istu širinu preko pravila `:is(.page-header-inner, .pause-bar-inner, .edit-bar-inner, .dashboard-shell, .app-footer).container` u `styles.css`; stranice ga ne ponavljaju.
 
 ## Bočni izbornik
 
@@ -201,10 +201,10 @@ Sve stranice osim logina imaju isti izbornik s lijeve strane: `partials/sidebar.
 
 - **Raspored.** `<div class="app-layout">` drži izbornik (`nav.app-sidebar`, `aria-label="Glavna navigacija"`) i `<div class="app-main">` sa zaglavljem, sadržajem i podnožjem. Širina je `--sidebar-w` (264 px), sklopljen `--sidebar-w-collapsed` (72 px).
 - **Grupe.** Zgrada (Uređaji, Tehnički prikaz), Uvid (Trendovi, Alarmi) i Administracija. Administraciju server šalje samo administratoru; bez prijave u njoj je samo Prijenos postavki. Naziv grupe je mala sivo-bijela oznaka s crtom do ruba, ne naslov.
-- **Aktivna stavka** ima `aria-current="page"`, svjetliju podlogu i okomitu oznaku `--sidebar-action` uz lijevi rub. Postavlja ju server prema zastavici stranice, ne JavaScript.
-- **Dno izbornika.** Prekidač teme, na glavnoj stranici u aplikaciji Moje obavijesti, zatim uloga i gumb Odjava.
+- **Aktivna stavka** ima `aria-current="page"`, svjetliju podlogu i okomitu oznaku `--sidebar-action` uz lijevi rub. Stranicu označava server prema zastavici stranice. Kad više stavki vodi na istu stranicu (Trendovi i Alarmi, odjeljci administracije), `sidebar.js` među njima bira stavku prema odjeljku do kojeg je stranica skrolana: aktivan je zadnji odjeljak čiji je vrh prešao gornjih 30 % prozora, a skriveni odjeljci se preskaču. Na dnu stranice to je odjeljak iz `#` u adresi ako se vidi, inače zadnji odjeljak. Kad se po skrolanju ne može odlučiti, odlučuje `#` u adresi.
+- **Dno izbornika.** Moje postavke, zatim uloga i gumb Odjava. Moje postavke otvaraju dijalog `#my-settings-dialog` (u `sidebar.html`, iza `nav`, ponašanje u `shared/mySettings.js`) s odjeljcima Tema (ne u aplikaciji), Prikaz uređaja (Kartice ili Pločice, `aria-pressed`) i Obavijesti (gumb Moje obavijesti, samo gdje su dostupne).
 - **Sklapanje (desktop).** Gumb pored branda sklapa izbornik na ikone; nazivi ostaju dostupni čitačima zaslona i u `title`. Izbor se pamti u `localStorage` (`iotElectric.dashboard.sidebar`), a `theme.js` ga primijeni prije prvog iscrtavanja.
-- **Ladica (ispod 760 px i u mobilnoj aplikaciji).** Gumb `#sidebar-open` na početku zaglavlja otvara izbornik preko stranice; ostatak stranice je `inert` dok je otvoren. Gumb ✕ u izborniku, Esc, dodir pozadine ili odabir stavke ga zatvaraju i vraćaju fokus na gumb. Dijalozi stranice stoje izvan `.app-main`, pa dijalog otvoren iz ladice (Moje obavijesti) radi, a Esc tada zatvara samo dijalog.
+- **Ladica (ispod 760 px i u mobilnoj aplikaciji).** Gumb `#sidebar-open` na početku zaglavlja otvara izbornik preko stranice; ostatak stranice je `inert` dok je otvoren. Gumb ✕ u izborniku, Esc, dodir pozadine ili odabir stavke ga zatvaraju i vraćaju fokus na gumb. Dijalozi stranice stoje izvan `.app-main`, pa dijalog otvoren iz ladice (Moje postavke, Moje obavijesti) radi, a Esc tada zatvara samo dijalog.
 - **Prečaci katova.** Ispod Uređaja, samo na glavnoj stranici i samo kad zgrada ima barem dva kata. Klik ne filtrira: briše pretragu ako je aktivna, učita kartice do kata i fokusira naslov kata.
 - **Lampica alarma.** Uz Alarme, samo administratoru i samo na glavnoj stranici: crvena lampica s brojem zapisa na listi alarma kontrolera (`N+` kad EWS javlja još stranica). Skrivena je kad je lista prazna ili nečitljiva.
 
@@ -235,17 +235,19 @@ Brand je u izborniku, ne u zaglavlju.
 
 Pravila:
 
-- **Prekidač teme** (svijetla, tamna, sustav) stoji na dnu izbornika (`.sidebar-theme`). Na stranicama bez izbornika zadnji je element u `.page-header-actions`, a na prijavi i postavljanju lozinke ispod panela. Dodaje ga `theme.js`, pa ga ne pišite u HTML. Odabrana opcija je ispunjena i ima `aria-pressed="true"`.
+- **Prekidač teme** (svijetla, tamna, sustav) stoji u dijalogu Moje postavke (`.my-settings-theme`). Na stranicama bez izbornika zadnji je element u `.page-header-actions`, a na prijavi i postavljanju lozinke ispod panela. Dodaje ga `theme.js`, pa ga ne pišite u HTML. Odabrana opcija je ispunjena i ima `aria-pressed="true"`.
 - **Naslov i radnje stranice su u traci**, a ne ispod nje. Nema zasebnog bloka `.intro` u sadržaju.
 - **Statusni redak** se sam skriva kad su mu sva djeca skrivena.
 - **Rub veze.** Donji rub trake (3 px) pokazuje stanje veze preko klasa `.connection-dot.is-*`:
   - sivo: povezivanje, ili stranica bez indikatora veze;
   - zeleno: uživo;
-  - jantarno: pauzirano. Pauza vrijedi za cijeli dashboard, pa je rub jantaran na svakoj stranici čiji gumb `#refresh-pause` ima `.is-paused`;
+  - jantarno: pauzirano. Pauza vrijedi za cijeli dashboard, pa je rub jantaran na svakoj stranici na kojoj je vidljiva traka pauze `#pause-bar`;
   - crveno: prekid (ima prednost pred pauzom).
 
   Ne dodajte drugi indikator veze.
-- **Gumbi na traci** su obični sekundarni i primarni gumbi kao u sadržaju. Najviše jedan primarni gumb po zaglavlju. Navigacija (Trendovi, Admin, Odjava, povratak na uređaje) pripada izborniku, ne traci.
+- **Gumbi na traci** su obični sekundarni i primarni gumbi kao u sadržaju. Najviše jedan primarni gumb po zaglavlju. Navigacija (Trendovi, Admin, Odjava, povratak na uređaje) pripada izborniku, ne traci. Postavke osvježavanja i Pauziraj nisu na traci: stoje u administraciji (`/admin#system`).
+- **Uredi raspored** (`partials/edit-toggle.html`) je jedini admin gumb na traci uređaja i tehničkog prikaza. Otvara traku `#edit-bar` (`partials/edit-bar.html`, `role="toolbar"`) ispod zaglavlja s alatima stranice; dok je otvorena, gumb glasi Gotovo i ima `aria-pressed="true"`. Alat koji se pali i gasi (Odaberi uređaje / Završi odabir) također ima `aria-pressed`. Alat koji instalacija ne nudi je skriven, a bez ijednog alata skriven je i gumb. Ponašanje je u `dashboard/editMode.js`.
+- **Traka pauze** `#pause-bar` (`partials/pause-bar.html`) stoji ispod zaglavlja dok je osvježavanje pauzirano, samo za one koji upravljaju dashboardom: `--warn-tint` podloga, `--warn-line` rub, `--warn-ink` tekst, `role="status"`. Administratoru nudi poveznicu na `/admin#system`, a bez prijave gumb Postavke osvježavanja.
 - **Mobitel.** Ispod 760 px traka se slaže okomito i poravnava lijevo, a gumb ladice stoji ispred naslova. Gumbi s ikonom smiju sakriti tekst (`span`), ali tada moraju imati `aria-label`.
 
 ## Komponente
@@ -255,7 +257,7 @@ Pravila:
 | Vrsta | Klase | Izgled | Kada |
 | --- | --- | --- | --- |
 | Primarni | `.btn`, `.btn.filled`, `.admin-button`, `.general-button`, `.trends-open` | Plava ispuna, bijeli tekst | Glavna radnja u kontekstu, najviše jedna po grupi |
-| Sekundarni | `.btn.outlined`, `.admin-button.secondary`, `.general-button.secondary`, `.general-settings-open`, `.refresh-pause` | Bijelo, jaki rub, plavi hover | Ostale radnje, povratak, postavke |
+| Sekundarni | `.btn.outlined`, `.admin-button.secondary`, `.general-button.secondary`, `.refresh-pause` | Bijelo, jaki rub, plavi hover | Ostale radnje, povratak, postavke |
 | Tihi | `.btn-flat`, `.btn.text`, `.admin-text-button`, `.dc-reset` | Samo tekst | Odustani, poništi filter, sporedne poveznice |
 | Opasni | `.danger-action`, `.settings-delete`, `.admin-text-button.danger` | Crveni tekst ili ispuna u potvrdi | Brisanje i nepovratne radnje |
 

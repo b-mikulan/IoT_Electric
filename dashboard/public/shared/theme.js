@@ -165,12 +165,12 @@
     document.body.prepend(bar);
   }
 
-  // Pages with the sidebar get the switch in its footer, other pages with the
+  // Pages with the sidebar get the switch in Moje postavke, other pages with the
   // shared header at the end of its actions; the sign-in pages under the panel.
   function mount() {
     if (inApp) return mountApp();
     if (document.querySelector(".theme-switch")) return;
-    const actions = document.querySelector(".sidebar-theme") || document.querySelector(".page-header-actions");
+    const actions = document.querySelector(".my-settings-theme") || document.querySelector(".page-header-actions");
     if (actions) actions.append(createSwitch());
     else if (document.querySelector(".dashboard-auth-panel")) document.body.append(createSwitch());
     syncSwitches();

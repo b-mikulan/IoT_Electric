@@ -11,6 +11,7 @@
     <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg" />
     <script src="/theme.js"></script>
     <script src="/sidebar.js" defer></script>
+    <script src="/mySettings.js" defer></script>
     <link rel="stylesheet" href="/vendor/materialize/materialize.min.css" />
     <link rel="stylesheet" href="/styles.css" />
     <link rel="stylesheet" href="/dashboardSettings.css" />
@@ -41,39 +42,13 @@
             <div id="demo-badge" class="demo-badge" hidden><span>Demo<span class="demo-badge-more"> podaci · simulacija upravljanja</span></span></div>
           </div>
           <div class="intro-actions page-header-actions">
-            <button id="refresh-pause" class="refresh-pause" type="button" aria-label="Pauziraj osvježavanje" aria-pressed="false" disabled>
-              <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14" stroke-width="3" stroke-linecap="round" /></svg>
-              <svg class="resume-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 10 7-10 7Z" fill="currentColor" stroke-linejoin="round" /></svg><span>Pauziraj</span>
-            </button>
-            <button id="general-settings-open" class="general-settings-open" type="button" aria-haspopup="dialog" aria-label="Postavke stranice" title="Postavke stranice">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 3-.7 2.3-2 .9L5 5.7 3 9l1.8 1.7v2.6L3 15l2 3.3 2.3-.5 2 .9L10 21h4l.7-2.3 2-.9 2.3.5 2-3.3-1.8-1.7v-2.6L21 9l-2-3.3-2.3.5-2-.9L14 3Z" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" /></svg><span>Postavke</span>
-            </button>
-            <button
-              id="visibility-open"
-              class="dashboard-menu-open general-settings-shortcut"
-              type="button"
-              title="Uredi prikaz dashboarda"
-              aria-label="Uredi prikaz dashboarda"
-              hidden
-            >
-              <span aria-hidden="true"></span>
-              <span aria-hidden="true"></span>
-              <span aria-hidden="true"></span>
-            </button>
-            <button
-              id="discovery-open"
-              class="discovery-open general-settings-shortcut"
-              type="button"
-              title="Pronađi nove objekte"
-              aria-label="Pronađi nove objekte"
-              hidden
-            >
-              <span class="discovery-icon" aria-hidden="true">↻</span>
-            </button>
+            {{> edit-toggle}}
           </div>
         </div>
       </div>
     </header>
+    {{> pause-bar}}
+    {{> edit-bar}}
 
     <main class="container dashboard-shell">
       <div id="error-banner" class="error-banner" role="alert" hidden>
@@ -182,6 +157,7 @@
     <script src="/widgetGrouping.js" defer></script>
     <script src="/deviceModel.js" defer></script>
     <script src="/dashboardSettings.js" defer></script>
+    <script src="/editMode.js" defer></script>
     <script src="/app.js" defer></script>
   </body>
 </html>

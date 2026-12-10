@@ -49,19 +49,24 @@ function setup(t, initialDevices, onWrite, demo = false, initialReadAt, options 
   const previousModel = globalThis.IoTDeviceModel;
   let devices = initialDevices;
   let readAt = initialReadAt;
+  const pageListeners = {};
   globalThis.document = {
     createElement: (tag) => new Element(tag), createElementNS: (_, tag) => new Element(tag), activeElement: null,
     documentElement: { dataset: options.app ? { app: "mobile" } : {} },
+    addEventListener(type, listener) { (pageListeners[type] ||= []).push(listener); },
+    removeEventListener(type, listener) { pageListeners[type] = (pageListeners[type] || []).filter((entry) => entry !== listener); },
   };
+  // Moje postavke changes the view with this event (shared/mySettings.js).
+  const cardView = (view) => { for (const listener of pageListeners["iot-cardviewchange"] || []) listener({ detail: { view } }); };
   // Devices are supplied ready-made; which card sits inside which is the real rule.
   globalThis.IoTDeviceModel = options.model || { buildDevices: () => devices, deviceMembership, sortDevicesForDisplay };
   const container = new Element("section");
-  const view = create({ container, onWrite, onSettings: options.onSettings, onRooms: options.onRooms, onMove: options.onMove, onRefresh: options.onRefresh, onFloors: options.onFloors,
+  const view = create({ container, onWrite, onSettings: options.onSettings, onSelectionMode: options.onSelectionMode, onMove: options.onMove, onRefresh: options.onRefresh, onFloors: options.onFloors,
     readOnly: options.readOnly, controlDeviceKeys: options.controlDeviceKeys });
   const update = (next = devices, nextReadAt = readAt, overrides = {}) => { devices = next; readAt = nextReadAt; view.update({ status: "connected", demo, readAt, settingsEnabled: options.settingsEnabled, floors: options.floors, roomDetails: options.roomDetails, ...overrides }); };
   update();
   t.after(() => { view.destroy(); globalThis.document = previousDocument; globalThis.IoTDeviceModel = previousModel; });
-  return { container, update, view };
+  return { container, update, view, cardView };
 }
 
 function point(role, value, options = {}) {
@@ -447,16 +452,13 @@ test("device search narrows the list and survives reading updates", (t) => {
 test("bulk selection follows shown cards, survives refreshes and filters, and passes exact keys to the move dialog", (t) => {
   const light = { ...device("light", {}), room: { label: "Kitchen" } };
   const climate = { ...device("climate", {}), room: { label: "Office" } };
-  let roomsOpened = 0;
   const moves = [];
   const { container, update, view } = setup(t, [light, climate], undefined, false, undefined, {
-    onRooms: () => roomsOpened++, onMove: (devices) => moves.push(devices.map((entry) => entry.key)),
+    onMove: (devices) => moves.push(devices.map((entry) => entry.key)),
   });
   const state = { roomEditingEnabled: true, rooms: ["Empty room"] };
   update([light, climate], undefined, state);
-  byClass(container, "dc-manage-rooms")[0].dispatch("click");
-  assert.equal(roomsOpened, 1);
-  byClass(container, "dc-select-devices")[0].dispatch("click");
+  view.setSelectionMode(true);
   const search = byClass(container, "dc-search")[0];
   search.value = "Office";
   search.dispatch("input");
@@ -531,9 +533,9 @@ test("search reaches unloaded cards and reset filters restore the first batch wi
 test("bulk selection includes all filtered devices before scrolling and preserves unloaded selections", (t) => {
   const devices = buildingDevices(642);
   const moves = [];
-  const { container, update } = setup(t, devices, undefined, false, undefined, { onMove: (entries) => moves.push(entries.map((entry) => entry.key)) });
+  const { container, update, view } = setup(t, devices, undefined, false, undefined, { onMove: (entries) => moves.push(entries.map((entry) => entry.key)) });
   update(devices, undefined, { roomEditingEnabled: true });
-  byClass(container, "dc-select-devices")[0].dispatch("click");
+  view.setSelectionMode(true);
   byClass(container, "dc-select-shown")[0].dispatch("click");
   assert.equal(byClass(container, "dc-card").length, 24);
   assert.equal(byClass(container, "dc-selection-count")[0].textContent, "Odabrano: 642");
@@ -711,7 +713,7 @@ test("unloaded card readings stay current without mounting cards or losing bulk 
   const widgets = sensorWidgets();
   const { container, view, update } = setup(t, [], undefined, false, "initial", { model: require("../public/devices/deviceModel"), onMove() {} });
   update([], "initial", { widgets, roomEditingEnabled: true });
-  byClass(container, "dc-select-devices")[0].dispatch("click");
+  view.setSelectionMode(true);
   byClass(container, "dc-select-shown")[0].dispatch("click");
   assert.deepEqual(view.updateValues({ widgets: [{ id: widgets[29].id, value: 77 }], readAt: "second" }), { changedDevices: 1, updatedCards: 0 });
   assert.equal(byClass(container, "dc-card").length, 24);
@@ -879,7 +881,7 @@ test("a light listed by two groups shows a full row in each and shares its comma
   const light = { ...device("light", { brightnessSet: point("brightnessSet", 20, { id: "01/ES/L1/Values/LtPct" }) }), key: "ES/L1", label: "Svjetlo 1", room: roomB };
   const calls = [];
   let finishWrite;
-  const { container, update } = setup(t, [groupA, groupB, light], (body) => { calls.push(body); return new Promise((resolve) => { finishWrite = resolve; }); },
+  const { container, update, view } = setup(t, [groupA, groupB, light], (body) => { calls.push(body); return new Promise((resolve) => { finishWrite = resolve; }); },
     false, undefined, { floors: [{ id: "f1", name: "1. kat" }], onMove: () => {} });
   const settings = { roomEditingEnabled: true, deviceSettings: [{ key: groupA.key, lightMembers: [light.key] }, { key: groupB.key, lightMembers: [light.key, "ES/absent"] }] };
   update(undefined, undefined, settings);
@@ -913,7 +915,7 @@ test("a light listed by two groups shows a full row in each and shares its comma
   assert.equal(rowB.className.split(" ").includes("dc-member-open"), false);
 
   // Selection is per device: ticking one row ticks the other, and the light counts once.
-  byClass(container, "dc-select-devices")[0].dispatch("click");
+  view.setSelectionMode(true);
   const checkboxA = byClass(rowA, "dc-device-checkbox")[0];
   checkboxA.checked = true;
   checkboxA.dispatch("change");
@@ -924,7 +926,7 @@ test("a light listed by two groups shows a full row in each and shares its comma
   assert.equal(byClass(container, "dc-select-shown")[0].textContent, "Odaberi sve rezultate (3)");
   byClass(container, "dc-select-shown")[0].dispatch("click");
   assert.equal(byClass(container, "dc-selection-count")[0].textContent, "Odabrano: 3");
-  byClass(container, "dc-select-devices")[0].dispatch("click");
+  view.setSelectionMode(false);
 
   // With both groups left out by a search, the light stands alone once and names both groups.
   search.value = "svjetlo";
@@ -1290,7 +1292,7 @@ test("a tile offers no quick action without control permission", (t) => {
 test("tiles show the main reading, and a sheet opens only in tile view and closes when its card leaves", (t) => {
   const sensor = { ...device("sensor", { temperature: point("temperature", 21.4, { unit: "°C", control: null }) }), key: "ES/sensor", label: "Senzor sobe" };
   const climate = { ...device("climate", { temperature: point("temperature", 22, { unit: "°C", control: null }), setpoint: point("setpoint", 23, { unit: "°C" }) }), key: "ES/climate", label: "Klima" };
-  const { container } = setup(t, [sensor, climate], async () => {});
+  const { container, cardView } = setup(t, [sensor, climate], async () => {});
   const tileFor = (label) => byClass(container, "dc-card").find((node) => byClass(node, "dc-card-title")[0].textContent === label);
   assert.equal(byClass(tileFor("Senzor sobe"), "dc-tile-value")[0].textContent, "21,4 °C");
   assert.equal(byClass(tileFor("Senzor sobe"), "dc-tile-state")[0].textContent, "Temperatura");
@@ -1299,11 +1301,8 @@ test("tiles show the main reading, and a sheet opens only in tile view and close
   const open = (label) => byClass(tileFor(label), "dc-tile-open")[0].dispatch("click");
   open("Klima");
   assert.equal(hasClass(tileFor("Klima"), "dc-sheet-open"), false, "card view never opens a sheet");
-  const [cardsOption, tilesOption] = byClass(container, "dc-view-option");
-  assert.equal(cardsOption.attributes["aria-pressed"], "true");
-  tilesOption.dispatch("click");
+  cardView("tiles");
   assert.equal(hasClass(container, "dc-view-tiles"), true);
-  assert.equal(tilesOption.attributes["aria-pressed"], "true");
   open("Klima");
   assert.equal(hasClass(tileFor("Klima"), "dc-sheet-open"), true);
   assert.equal(tileFor("Klima").attributes.role, "dialog");
@@ -1317,17 +1316,17 @@ test("tiles show the main reading, and a sheet opens only in tile view and close
   search.dispatch("input");
   assert.equal(hasClass(tileFor("Klima") || { className: "" }, "dc-sheet-open"), false);
   assert.equal(backdrop.hidden, true);
-  cardsOption.dispatch("click");
+  cardView("cards");
   assert.equal(hasClass(container, "dc-view-tiles"), false);
 });
 
 test("an open sheet keeps its tile's place in the grid until it has closed", (t) => {
   const sensor = { ...device("sensor", { temperature: point("temperature", 21.4, { unit: "°C", control: null }) }), key: "ES/sensor", label: "Senzor sobe" };
   const climate = { ...device("climate", { temperature: point("temperature", 22, { unit: "°C", control: null }), setpoint: point("setpoint", 23, { unit: "°C" }) }), key: "ES/climate", label: "Klima" };
-  const { container, update } = setup(t, [climate, sensor], async () => {});
+  const { container, update, cardView } = setup(t, [climate, sensor], async () => {});
   const [grid] = byClass(container, "dc-grid");
   const tileFor = (label) => byClass(container, "dc-card").find((node) => byClass(node, "dc-card-title")[0].textContent === label);
-  byClass(container, "dc-view-option")[1].dispatch("click");
+  cardView("tiles");
   const order = () => grid.children.map((node) => hasClass(node, "dc-tile-placeholder") ? "placeholder" : byClass(node, "dc-card-title")[0]?.textContent);
   const before = order();
   const klimaIndex = before.indexOf("Klima");
@@ -1351,7 +1350,7 @@ test("in the mobile app tiles are the default view, and a stored choice still wi
   assert.equal(hasClass(app.container, "dc-view-tiles"), true);
   const web = setup(t, [sensor], async () => {});
   assert.equal(hasClass(web.container, "dc-view-tiles"), false, "the web dashboard keeps cards as its default");
-  byClass(app.container, "dc-view-option")[0].dispatch("click");
+  app.cardView("cards");
   const again = setup(t, [sensor], async () => {}, false, undefined, { app: true });
   assert.equal(hasClass(again.container, "dc-view-tiles"), false, "the app remembers that cards were chosen");
 });
@@ -1437,8 +1436,8 @@ test("blind presets open, half-close and close only with a confirmed 0–100 % r
 
 test("pulling the sheet handle down far enough closes it, a short pull springs back", (t) => {
   const light = device("light", { brightnessSet: point("brightnessSet", 40) });
-  const { container } = setup(t, [light], async () => {});
-  byClass(container, "dc-view-option")[1].dispatch("click");
+  const { container, cardView } = setup(t, [light], async () => {});
+  cardView("tiles");
   const [card] = byClass(container, "dc-card");
   const [handle] = byClass(card, "dc-sheet-handle");
   const [backdrop] = byClass(container, "dc-sheet-backdrop");
@@ -1694,4 +1693,50 @@ test("an installation without rooms keeps one refresh for its devices", (t) => {
   assert.equal(refresh.attributes["aria-label"], "Osvježi prostoriju: Bez prostorije");
   refresh.dispatch("click");
   assert.deepEqual(calls, [{ scope: "room", id: null }]);
+});
+
+test("the card section has no view switch of its own", (t) => {
+  const { container } = setup(t, [device("light", { brightnessSet: point("brightnessSet", 40) })], async () => {});
+  assert.equal(byClass(container, "dc-view-switch").length, 0);
+  assert.equal(byClass(container, "dc-view-option").length, 0);
+});
+
+test("a view change from Moje postavke switches cards and tiles", (t) => {
+  const { container, cardView } = setup(t, [device("light", { brightnessSet: point("brightnessSet", 40) })], async () => {});
+  cardView("tiles");
+  assert.equal(hasClass(container, "dc-view-tiles"), true);
+  cardView("cards");
+  assert.equal(hasClass(container, "dc-view-tiles"), false);
+});
+
+test("ending selection clears the selected devices and reports it", (t) => {
+  const reports = [];
+  const devices = [{ ...device("light", {}), key: "ES/A", room: { label: "Kitchen" } }, { ...device("light", {}), key: "ES/B", room: { label: "Kitchen" } }];
+  const { container, update, view } = setup(t, devices, undefined, false, undefined, { onMove() {}, onSelectionMode: (active) => reports.push(active) });
+  update(devices, undefined, { roomEditingEnabled: true });
+  view.setSelectionMode(true);
+  byClass(container, "dc-select-shown")[0].dispatch("click");
+  assert.equal(byClass(container, "dc-selection-count")[0].textContent, "Odabrano: 2");
+  view.setSelectionMode(false);
+  assert.equal(byClass(container, "dc-selection-actions")[0].hidden, true);
+  assert.ok(byClass(container, "dc-card-selection").every((box) => box.hidden));
+  view.setSelectionMode(true);
+  assert.equal(byClass(container, "dc-selection-count")[0].textContent, "Odabrano: 0");
+  assert.deepEqual(reports, [true, false, true]);
+});
+
+test("selection cannot start where devices cannot be moved", (t) => {
+  const reports = [];
+  const devices = [{ ...device("light", {}), room: { label: "Kitchen" } }];
+  const { container, view } = setup(t, devices, undefined, false, undefined, { onSelectionMode: (active) => reports.push(active) });
+  view.setSelectionMode(true);
+  assert.equal(byClass(container, "dc-selection-actions")[0].hidden, true);
+  assert.deepEqual(reports, []);
+});
+
+test("the card section has no room or selection buttons of its own", (t) => {
+  const devices = [{ ...device("light", {}), room: { label: "Kitchen" } }];
+  const { container, update } = setup(t, devices, undefined, false, undefined, { onMove() {} });
+  update(devices, undefined, { roomEditingEnabled: true });
+  for (const name of ["dc-manage-rooms", "dc-select-devices", "dc-management"]) assert.equal(byClass(container, name).length, 0, name);
 });

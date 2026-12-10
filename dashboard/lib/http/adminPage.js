@@ -16,6 +16,7 @@ function sendAdminPage(response) {
     <link rel="icon" href="/favicon.svg">
     <script src="/theme.js"></script>
     <script src="/sidebar.js" defer></script>
+    <script src="/mySettings.js" defer></script>
     <link rel="stylesheet" href="/styles.css">
     <link rel="stylesheet" href="/dashboardSettings.css">
     <link rel="stylesheet" href="/admin.css">

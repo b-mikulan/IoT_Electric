@@ -208,10 +208,10 @@ test("search fields open only in the mobile app, and the sidebar replaces the ap
   assert.doesNotMatch(page, /class="logout-form"/, "sign-out lives in the sidebar");
 });
 
-test("the theme switch sits in the sidebar footer when the page has one", () => {
+test("the theme switch sits in Moje postavke when the page has a sidebar", () => {
   const sidebar = [];
   const header = [];
-  loadTheme({ elements: { ".sidebar-theme": { append: (node) => sidebar.push(node) }, ".page-header-actions": { append: (node) => header.push(node) } } });
+  loadTheme({ elements: { ".my-settings-theme": { append: (node) => sidebar.push(node) }, ".page-header-actions": { append: (node) => header.push(node) } } });
   assert.equal(sidebar[0]?.className, "theme-switch");
   assert.deepEqual(header, []);
 });

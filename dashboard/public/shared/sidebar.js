@@ -70,6 +70,48 @@
     if (event.matches && root.dataset.app !== "mobile") closeDrawer(false);
   });
 
+  // The server marks the current page. Links to parts of that page (Alarmi on
+  // Trendovi, the admin sections) differ only by #hash: the section scrolled to
+  // picks one, and the address hash where scrolling cannot tell.
+  const pageLink = sidebar.querySelector('a.sidebar-link[aria-current="page"]');
+  const samePage = pageLink ? [...sidebar.querySelectorAll("a.sidebar-link")].filter((link) => link.pathname === pageLink.pathname) : [];
+  const sectionOf = (link) => (link.hash ? document.getElementById(decodeURIComponent(link.hash.slice(1))) : null);
+  function linkInView() {
+    const sections = samePage.map((link) => ({ link, target: sectionOf(link) })).filter(({ link, target }) => !link.hash || (target && !target.hidden));
+    if (!sections.some(({ target }) => target)) return null;
+    const top = ({ target }) => (target ? target.getBoundingClientRect().top : -Infinity);
+    const height = window.innerHeight;
+    // At the bottom (or on a page too short to scroll) a short last section never reaches
+    // the line: prefer the linked one if it shows; at the bottom of a scrolled page, the last.
+    if (height + window.scrollY >= document.documentElement.scrollHeight - 2) {
+      const linked = sections.find(({ link, target }) => target && link.hash === window.location.hash);
+      const rect = linked?.target.getBoundingClientRect();
+      if (rect && rect.top < height && (rect.bottom ?? Infinity) > 0) return linked.link;
+      if (window.scrollY > 0) return sections.at(-1)?.link;
+    }
+    return sections.filter((section) => top(section) <= height * 0.3).at(-1)?.link;
+  }
+  function markSection() {
+    const hash = window.location.hash;
+    const current = linkInView() || samePage.find((link) => link.hash === hash) || samePage.find((link) => !link.hash) || pageLink;
+    for (const link of samePage) {
+      if (link === current) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    }
+  }
+  if (samePage.length > 1) {
+    let pending = false;
+    const onScroll = () => {
+      if (pending) return;
+      pending = true;
+      (window.requestAnimationFrame || ((callback) => callback()))(() => { pending = false; markSection(); });
+    };
+    markSection();
+    window.addEventListener("hashchange", markSection);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+  }
+
   const floorList = document.getElementById("sidebar-floors");
   function setFloors(floors, onPick) {
     if (!floorList) return;

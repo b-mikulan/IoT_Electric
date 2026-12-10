@@ -163,11 +163,11 @@ test("the test notification reports how many phones got it", async () => {
 });
 
 test("pages register the script and the sidebar entry", () => {
-  // Only the main page loads pushSettings.js, so the sidebar shows the entry only under its devices flag.
+  // Only the main page loads pushSettings.js, so Moje postavke shows the entry only under its devices flag.
   const html = fs.readFileSync(path.join(publicDirectory, "pages/index.html"), "utf8");
   assert.match(html, /<script src="\/pushSettings\.js" defer><\/script>/);
   assert.match(html, /\{\{> sidebar devices\}\}/);
-  assert.match(fs.readFileSync(path.join(publicDirectory, "partials/sidebar.html"), "utf8"), /\{\{#devices\}\}\s*<button id="push-open"/);
+  assert.match(fs.readFileSync(path.join(publicDirectory, "partials/sidebar.html"), "utf8"), /\{\{#devices\}\}\s*<section id="my-settings-push-section"[^>]*>[\s\S]*?<button id="push-open"[\s\S]*?\{\{\/devices\}\}/);
   assert.match(fs.readFileSync(path.join(__dirname, "../lib/http/staticAssets.js"), "utf8"), /"pushSettings\.js"/);
   assert.match(fs.readFileSync(path.join(publicDirectory, "partials/dialogs.html"), "utf8"), /id="push-dialog"/);
 });
@@ -181,7 +181,7 @@ function adminSystem(respond) {
     document: { getElementById: node, createElement: tag => new Element(tag), addEventListener: noop, dispatchEvent: noop, hidden: false },
     window: { addEventListener: noop, location: {} }, CustomEvent: class {}, EventSource: class { addEventListener() {} close() {} },
     setInterval: () => 0, clearInterval: noop, Date, Map, Promise, Number,
-    IoTDashboardSettings: { create: () => ({ setSettings: noop, setPolling: noop, setCapabilities: noop }) },
+    IoTDashboardSettings: { create: () => ({ setSettings: noop, setPolling: noop, open: noop }) },
     IoTAdmin: { request: async (url, body) => { requests.push({ url, body }); return respond(url); } },
   });
   vm.runInContext(fs.readFileSync(path.join(publicDirectory, "admin/adminSystem.js"), "utf8"), context);

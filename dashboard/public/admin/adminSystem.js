@@ -56,7 +56,6 @@
       const data = await request("/api/dashboard/settings");
       settings.setSettings(data);
       settings.setPolling(data.polling);
-      settings.setCapabilities(data.capabilities);
       element("admin-rooms-link").hidden = data.capabilities.deviceSettingsEnabled !== true;
       element("admin-visibility-link").hidden = data.capabilities.widgetEditingEnabled !== true;
       element("admin-discovery-link").hidden = data.capabilities.discoveryEnabled !== true;

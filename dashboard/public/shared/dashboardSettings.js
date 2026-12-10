@@ -32,21 +32,10 @@
           <p data-settings-message class="general-settings-message" role="status" aria-live="polite"></p>
           <div class="general-settings-footer"><span class="general-hint" data-settings-persistence></span><button type="submit" class="general-button" data-settings-save>Spremi postavke</button></div>
         </form>
-        <nav class="general-shortcuts" aria-label="Upravljanje dashboardom">
-          <h3>Organizacija i prikaz</h3>
-          <div>
-            <button type="button" data-settings-action="rooms">Prostorije i katovi <span aria-hidden="true">↗</span></button>
-            <button type="button" data-settings-action="visibility">Vidljivost pointova <span aria-hidden="true">↗</span></button>
-            <button type="button" data-settings-action="discovery">Dodaj pointove <span aria-hidden="true">↗</span></button>
-            <a href="/transfer.html">Prijenos postavki <span aria-hidden="true">↗</span></a>
-            <a href="/trends.html">Trendovi i alarmi <span aria-hidden="true">↗</span></a>
-            <a href="/technical.html">Tehnički prikaz <span aria-hidden="true">↗</span></a>
-          </div>
-        </nav>
       </div>
     </dialog>`;
 
-  function create({ onAction, onPolling } = {}) {
+  function create({ onPolling } = {}) {
     document.body.insertAdjacentHTML("beforeend", markup);
     const dialog = document.querySelector("#general-settings-dialog");
     const form = dialog.querySelector("form");
@@ -102,6 +91,9 @@
       dialog.querySelector("[data-polling-status]").textContent = polling.catalogScan ? "Skeniranje zgrade je aktivno. Očitanja i upravljanje su privremeno pauzirani." : polling.active
         ? polling.paused && polling.scope === "all" && !polling.manual ? "Zaustavljam nakon trenutačnog zahtjeva…" : polling.scope === "partial" ? "Provjeravam odabrane uređaje…" : "Provjeravam sve pointove…"
         : polling.paused ? "Automatsko osvježavanje je pauzirano." : "Automatsko osvježavanje je uključeno.";
+      // The amber bar under the page header; the admin page has none and shows the state itself.
+      const bar = document.querySelector("#pause-bar");
+      if (bar) bar.hidden = !(polling.paused && !polling.catalogScan);
       onPolling?.(polling);
     }
 
@@ -122,12 +114,14 @@
       finally { busy = false; setPolling(polling); }
     }
 
-    open?.addEventListener("click", async () => {
+    async function openDialog() {
       dirty = false; notify(""); if (settings) setSettings({ settings, persisted }, true);
       dialog.showModal();
-      try { const payload = await request("/api/dashboard/settings"); setSettings(payload); setPolling(payload.polling); if (payload.capabilities) setCapabilities(payload.capabilities); }
+      try { const payload = await request("/api/dashboard/settings"); setSettings(payload); setPolling(payload.polling); }
       catch (error) { notify(error.message, true); }
-    });
+    }
+    open?.addEventListener("click", openDialog);
+    document.querySelector("#pause-bar-settings")?.addEventListener("click", openDialog);
     dialog.querySelector("[data-settings-close]").addEventListener("click", () => dialog.close());
     dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
     form.addEventListener("input", () => { dirty = true; notify(""); });
@@ -157,18 +151,8 @@
       } catch (error) { notify(error.message, true); }
       finally { busy = false; save.disabled = false; setPolling(polling); }
     });
-    for (const button of dialog.querySelectorAll("[data-settings-action]")) button.addEventListener("click", () => {
-      dialog.close();
-      const action = button.dataset.settingsAction;
-      if (onAction) onAction(action); else window.location.href = `/#${action}`;
-    });
-    function setCapabilities(config) {
-      dialog.querySelector('[data-settings-action="rooms"]').hidden = config.deviceSettingsEnabled !== true;
-      dialog.querySelector('[data-settings-action="visibility"]').hidden = config.widgetEditingEnabled !== true;
-      dialog.querySelector('[data-settings-action="discovery"]').hidden = config.discoveryEnabled !== true;
-    }
     save.disabled = true;
-    return { setSettings, setPolling, setCapabilities, showError(error) { notify(error, true); } };
+    return { setSettings, setPolling, open: openDialog, showError(error) { notify(error, true); } };
   }
 
   globalThis.IoTDashboardSettings = { create };
@@ -182,13 +166,11 @@
       const view = create();
       view.setSettings(payload);
       view.setPolling(payload.polling);
-      view.setCapabilities(payload.capabilities);
-      for (const control of document.querySelectorAll("#general-settings-open, #refresh-pause")) control.hidden = false;
       const events = new EventSource("/api/dashboard/events");
       events.addEventListener("dashboard-settings", event => view.setSettings(JSON.parse(event.data)));
       events.addEventListener("polling", event => view.setPolling(JSON.parse(event.data)));
       events.addEventListener("dashboard-imported", () => window.location.reload());
       events.addEventListener("session-ended", () => { events.close(); window.location.replace("/login"); });
-    }).catch(() => { /* Settings controls stay hidden when settings are unavailable. */ });
+    }).catch(() => { /* Without access to the settings the pause bar stays hidden. */ });
   }
 })();

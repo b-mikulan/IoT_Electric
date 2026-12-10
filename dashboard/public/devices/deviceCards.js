@@ -178,7 +178,7 @@
   }
 
   // showModeBadge: false when the page header already shows the control mode.
-  function create({ container, onWrite, onSettings, onRooms, onMove, onRefresh, onFloors, readOnly = false, controlDeviceKeys = new Set(), showModeBadge = true }) {
+  function create({ container, onWrite, onSettings, onSelectionMode, onMove, onRefresh, onFloors, readOnly = false, controlDeviceKeys = new Set(), showModeBadge = true }) {
     const canControl = device => !readOnly || controlDeviceKeys.has(device.key);
     if (!container || typeof container.append !== "function") throw new TypeError("Device cards need a DOM container.");
     const cards = new Map();
@@ -247,17 +247,6 @@
       announce.textContent = "Simulacija je vraćena na trenutačna očitanja.";
     });
     simulationBadge.hidden = !showModeBadge;
-    const viewSwitch = el("div", "dc-view-switch");
-    viewSwitch.setAttribute("role", "group");
-    viewSwitch.setAttribute("aria-label", "Prikaz uređaja");
-    const viewButtons = [["cards", "Kartice"], ["tiles", "Pločice"]].map(([view, label]) => {
-      const button = el("button", "dc-view-option", label);
-      button.type = "button";
-      button.dataset.view = view;
-      button.addEventListener("click", () => setView(view));
-      viewSwitch.append(button);
-      return button;
-    });
     // In the mobile app the search stays folded behind this button (CSS shows
     // it only there). Closing clears it, so no search stays on unseen.
     const searchToggle = el("button", "dc-search-toggle");
@@ -276,7 +265,7 @@
       search.value = "";
       applyFilter();
     });
-    headerActions.append(viewSwitch, searchToggle, simulationBadge, reset);
+    headerActions.append(searchToggle, simulationBadge, reset);
     const searchTools = el("div", "dc-search-tools");
     const searchField = el("fieldset", "form-field dc-search-field");
     const search = el("input", "dc-search");
@@ -290,20 +279,16 @@
     searchLabel.setAttribute("for", search.id);
     searchField.append(el("legend", "", "Pretraži uređaje"), search, searchLabel);
     searchTools.append(searchField, headerActions);
-    const management = el("div", "dc-management");
-    const manageRooms = el("button", "btn-small outlined dc-manage-rooms", "Prostorije");
-    manageRooms.type = "button";
-    manageRooms.addEventListener("click", () => { if (roomEditingEnabled && typeof onRooms === "function") onRooms(); });
-    const selectDevices = el("button", "btn-small outlined dc-select-devices", "Odaberi uređaje");
-    selectDevices.type = "button";
-    selectDevices.addEventListener("click", () => {
-      if (!roomEditingEnabled) return;
-      selectionMode = !selectionMode;
+    // Selection is switched by "Uredi raspored" (dashboard/editMode.js) through setSelectionMode.
+    let reportedSelection = false;
+    function setSelectionMode(on) {
+      const next = on === true && roomEditingEnabled && typeof onMove === "function";
+      if (destroyed || next === selectionMode) return;
+      selectionMode = next;
       if (!selectionMode) selectedKeys.clear();
       managementStatus.hidden = true;
       applyFilter();
-    });
-    management.append(manageRooms, selectDevices);
+    }
     const selectionActions = el("div", "dc-selection-actions");
     const selectionCount = el("span", "dc-selection-count");
     const selectShown = el("button", "btn-small outlined dc-select-shown", "Odaberi sve rezultate");
@@ -350,21 +335,19 @@
     const announce = el("div", "dc-sr-only");
     announce.setAttribute("role", "status");
     announce.setAttribute("aria-live", "polite");
-    container.replaceChildren(searchTools, management, selectionActions, managementStatus, scopeStatus, summary, readWarning, grid, loadMore, empty, sheetBackdrop, announce);
+    container.replaceChildren(searchTools, selectionActions, managementStatus, scopeStatus, summary, readWarning, grid, loadMore, empty, sheetBackdrop, announce);
     // Esc closes the sheet wherever focus is, e.g. after a drag left it on the page.
     const sheetKeydown = (event) => { if (event.key === "Escape" && openCard) { event.preventDefault?.(); closeSheet(); } };
     container.addEventListener("keydown", sheetKeydown);
     const pageDocument = globalThis.document;
-    if (typeof pageDocument?.addEventListener === "function") pageDocument.addEventListener("keydown", sheetKeydown);
-    syncViewSwitch();
+    if (typeof pageDocument?.addEventListener === "function") {
+      pageDocument.addEventListener("keydown", sheetKeydown);
+      pageDocument.addEventListener("iot-cardviewchange", cardViewChange);
+    }
     const scrollObserver = typeof IntersectionObserver === "function" ? new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting) && !loadMore.hidden) showMore();
     }, { rootMargin: "0px 0px 500px 0px" }) : null;
     scrollObserver?.observe(loadMore);
-
-    function syncViewSwitch() {
-      for (const button of viewButtons) button.setAttribute("aria-pressed", String(button.dataset.view === (tileView ? "tiles" : "cards")));
-    }
 
     function setView(view) {
       const next = view === "tiles";
@@ -373,8 +356,9 @@
       tileView = next;
       writeCardView(tileView ? "tiles" : "cards");
       container.classList.toggle("dc-view-tiles", tileView);
-      syncViewSwitch();
     }
+    // Moje postavke (shared/mySettings.js) announces a new choice of cards or tiles.
+    function cardViewChange(event) { setView(event.detail?.view); }
 
     // The sheet slides in and out. Without matchMedia (tests) or with reduced
     // motion it opens and closes at once.
@@ -816,11 +800,7 @@
       emptyDescription.textContent = devices.length ? "Promijeni pretragu." : "Dodaj vrijednosti uređaja u postojeći prikaz. Njihove prepoznate funkcije pojavit će se zajedno ovdje.";
       empty.hidden = count !== 0;
       grid.hidden = count === 0;
-      management.hidden = !roomEditingEnabled;
-      manageRooms.hidden = !roomEditingEnabled || typeof onRooms !== "function";
-      selectDevices.hidden = !roomEditingEnabled || typeof onMove !== "function";
-      selectDevices.textContent = selectionMode ? "Gotovo" : "Odaberi uređaje";
-      selectDevices.setAttribute("aria-pressed", String(selectionMode));
+      if (selectionMode !== reportedSelection) { reportedSelection = selectionMode; onSelectionMode?.(selectionMode); }
       selectionActions.hidden = !selectionMode || !roomEditingEnabled;
       selectionCount.textContent = `Odabrano: ${selectedKeys.size}`;
       clearSelected.disabled = selectedKeys.size === 0;
@@ -1644,12 +1624,12 @@
     }
 
     update();
-    return { update, updateValues, jumpToFloor, getDevices() { return devices.slice(); },
+    return { update, updateValues, jumpToFloor, setSelectionMode, getDevices() { return devices.slice(); },
       clearSelection(message = "") {
         selectedKeys.clear(); selectionMode = false; applyFilter();
         managementStatus.textContent = message; managementStatus.hidden = !message;
       },
-      destroy() { closeSheet({ immediate: true }); if (closingCard) finishClose(closingCard); pageDocument?.removeEventListener?.("keydown", sheetKeydown); destroyed = true; scrollObserver?.disconnect(); drafts.clear(); commands.clear(); refreshes.clear(); cards.clear(); mirrors.clear(); selectedKeys.clear(); devices = []; displayOrder = []; headings.clear(); deviceIndex = null; devicePositions.clear(); devicesByKey.clear(); searchIndex.clear(); container.replaceChildren(); } };
+      destroy() { closeSheet({ immediate: true }); if (closingCard) finishClose(closingCard); pageDocument?.removeEventListener?.("keydown", sheetKeydown); pageDocument?.removeEventListener?.("iot-cardviewchange", cardViewChange); destroyed = true; scrollObserver?.disconnect(); drafts.clear(); commands.clear(); refreshes.clear(); cards.clear(); mirrors.clear(); selectedKeys.clear(); devices = []; displayOrder = []; headings.clear(); deviceIndex = null; devicePositions.clear(); devicesByKey.clear(); searchIndex.clear(); container.replaceChildren(); } };
   }
 
   const api = { create };

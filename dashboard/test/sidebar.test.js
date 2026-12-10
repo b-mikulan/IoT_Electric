@@ -12,6 +12,7 @@ class Element {
   }
   setAttribute(name, value) { this.attributes[name] = String(value); }
   getAttribute(name) { return this.attributes[name] ?? null; }
+  removeAttribute(name) { delete this.attributes[name]; }
   addEventListener(type, listener) { (this.listeners[type] ||= []).push(listener); }
   dispatch(type, event = {}) { for (const listener of this.listeners[type] || []) listener({ target: this, preventDefault() {}, ...event }); }
   append(...nodes) { this.children.push(...nodes); }
@@ -21,12 +22,22 @@ class Element {
   get text() { return [this.textContent, ...this.children.map(child => (typeof child === "string" ? child : child.text))].join(""); }
 }
 
-function load({ storageThrows = false, withSidebar = true, openDialog = false } = {}) {
+function load({ storageThrows = false, withSidebar = true, openDialog = false, links = [], hash = "", sections = {}, page = { height: 1000, length: 1000 } } = {}) {
   const store = new Map();
   const document = { activeElement: null, listeners: {} };
   const make = (tag, props) => Object.assign(new Element(tag, props), { ownerDocument: document });
   const firstLink = make("a", { className: "sidebar-link" });
-  const sidebar = make("nav", { querySelector: selector => (selector === ".sidebar-link" ? firstLink : null) });
+  // links: [href, server-marked] pairs, as partials/sidebar.html renders them.
+  const linkNodes = links.map(([href, current]) => {
+    const [pathname, fragment] = href.split("#");
+    const link = make("a", { className: "sidebar-link", pathname, hash: fragment ? `#${fragment}` : "" });
+    if (current) link.setAttribute("aria-current", "page");
+    return link;
+  });
+  const sidebar = make("nav", {
+    querySelector: selector => (selector === ".sidebar-link" ? firstLink : selector === 'a.sidebar-link[aria-current="page"]' ? linkNodes.find(link => link.getAttribute("aria-current")) ?? null : null),
+    querySelectorAll: selector => (selector === "a.sidebar-link" ? linkNodes : []),
+  });
   const ids = withSidebar ? {
     "app-sidebar": sidebar,
     "sidebar-collapse": make("button"),
@@ -36,10 +47,15 @@ function load({ storageThrows = false, withSidebar = true, openDialog = false } 
     "sidebar-alarm": make("span", { hidden: true }),
     "sidebar-alarm-text": make("span"),
   } : {};
+  // sections: id -> { top (from the top of the page), hidden }; the window scrolls over them.
+  const view = { scrollY: 0 };
+  for (const [id, section] of Object.entries(sections)) {
+    ids[id] = make("section", { hidden: Boolean(section.hidden), getBoundingClientRect: () => ({ top: section.top - view.scrollY }) });
+  }
   const classes = withSidebar ? { ".app-main": make("div", { inert: false }), ".sidebar-backdrop": make("div", { hidden: true }) } : {};
   if (openDialog) classes["dialog[open]"] = make("dialog");
   Object.assign(document, {
-    documentElement: { dataset: {} },
+    documentElement: { dataset: {}, scrollHeight: page.length },
     getElementById: id => ids[id] ?? null,
     querySelector: selector => classes[selector] ?? null,
     createElement: tag => make(tag),
@@ -50,10 +66,17 @@ function load({ storageThrows = false, withSidebar = true, openDialog = false } 
     setItem(key, value) { if (storageThrows) throw new Error("blocked"); store.set(key, value); },
     removeItem(key) { if (storageThrows) throw new Error("blocked"); store.delete(key); },
   };
-  const window = { localStorage, matchMedia: () => ({ matches: false, addEventListener() {} }) };
+  const windowListeners = {};
+  const window = {
+    localStorage, location: { hash }, innerHeight: page.height, get scrollY() { return view.scrollY; }, matchMedia: () => ({ matches: false, addEventListener() {} }),
+    addEventListener(type, listener) { (windowListeners[type] ||= []).push(listener); },
+  };
   vm.runInNewContext(script, { window, document });
   const key = (name) => { for (const listener of document.listeners.keydown || []) listener({ key: name }); };
-  return { api: window.IoTSidebar, root: document.documentElement, document, ids, classes, firstLink, store, key };
+  const goTo = (next) => { window.location.hash = next; for (const listener of windowListeners.hashchange || []) listener({}); };
+  const marked = () => linkNodes.filter(link => link.getAttribute("aria-current") === "page").map(link => link.pathname + link.hash);
+  const scrollTo = (y) => { view.scrollY = y; for (const listener of windowListeners.scroll || []) listener({}); };
+  return { api: window.IoTSidebar, root: document.documentElement, document, ids, classes, firstLink, store, key, goTo, marked, scrollTo };
 }
 
 test("collapsing the sidebar is remembered and announced", () => {
@@ -147,4 +170,68 @@ test("the alarm lamp shows a known count and hides otherwise", () => {
 test("pages without the sidebar still get a harmless API", () => {
   const { api } = load({ withSidebar: false });
   assert.doesNotThrow(() => { api.setFloors([], () => {}); api.setAlarm("1"); });
+});
+
+const trendsLinks = [["/", false], ["/trends.html", true], ["/trends.html#alarmi", false]];
+const adminLinks = [["/admin#users", true], ["/admin#push", false], ["/admin#system", false], ["/transfer.html", false]];
+
+test("a link to part of the page is marked by the address hash", () => {
+  assert.deepEqual(load({ links: trendsLinks }).marked(), ["/trends.html"]);
+  assert.deepEqual(load({ links: trendsLinks, hash: "#alarmi" }).marked(), ["/trends.html#alarmi"]);
+  assert.deepEqual(load({ links: adminLinks, hash: "#system" }).marked(), ["/admin#system"]);
+});
+
+test("the marked link follows the hash and falls back to the page the server marked", () => {
+  const admin = load({ links: adminLinks });
+  assert.deepEqual(admin.marked(), ["/admin#users"]);
+  admin.goTo("#push");
+  assert.deepEqual(admin.marked(), ["/admin#push"]);
+  admin.goTo("#unknown");
+  assert.deepEqual(admin.marked(), ["/admin#users"]);
+  const trends = load({ links: trendsLinks, hash: "#alarmi" });
+  trends.goTo("");
+  assert.deepEqual(trends.marked(), ["/trends.html"]);
+});
+
+const adminSections = { users: { top: 100 }, push: { top: 900 }, system: { top: 1700 } };
+const adminPage = { height: 1000, length: 3000 };
+
+test("scrolling marks the section that has passed the upper part of the window", () => {
+  const admin = load({ links: adminLinks, sections: adminSections, page: adminPage });
+  assert.deepEqual(admin.marked(), ["/admin#users"]);
+  admin.scrollTo(700);
+  assert.deepEqual(admin.marked(), ["/admin#push"]);
+  admin.scrollTo(1450);
+  assert.deepEqual(admin.marked(), ["/admin#system"]);
+  admin.scrollTo(0);
+  assert.deepEqual(admin.marked(), ["/admin#users"]);
+});
+
+test("a hidden section is skipped while scrolling", () => {
+  const admin = load({ links: adminLinks, sections: { ...adminSections, push: { top: 900, hidden: true } }, page: adminPage });
+  admin.scrollTo(700);
+  assert.deepEqual(admin.marked(), ["/admin#users"]);
+});
+
+test("at the bottom a short last section is marked, or the linked one when it is on screen", () => {
+  const sections = { users: { top: 100 }, push: { top: 900 }, system: { top: 1600 } };
+  const admin = load({ links: adminLinks, sections, page: { height: 1000, length: 2000 } });
+  admin.scrollTo(1000);
+  assert.deepEqual(admin.marked(), ["/admin#system"]);
+  admin.goTo("#push");
+  assert.deepEqual(admin.marked(), ["/admin#push"]);
+});
+
+test("on a page too short to scroll the address hash decides", () => {
+  const trends = load({ links: trendsLinks, hash: "#alarmi", sections: { alarmi: { top: 600 } }, page: { height: 1000, length: 1000 } });
+  assert.deepEqual(trends.marked(), ["/trends.html#alarmi"]);
+  trends.goTo("");
+  assert.deepEqual(trends.marked(), ["/trends.html"]);
+});
+
+test("on Trendovi the page link stays marked until the alarms section is reached", () => {
+  const trends = load({ links: trendsLinks, sections: { alarmi: { top: 1500 } }, page: { height: 1000, length: 3000 } });
+  assert.deepEqual(trends.marked(), ["/trends.html"]);
+  trends.scrollTo(1300);
+  assert.deepEqual(trends.marked(), ["/trends.html#alarmi"]);
 });
