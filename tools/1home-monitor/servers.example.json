@@ -1,0 +1,4 @@
+[
+  { "name": "A403", "url": "https://<1home-mcp-endpoint-for-A403>/mcp", "token": "<api-key>" },
+  { "name": "B503", "url": "https://<1home-mcp-endpoint-for-B503>/mcp", "token": "<api-key>" }
+]
