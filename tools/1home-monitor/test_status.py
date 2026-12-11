@@ -1,5 +1,6 @@
 """Offline checks of the status summary; no 1Home server or API key required."""
 
+import asyncio
 import importlib.util
 from pathlib import Path
 import unittest
@@ -31,6 +32,26 @@ class SummarizeTest(unittest.TestCase):
     def test_empty_overview(self):
         s = tool.summarize({})
         self.assertEqual((s["total"], s["offline_count"], s["offline_devices"]), (0, 0, []))
+
+
+class ProbeTest(unittest.TestCase):
+    def setUp(self):
+        self.real = tool.fetch_overview
+
+    def tearDown(self):
+        tool.fetch_overview = self.real
+
+    def test_probe_error_is_offline(self):
+        async def boom(server):
+            raise ExceptionGroup("g", [OSError("boom")])
+        tool.fetch_overview = boom
+        self.assertEqual(asyncio.run(tool.probe({"url": "u"})), (None, None, "OSError: boom"))
+
+    def test_probe_ok(self):
+        async def ok(server):
+            return OVERVIEW
+        tool.fetch_overview = ok
+        self.assertEqual(asyncio.run(tool.probe({"url": "u"})), (tool.summarize(OVERVIEW), OVERVIEW, None))
 
 
 if __name__ == "__main__":

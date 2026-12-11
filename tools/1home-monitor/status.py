@@ -50,15 +50,20 @@ async def fetch_overview(server: dict) -> dict:
     return json.loads(result.content[0].text)
 
 
-async def check(server: dict) -> tuple[str, dict | None, str | None]:
-    label = server.get("name") or server["url"]
+async def probe(server: dict) -> tuple[dict | None, dict | None, str | None]:
+    """Return (summary, overview, error); any failure to reach the server is an error."""
     try:
         overview = await asyncio.wait_for(fetch_overview(server), TIMEOUT_S)
-        return label, summarize(overview), None
-    except Exception as e:  # any failure to reach the server counts as offline
+        return summarize(overview), overview, None
+    except Exception as e:
         while isinstance(e, ExceptionGroup):  # the SDK wraps errors in task groups
             e = e.exceptions[0]
-        return label, None, f"{type(e).__name__}: {e}"
+        return None, None, f"{type(e).__name__}: {e}"
+
+
+async def check(server: dict) -> tuple[str, dict | None, str | None]:
+    summary, _, err = await probe(server)
+    return server.get("name") or server["url"], summary, err
 
 
 async def main(path: str) -> int:
