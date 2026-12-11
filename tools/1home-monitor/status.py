@@ -15,6 +15,7 @@ from mcp.client.streamable_http import streamable_http_client
 from mcp.shared._httpx_utils import create_mcp_http_client
 
 TIMEOUT_S = 20
+TOOL = "system_overview"  # the only tool this code may call: A403 keys can also control devices
 
 
 def summarize(overview: dict) -> dict:
@@ -42,7 +43,7 @@ async def fetch_overview(server: dict) -> dict:
         async with streamable_http_client(server["url"], http_client=http) as (read, write):
             async with ClientSession(read, write) as session:
                 await session.initialize()
-                result = await session.call_tool("system_overview", {})
+                result = await session.call_tool(TOOL, {})
     if result.is_error:
         raise RuntimeError(result.content[0].text if result.content else "tool error")
     if result.structured_content:

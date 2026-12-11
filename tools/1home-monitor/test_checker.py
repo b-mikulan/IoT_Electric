@@ -1,0 +1,121 @@
+import asyncio
+import os
+import re
+import tempfile
+import unittest
+from pathlib import Path
+
+from cryptography.fernet import Fernet
+
+import checker
+from store import Store
+
+
+def summary(online, total):
+    return {"name": "x", "total": total, "online": online, "offline_count": total - online,
+            "offline_devices": ["d"] * (total - online), "knx": ["TP=connected"]}
+
+
+class CheckerTest(unittest.TestCase):
+    def setUp(self):
+        fd, self.path = tempfile.mkstemp(suffix=".sqlite")
+        os.close(fd)
+        self.store = Store(self.path, Fernet.generate_key().decode())
+        self.calls = []
+
+    def tearDown(self):
+        self.store.close()
+        os.remove(self.path)
+
+    def add(self, name, url=None):
+        return self.store.add_connection(name, url or f"https://{name}.example/mcp", "tok")["id"]
+
+    def test_records_ok_degraded_offline(self):
+        ids = {n: self.add(n) for n in ("ok", "deg", "off")}
+
+        async def probe(server):
+            if "ok." in server["url"]:
+                return summary(3, 3), {"a": 1}, None
+            if "deg." in server["url"]:
+                return summary(2, 3), {"a": 1}, None
+            return None, None, "ConnectError: no"
+
+        asyncio.run(checker.Checker(self.store, probe=probe).run())
+        got = {c["name"]: c["last"]["status"] for c in self.store.list_connections()}
+        self.assertEqual(got, {"ok": "ok", "deg": "degraded", "off": "offline"})
+        deg = self.store.checks(ids["deg"])[0]
+        self.assertEqual((deg["online"], deg["total"], deg["offline_devices"]), (2, 3, ["d"]))
+
+    def test_error_and_overview_masked(self):
+        cid = self.add("a403", "https://a403.example.com/mcp")
+
+        async def probe(server):
+            return None, {"system": {"name": "at https://a403.example.com/mcp"}}, "ConnectError: a403.example.com down"
+
+        asyncio.run(checker.Checker(self.store, probe=probe).run([cid]))
+        last = self.store.checks(cid)[0]
+        self.assertNotIn("a403.example.com", last["error"])
+        self.assertNotIn("a403.example.com", repr(self.store.last_overview(cid)))
+
+    def test_skips_running(self):
+        cid = self.add("a")
+
+        async def probe(server):
+            self.calls.append(server)
+            await asyncio.sleep(0.05)
+            return summary(1, 1), {}, None
+
+        async def scenario():
+            c = checker.Checker(self.store, probe=probe)
+            first = asyncio.create_task(c.run([cid]))
+            await asyncio.sleep(0.01)
+            await c.run([cid])
+            await first
+
+        asyncio.run(scenario())
+        self.assertEqual(len(self.calls), 1)
+
+    def test_concurrency_limit(self):
+        for i in range(5):
+            self.add(f"c{i}")
+        state = {"now": 0, "max": 0}
+
+        async def probe(server):
+            state["now"] += 1
+            state["max"] = max(state["max"], state["now"])
+            await asyncio.sleep(0.02)
+            state["now"] -= 1
+            return summary(1, 1), {}, None
+
+        asyncio.run(checker.Checker(self.store, concurrency=2, probe=probe).run())
+        self.assertEqual(state["max"], 2)
+
+    def test_full_run_sets_last_full_and_prunes(self):
+        cid = self.add("a")
+        self.store.record_check(cid, {"started_at": "2000-01-01T00:00:00+00:00",
+                                      "finished_at": "2000-01-01T00:00:00+00:00", "status": "ok"})
+
+        async def probe(server):
+            return summary(1, 1), {}, None
+
+        c = checker.Checker(self.store, probe=probe)
+        asyncio.run(c.run([cid]))
+        self.assertIsNone(c.last_full)  # a partial run is not a full check
+        asyncio.run(c.run())
+        self.assertIsNotNone(c.last_full)
+        self.assertEqual(len(self.store.checks(cid)), 2)
+
+    def test_loop_off_when_zero(self):
+        c = checker.Checker(self.store, probe=None)
+        asyncio.run(c.loop(0))
+        self.assertIsNone(c.next_full)
+
+    def test_only_system_overview(self):
+        src = Path(__file__).with_name("status.py").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"call_tool\(([^,)]+)", src), ["TOOL"])
+        import status
+        self.assertEqual(status.TOOL, "system_overview")
+
+
+if __name__ == "__main__":
+    unittest.main()
