@@ -9,6 +9,8 @@ def secrets_for(url: str, token: str | None) -> list[str]:
     values = [url, url.split("://", 1)[-1], parts.netloc, parts.hostname or "", token or ""]
     if len(parts.path) > 1:
         values.append(parts.path)
+    if parts.query:
+        values.append(parts.query)
     # longest first so the full URL is replaced before its host
     return sorted({v for v in values if v}, key=len, reverse=True)
 

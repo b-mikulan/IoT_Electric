@@ -5,6 +5,7 @@ Run: MONITOR_SECRET_KEY=... python app.py
 
 import asyncio
 import contextlib
+import logging
 import os
 import sys
 from pathlib import Path
@@ -55,7 +56,11 @@ def _url(value) -> str:
     if not isinstance(value, str):
         raise BadRequest("URL mora počinjati s http:// ili https://.")
     value = value.strip()
-    parts = urlsplit(value)
+    try:
+        parts = urlsplit(value)
+        parts.port  # raises ValueError for a bad port
+    except ValueError:
+        raise BadRequest("URL nije ispravan.")
     if parts.scheme not in ("http", "https") or not parts.hostname:
         raise BadRequest("URL mora počinjati s http:// ili https://.")
     return value
@@ -113,6 +118,11 @@ def create_app(store: Store, checker: Checker, allowed_hosts: list[str], interva
             token = _token(data.get("token"))
         except BadRequest as e:
             return _bad(str(e))
+        current = store.get_secret(cid)
+        if current is None:
+            return Response(status_code=404)
+        if url is not None and token is None and current["token"]:
+            return _bad("Kod promjene URL-a upiši i API ključ.")
         if not store.update_connection(cid, name=name, url=url, token=token):
             return Response(status_code=404)
         return Response(status_code=204)
@@ -168,6 +178,12 @@ def create_app(store: Store, checker: Checker, allowed_hosts: list[str], interva
                      middleware=[Middleware(GuardMiddleware, allowed_hosts=allowed_hosts)])
 
 
+def quiet_client_logs() -> None:
+    # the MCP SDK and HTTP clients can log redirect targets and tracebacks containing the server URL
+    for name in ("mcp", "httpx", "httpx2", "httpcore"):
+        logging.getLogger(name).disabled = True
+
+
 def main() -> None:
     key = os.environ.get("MONITOR_SECRET_KEY")
     if not key:
@@ -175,13 +191,15 @@ def main() -> None:
         raise SystemExit(2)
     import uvicorn
 
+    quiet_client_logs()
+
     port = int(os.environ.get("MONITOR_PORT", "3010"))
     hosts = os.environ.get("MONITOR_ALLOWED_HOSTS") or f"127.0.0.1:{port},localhost:{port}"
     store = Store(os.environ.get("MONITOR_DB_FILE", "/data/monitor.sqlite"), key)
     checker = Checker(store, concurrency=int(os.environ.get("MONITOR_CONCURRENCY", "10")))
     app = create_app(store, checker, [h.strip() for h in hosts.split(",") if h.strip()],
                      interval_s=int(os.environ.get("MONITOR_INTERVAL_S", "3600")))
-    uvicorn.run(app, host="0.0.0.0", port=port)
+    uvicorn.run(app, host=os.environ.get("MONITOR_BIND", "127.0.0.1"), port=port)
 
 
 if __name__ == "__main__":

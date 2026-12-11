@@ -105,6 +105,52 @@ class CheckerTest(unittest.TestCase):
         self.assertIsNotNone(c.last_full)
         self.assertEqual(len(self.store.checks(cid)), 2)
 
+    def test_unexpected_error_recorded_offline(self):
+        good, bad = self.add("good"), self.add("bad")
+
+        async def probe(server):
+            if "bad." in server["url"]:
+                raise RuntimeError(f"boom {server['url']}")
+            return summary(1, 1), {}, None
+
+        c = checker.Checker(self.store, probe=probe)
+        asyncio.run(c.run())
+        last = self.store.checks(bad)[0]
+        self.assertEqual(last["status"], "offline")
+        self.assertNotIn("bad.example", last["error"])
+        self.assertEqual(self.store.checks(good)[0]["status"], "ok")
+        self.assertEqual(c.running, set())
+
+    def test_wrong_key_recorded_offline(self):
+        cid = self.add("a")
+        other = Store(self.path, Fernet.generate_key().decode())
+
+        async def probe(server):
+            raise AssertionError("must not be called")
+
+        try:
+            asyncio.run(checker.Checker(other, probe=probe).run())
+            last = other.checks(cid)[0]
+        finally:
+            other.close()
+        self.assertEqual(last["status"], "offline")
+        self.assertIn("MONITOR_SECRET_KEY", last["error"])
+
+    def test_loop_survives_failed_run(self):
+        c = checker.Checker(self.store, probe=None)
+        calls = []
+
+        async def failing_run(ids=None):
+            calls.append(1)
+            if len(calls) == 1:
+                raise RuntimeError("db down")
+            raise asyncio.CancelledError
+
+        c.run = failing_run
+        with self.assertRaises(asyncio.CancelledError):
+            asyncio.run(c.loop(0.01))
+        self.assertEqual(len(calls), 2)
+
     def test_loop_off_when_zero(self):
         c = checker.Checker(self.store, probe=None)
         asyncio.run(c.loop(0))

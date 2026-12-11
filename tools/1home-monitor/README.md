@@ -55,7 +55,9 @@ stranici se može:
 - otvoriti povijest i probleme pojedine konekcije.
 
 URL i ključ se nakon spremanja više ne mogu pročitati, ni na stranici ni kroz
-API. U bazi su šifrirani, a iz poruka grešaka se maskiraju (`***`). Servis
+API. U bazi su šifrirani, a iz poruka grešaka se maskiraju (`***`). Kod
+promjene URL-a treba upisati i ključ, da se spremljeni ključ ne može poslati
+na drugi server. Servis
 poziva samo `system_overview` i nikad ne šalje naredbe uređajima. Povijest se
 čuva 30 dana.
 
@@ -69,7 +71,8 @@ generira ovom naredbom:
 ```
 
 **Ako se ključ izgubi ili promijeni, spremljene konekcije se više ne mogu
-dešifrirati i treba ih ponovno upisati.** `.env` je ignoriran u gitu.
+dešifrirati: na stranici su OFFLINE s porukom o ključu i treba ih obrisati i
+dodati ponovno.** `.env` je ignoriran u gitu.
 
 ### Pokretanje u Dockeru
 
@@ -96,6 +99,7 @@ $env:MONITOR_SECRET_KEY="<ključ>"; $env:MONITOR_DB_FILE="monitor.sqlite"; .venv
 | `MONITOR_INTERVAL_S` | `3600` | Razmak automatskih provjera; `0` ih gasi (npr. kad provjere okida Cloud Scheduler preko `POST /api/check`). |
 | `MONITOR_CONCURRENCY` | `10` | Najviše istovremenih provjera. |
 | `MONITOR_PORT` | `3010` | Port servisa. |
+| `MONITOR_BIND` | `127.0.0.1` | Adresa na kojoj servis sluša; Docker slika postavlja `0.0.0.0`, a compose port veže samo na `127.0.0.1`. |
 | `MONITOR_ALLOWED_HOSTS` | `127.0.0.1:<port>,localhost:<port>` | Dopuštene vrijednosti zaglavlja `Host` (i `Origin` za izmjene). |
 | `MONITOR_DB_FILE` | `/data/monitor.sqlite` | SQLite baza. |
 

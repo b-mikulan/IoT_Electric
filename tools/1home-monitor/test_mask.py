@@ -25,6 +25,10 @@ class MaskTest(unittest.TestCase):
         self.assertNotIn("h.example", repr(out))
         self.assertEqual(out["n"], 5)
 
+    def test_mask_query(self):
+        s = secrets_for("https://h.example/mcp?k=abc", None)
+        self.assertNotIn("k=abc", mask_text("err /mcp?k=abc", s))
+
     def test_root_path_not_masked(self):
         self.assertNotIn("/", secrets_for("https://h.example/", None))
 

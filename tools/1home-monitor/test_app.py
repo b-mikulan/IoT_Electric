@@ -112,6 +112,26 @@ class AppTest(unittest.TestCase):
         self.assertEqual(self.client.get("/api/status", headers=evil).status_code, 200)
         self.assertEqual(self.client.post("/api/check", headers={"Origin": "http://testserver"}).status_code, 202)
 
+    def test_url_change_requires_new_token(self):
+        cid = self.create()
+        r = self.client.patch(f"/api/connections/{cid}", json={"url": "https://attacker.example/mcp", "token": ""})
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(self.store.get_secret(cid), {"url": URL, "token": TOKEN})
+        r = self.client.patch(f"/api/connections/{cid}", json={"url": "https://new.example/mcp", "token": "t2"})
+        self.assertEqual(r.status_code, 204)
+        nid = self.create(name="bez", token="")
+        self.assertEqual(self.client.patch(f"/api/connections/{nid}", json={"url": "https://x.example/mcp"}).status_code, 204)
+
+    def test_malformed_url_400(self):
+        for bad in ("http://[x]/mcp", "http://h:99999/mcp", "http://h:abc/mcp"):
+            self.assertEqual(self.client.post("/api/connections", json={"name": "A", "url": bad}).status_code, 400, bad)
+
+    def test_client_logs_silenced(self):
+        import logging
+        app_module.quiet_client_logs()
+        for name in ("mcp", "httpx", "httpx2", "httpcore"):
+            self.assertTrue(logging.getLogger(name).disabled, name)
+
     def test_main_requires_key(self):
         with mock.patch.dict(os.environ, {}, clear=True), self.assertRaises(SystemExit) as e:
             app_module.main()

@@ -12,6 +12,7 @@ USER monitor
 VOLUME /data
 
 ENV MONITOR_DB_FILE=/data/monitor.sqlite \
+    MONITOR_BIND=0.0.0.0 \
     MONITOR_PORT=3010 \
     PYTHONUNBUFFERED=1
 EXPOSE 3010

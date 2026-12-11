@@ -13,7 +13,7 @@ from cryptography.fernet import Fernet
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS connections (
-    id INTEGER PRIMARY KEY,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,  -- ids are never reused: a late result must not land on a new connection
     name TEXT NOT NULL,
     secret BLOB NOT NULL,
     created_at TEXT NOT NULL,

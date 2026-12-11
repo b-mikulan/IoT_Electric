@@ -136,7 +136,7 @@ Brisanje konekcije briše i njene rezultate. Rezultate starije od 30 dana briše
 | --- | --- |
 | `GET /api/connections` | Lista konekcija sa zadnjim rezultatom i zadnjih 24 statusa. Bez URL-a i tokena. |
 | `POST /api/connections` | Nova konekcija `{name, url, token?}`. `url` mora biti `http(s)`. Vraća samo `id` i `name`. |
-| `PATCH /api/connections/{id}` | `{name?, url?, token?}`. Mijenja se samo poslano. Polje koje nedostaje ili je prazno znači „ne mijenjaj”. Brisanje tokena nije podržano u prvoj verziji. |
+| `PATCH /api/connections/{id}` | `{name?, url?, token?}`. Mijenja se samo poslano. Polje koje nedostaje ili je prazno znači „ne mijenjaj”. Promjena URL-a traži i novi ključ (ako konekcija ima ključ), inače bi se spremljeni ključ mogao poslati na tuđi server. Brisanje tokena nije podržano u prvoj verziji. |
 | `DELETE /api/connections/{id}` | Briše konekciju i njenu povijest. |
 | `GET /api/connections/{id}/checks` | Povijest rezultata, najnovije prvo. |
 | `POST /api/check` | Provjeri sve. |

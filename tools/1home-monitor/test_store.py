@@ -57,6 +57,13 @@ class StoreTest(unittest.TestCase):
         self.store.delete_connection(self.id)
         self.store.record_check(self.id, result())  # must not raise
 
+    def test_ids_not_reused(self):
+        self.store.delete_connection(self.id)
+        new = self.store.add_connection("B", URL, None)["id"]
+        self.assertNotEqual(new, self.id)
+        self.store.record_check(self.id, result())
+        self.assertEqual(self.store.checks(new), [])
+
     def test_recent_24_newest_first(self):
         for _ in range(29):
             self.store.record_check(self.id, result("ok"))
