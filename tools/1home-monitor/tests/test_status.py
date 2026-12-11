@@ -5,7 +5,7 @@ import importlib.util
 from pathlib import Path
 import unittest
 
-spec = importlib.util.spec_from_file_location("status", Path(__file__).with_name("status.py"))
+spec = importlib.util.spec_from_file_location("status", Path(__file__).parent.parent / "status.py")
 tool = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tool)
 

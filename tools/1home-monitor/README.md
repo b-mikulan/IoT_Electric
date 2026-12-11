@@ -114,7 +114,7 @@ internet treba dodati login.
 Offline, bez servera i ključeva:
 
 ```
-.venv\Scripts\python -m unittest discover -s . -p "test_*.py" -v
+.venv\Scripts\python -m unittest discover -s tests -t . -v
 ```
 
 ## Ograničenja

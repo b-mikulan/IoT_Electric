@@ -3,4 +3,4 @@ __pycache__
 servers.json
 servers.example.json
 .env
-test_*.py
+tests

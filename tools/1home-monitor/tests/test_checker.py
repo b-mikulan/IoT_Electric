@@ -157,7 +157,7 @@ class CheckerTest(unittest.TestCase):
         self.assertIsNone(c.next_full)
 
     def test_only_system_overview(self):
-        src = Path(__file__).with_name("status.py").read_text(encoding="utf-8")
+        src = (Path(__file__).parent.parent / "status.py").read_text(encoding="utf-8")
         self.assertEqual(re.findall(r"call_tool\(([^,)]+)", src), ["TOOL"])
         import status
         self.assertEqual(status.TOOL, "system_overview")
