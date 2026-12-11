@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>1Home Monitor</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>1Home Monitor</h1>
+    <p class="meta" id="meta">Učitavanje…</p>
+    <div class="actions">
+      <button type="button" class="btn primary" id="check-all">Provjeri sve</button>
+      <button type="button" class="btn" id="add">+ Dodaj</button>
+    </div>
+  </header>
+
+  <main>
+    <p class="empty" id="empty" hidden>Još nema konekcija. Dodaj prvu gumbom „+ Dodaj”.</p>
+    <ul class="list" id="list" aria-live="polite"></ul>
+  </main>
+
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <form method="dialog" id="form">
+      <h2 id="dialog-title">Nova konekcija</h2>
+      <label>Naziv
+        <input name="name" maxlength="100" required autocomplete="off">
+      </label>
+      <label>URL
+        <input name="url" type="url" autocomplete="off" spellcheck="false">
+      </label>
+      <label>API ključ
+        <input name="token" type="password" autocomplete="new-password">
+      </label>
+      <p class="hint" id="form-hint">URL i ključ se nakon spremanja više ne mogu vidjeti.</p>
+      <p class="error" id="form-error" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="btn" id="cancel">Odustani</button>
+        <button type="submit" class="btn primary">Spremi</button>
+      </div>
+    </form>
+  </dialog>
+
+  <template id="row">
+    <li class="row">
+      <div class="line">
+        <button type="button" class="summary" aria-expanded="false">
+          <span class="dot" aria-hidden="true"></span>
+          <span class="name"></span>
+          <span class="state"></span>
+          <span class="devices"></span>
+          <span class="knx"></span>
+          <span class="time"></span>
+          <span class="history" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="btn sm check">Provjeri</button>
+        <button type="button" class="btn sm edit">Uredi</button>
+        <button type="button" class="btn sm danger delete">Obriši</button>
+      </div>
+      <p class="sub"></p>
+      <div class="details" hidden></div>
+    </li>
+  </template>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
