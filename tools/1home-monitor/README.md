@@ -43,6 +43,68 @@ Primjer ispisa:
 [OFFLINE] A403: ConnectError: All connection attempts failed
 ```
 
+## Servis s web stranicom
+
+Isti pregled kao mali samostalni servis: svakih sat vremena provjeri sve
+konekcije i rezultate prikazuje na stranici `http://127.0.0.1:3010`. Na
+stranici se može:
+
+- pokrenuti provjera svih konekcija ili samo jedne,
+- dodati, preimenovati i obrisati konekciju,
+- zamijeniti URL ili ključ konekcije,
+- otvoriti povijest i probleme pojedine konekcije.
+
+URL i ključ se nakon spremanja više ne mogu pročitati, ni na stranici ni kroz
+API. U bazi su šifrirani, a iz poruka grešaka se maskiraju (`***`). Servis
+poziva samo `system_overview` i nikad ne šalje naredbe uređajima. Povijest se
+čuva 30 dana.
+
+### Ključ za šifriranje
+
+Kopiraj `.env.example` u `.env` i upiši `MONITOR_SECRET_KEY`. Ključ se
+generira ovom naredbom:
+
+```
+.venv\Scripts\python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+**Ako se ključ izgubi ili promijeni, spremljene konekcije se više ne mogu
+dešifrirati i treba ih ponovno upisati.** `.env` je ignoriran u gitu.
+
+### Pokretanje u Dockeru
+
+Iz mape `tools/1home-monitor`:
+
+```
+docker compose up --build -d
+```
+
+Baza je na Docker volumenu `monitor-data`. Servis je odvojen od dashboarda i
+middlewarea i ima vlastiti compose.
+
+### Pokretanje bez Dockera
+
+```
+$env:MONITOR_SECRET_KEY="<ključ>"; $env:MONITOR_DB_FILE="monitor.sqlite"; .venv\Scripts\python app.py
+```
+
+### Postavke (env)
+
+| Varijabla | Zadano | Značenje |
+| --- | --- | --- |
+| `MONITOR_SECRET_KEY` | (obavezno) | Ključ za šifriranje URL-ova i API ključeva. |
+| `MONITOR_INTERVAL_S` | `3600` | Razmak automatskih provjera; `0` ih gasi (npr. kad provjere okida Cloud Scheduler preko `POST /api/check`). |
+| `MONITOR_CONCURRENCY` | `10` | Najviše istovremenih provjera. |
+| `MONITOR_PORT` | `3010` | Port servisa. |
+| `MONITOR_ALLOWED_HOSTS` | `127.0.0.1:<port>,localhost:<port>` | Dopuštene vrijednosti zaglavlja `Host` (i `Origin` za izmjene). |
+| `MONITOR_DB_FILE` | `/data/monitor.sqlite` | SQLite baza. |
+
+### Sigurnost
+
+Servis još nema prijavu. Zato je u composeu vezan samo na `127.0.0.1` i
+odbija zahtjeve sa stranim `Host` ili `Origin` zaglavljem. Prije izlaganja na
+internet treba dodati login.
+
 ## Testovi
 
 Offline, bez servera i ključeva:
@@ -55,5 +117,5 @@ Offline, bez servera i ključeva:
 
 - Pretpostavlja da 1Home MCP prima ključ kao Bearer token. Ako koristi OAuth
   ili drugo zaglavlje, spajanje vraća 401 i to treba prilagoditi.
-- Još nije isproban na stvarnom 1Home serveru, samo na lokalnom testnom MCP
-  serveru s istim oblikom odgovora.
+- `status.py` je isproban na stvarnim 1Home serverima. Servis koristi istu
+  provjeru, ali je dosad isproban samo na lokalnom testnom MCP serveru.

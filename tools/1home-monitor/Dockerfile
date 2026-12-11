@@ -1,0 +1,18 @@
+FROM python:3.13-slim
+
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY *.py ./
+COPY static ./static
+
+RUN useradd --system --uid 10001 monitor && mkdir /data && chown monitor /data
+USER monitor
+VOLUME /data
+
+ENV MONITOR_DB_FILE=/data/monitor.sqlite \
+    MONITOR_PORT=3010 \
+    PYTHONUNBUFFERED=1
+EXPOSE 3010
+CMD ["python", "app.py"]
