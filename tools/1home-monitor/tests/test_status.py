@@ -1,7 +1,11 @@
 """Offline checks of the status summary; no 1Home server or API key required."""
 
 import asyncio
+import contextlib
 import importlib.util
+import io
+import json
+import tempfile
 from pathlib import Path
 import unittest
 
@@ -31,7 +35,8 @@ class SummarizeTest(unittest.TestCase):
 
     def test_empty_overview(self):
         s = tool.summarize({})
-        self.assertEqual((s["total"], s["offline_count"], s["offline_devices"]), (0, 0, []))
+        # no device count is not the same as zero devices
+        self.assertEqual((s["total"], s["offline_count"], s["offline_devices"]), (None, 0, []))
 
 
 class ProbeTest(unittest.TestCase):
@@ -52,6 +57,23 @@ class ProbeTest(unittest.TestCase):
             return OVERVIEW
         tool.fetch_overview = ok
         self.assertEqual(asyncio.run(tool.probe({"url": "u"})), (tool.summarize(OVERVIEW), OVERVIEW, None))
+
+    def test_cli_output_has_no_url_or_key(self):
+        async def leak(server):
+            raise OSError(f'refused {server["url"]} with {server["token"]}')
+        tool.fetch_overview = leak
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "servers.json"
+            path.write_text(json.dumps([{"url": "https://secret-host.example/mcp", "token": "tok-secret"},
+                                        {"name": "A401", "url": "https://other.example/mcp", "token": "tok-2"}]))
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(asyncio.run(tool.main(str(path))), 1)
+        text = out.getvalue()
+        for secret in ("secret-host", "tok-secret", "other.example", "tok-2"):
+            self.assertNotIn(secret, text)
+        self.assertIn("server 1", text)
+        self.assertIn("A401", text)
 
 
 if __name__ == "__main__":

@@ -10,6 +10,7 @@ import asyncio
 import json
 import sys
 
+from mask import mask_json, mask_text, secrets_for
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from mcp.shared._httpx_utils import create_mcp_http_client
@@ -29,7 +30,7 @@ def summarize(overview: dict) -> dict:
     ]
     return {
         "name": overview.get("system", {}).get("name", "?"),
-        "total": devices.get("total", 0),
+        "total": devices.get("total"),  # None: the answer has no device count
         "online": by_status.get("online", 0),
         "offline_count": by_status.get("offline", 0),
         "offline_devices": offline,
@@ -62,15 +63,17 @@ async def probe(server: dict) -> tuple[dict | None, dict | None, str | None]:
         return None, None, f"{type(e).__name__}: {e}"
 
 
-async def check(server: dict) -> tuple[str, dict | None, str | None]:
+async def check(server: dict, n: int) -> tuple[str, dict | None, str | None]:
     summary, _, err = await probe(server)
-    return server.get("name") or server["url"], summary, err
+    # cron output is a log: never the URL or key, also not inside an error message
+    hide = secrets_for(server["url"], server.get("token"))
+    return server.get("name") or f"server {n}", summary and mask_json(summary, hide), err and mask_text(err, hide)
 
 
 async def main(path: str) -> int:
     with open(path, encoding="utf-8") as f:
         servers = json.load(f)
-    results = await asyncio.gather(*(check(s) for s in servers))
+    results = await asyncio.gather(*(check(s, n) for n, s in enumerate(servers, 1)))
 
     bad = False
     for label, s, err in results:

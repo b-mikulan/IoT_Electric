@@ -175,12 +175,16 @@ function renderList() {
   $("#filter-count").textContent = filters.size ? `Prikazano ${shown.length} od ${items.length}` : "";
 }
 
+let refreshSeq = 0;
 async function refresh() {
   clearTimeout(timer);
+  const seq = ++refreshSeq;
   let busy = false;
   try {
+    const answer = await Promise.all([api("/api/connections"), api("/api/tags"), api("/api/status")]);
+    if (seq !== refreshSeq) return; // a newer refresh started: its answer, and its timer, win
     let status;
-    [items, tags, status] = await Promise.all([api("/api/connections"), api("/api/tags"), api("/api/status")]);
+    [items, tags, status] = answer;
     renderList();
     busy = status.running.length > 0;
     $("#check-all").disabled = busy;
@@ -188,6 +192,7 @@ async function refresh() {
     $("#meta").textContent = (busy ? "Provjera u tijeku… · " : "")
       + `zadnja puna provjera ${fmtTime(status.last_full)}${next}`;
   } catch (e) {
+    if (seq !== refreshSeq) return;
     $("#meta").textContent = `Servis nije dostupan: ${e.message}`;
   }
   timer = setTimeout(refresh, busy ? 3000 : 60000);

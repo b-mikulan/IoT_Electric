@@ -171,6 +171,15 @@ class AppTest(unittest.TestCase):
         self.wait_idle(cid)
         self.assertEqual(self.store.checks(cid)[0]["status"], "ok")
 
+    def test_same_url_and_key_keep_history(self):
+        cid = self.create()
+        self.store.record_check(cid, {"started_at": "2026-01-01T00:00:00+00:00",
+                                      "finished_at": "2026-01-01T00:00:00+00:00", "status": "ok"})
+        for body in ({"token": TOKEN}, {"url": URL}, {"url": URL, "token": TOKEN}):
+            self.assertEqual(self.client.patch(f"/api/connections/{cid}", json=body).status_code, 204, body)
+        time.sleep(0.1)
+        self.assertEqual(len(self.store.checks(cid)), 1, "nothing changed: no history cleared, no new check")
+
     def test_rename_does_not_start_check(self):
         cid = self.create()
         self.client.patch(f"/api/connections/{cid}", json={"name": "B"})
@@ -184,6 +193,9 @@ class AppTest(unittest.TestCase):
         self.assertEqual(self.store.get_secret(cid), {"url": URL, "token": TOKEN})
         r = self.client.patch(f"/api/connections/{cid}", json={"url": "https://new.example/mcp", "token": "t2"})
         self.assertEqual(r.status_code, 204)
+        r = self.client.patch(f"/api/connections/{cid}", json={"url": "https://newer.example/mcp", "token": "t2"})
+        self.assertEqual(r.status_code, 204, "a new URL with the same key typed again is accepted")
+        self.assertEqual(self.store.get_secret(cid), {"url": "https://newer.example/mcp", "token": "t2"})
         nid = self.create(name="bez", token="")
         self.assertEqual(self.client.patch(f"/api/connections/{nid}", json={"url": "https://x.example/mcp"}).status_code, 204)
 

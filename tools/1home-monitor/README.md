@@ -66,14 +66,16 @@ nemaju (✗), treći ga isključuje; više tagova mora vrijediti istovremeno.
 Filter se ne pamti nakon osvježavanja stranice.
 
 Stan u kojem još nema uređaja prikazuje se kao **BEZ UREĐAJA** (sivo), a ne
-OFFLINE: 1Home server tada vrati grešku `byIntegration ... "null"`.
+OFFLINE: 1Home server tada vrati grešku `byIntegration ... "null"` ili javi
+nula uređaja. Odgovor bez broja uređaja bilježi se kao OFFLINE s porukom
+„Nepotpun odgovor servera”.
 
 URL i ključ se nakon spremanja više ne mogu pročitati, ni na stranici ni kroz
 API. U bazi su šifrirani, a iz poruka grešaka se maskiraju (`***`). Kod
 promjene URL-a treba upisati i ključ, da se spremljeni ključ ne može poslati
 na drugi server. Servis
 poziva samo `system_overview` i nikad ne šalje naredbe uređajima. Povijest se
-čuva 30 dana. Promjena URL-a ili ključa briše povijest tog stana (pripadala je
+čuva 30 dana. Stvarna promjena URL-a ili ključa (ne ponovni unos istog) briše povijest tog stana (pripadala je
 starom serveru) i odmah pokreće novu provjeru, i kad je stara još u tijeku.
 
 ### Ključ za šifriranje
@@ -138,7 +140,7 @@ mogao mijenjati. Nakon prebacivanja obriši lokalnu kopiju `monitor.sqlite`.
 | `MONITOR_SECRET_KEY` | (obavezno) | Ključ za šifriranje URL-ova i API ključeva. |
 | `MONITOR_INTERVAL_S` | `3600` | Razmak automatskih provjera; `0` ih gasi (npr. kad provjere okida Cloud Scheduler preko `POST /api/check`). |
 | `MONITOR_CONCURRENCY` | `10` | Najviše istovremenih provjera. |
-| `MONITOR_PORT` | `3010` | Port servisa. |
+| `MONITOR_PORT` | `3010` | Port servisa; Compose ga koristi i za objavljeni port. |
 | `MONITOR_BIND` | `127.0.0.1` | Adresa na kojoj servis sluša; Docker slika postavlja `0.0.0.0`, a compose port veže samo na `127.0.0.1`. |
 | `MONITOR_ALLOWED_HOSTS` | `127.0.0.1:<port>,localhost:<port>` | Dopuštene vrijednosti zaglavlja `Host` (i `Origin` za izmjene). |
 | `MONITOR_DB_FILE` | `/data/monitor.sqlite` | SQLite baza. |

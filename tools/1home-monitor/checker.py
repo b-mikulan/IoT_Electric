@@ -59,6 +59,11 @@ class Checker:
             summary, overview, err = {"online": 0, "total": 0, "offline_count": 0,
                                       "knx": [], "offline_devices": []}, None, None
             result_status = "empty"
+        elif not err and summary["total"] is None:
+            summary, overview, err = None, None, "Nepotpun odgovor servera: nema broja uređaja."
+            result_status = "offline"
+        elif not err and summary["total"] == 0:
+            result_status = "empty"
         elif err:
             result_status = "offline"
         else:
@@ -101,8 +106,8 @@ class Checker:
                 waits.append(self._inflight[cid])  # a full run ends only when every flat has a fresh result
         if waits:
             await asyncio.wait(waits)  # wait, not gather: cancelling this run must not cancel shared checks
+        self.store.prune(30)  # also after single checks: with the hourly loop off there may be no full run
         if full:
-            self.store.prune(30)
             self.last_full = _now().isoformat()
 
     def start(self, ids: list[int] | None = None) -> None:

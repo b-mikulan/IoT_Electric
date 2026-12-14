@@ -138,8 +138,11 @@ def create_app(store: Store, checker: Checker, allowed_hosts: list[str], interva
         current = store.get_secret(cid)
         if current is None:
             return Response(status_code=404)
+        # the same URL or key typed again is no change: keep the history, start no check
+        url = None if url == current["url"] else url
         if url is not None and token is None and current["token"]:
             return _bad("Kod promjene URL-a upiši i API ključ.")
+        token = None if token == current["token"] and url is None else token
         if not store.update_connection(cid, name=name, url=url, token=token):
             return Response(status_code=404)
         if url is not None or token is not None:

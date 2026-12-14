@@ -5,7 +5,7 @@ services:
     build: .
     # No login yet: reachable only from this machine.
     ports:
-      - "127.0.0.1:3010:3010"
+      - "127.0.0.1:${MONITOR_PORT:-3010}:${MONITOR_PORT:-3010}"
     env_file: .env
     volumes:
       - "monitor-data:/data"

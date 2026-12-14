@@ -188,9 +188,28 @@ class CheckerTest(unittest.TestCase):
         c = checker.Checker(self.store, probe=probe)
         asyncio.run(c.run([cid]))
         self.assertIsNone(c.last_full)  # a partial run is not a full check
+        self.assertEqual(len(self.store.checks(cid)), 1, "single checks prune too, also with the hourly loop off")
         asyncio.run(c.run())
         self.assertIsNotNone(c.last_full)
         self.assertEqual(len(self.store.checks(cid)), 2)
+
+    def test_zero_devices_answer_is_empty(self):
+        cid = self.add("a")
+
+        async def probe(server):
+            return summary(0, 0), {"devices": {"total": 0}}, None
+        asyncio.run(checker.Checker(self.store, probe=probe).run([cid]))
+        self.assertEqual(self.store.checks(cid)[0]["status"], "empty")
+
+    def test_answer_without_device_count_is_not_ok(self):
+        cid = self.add("a")
+
+        async def probe(server):
+            return {**summary(0, 0), "total": None}, {}, None
+        asyncio.run(checker.Checker(self.store, probe=probe).run([cid]))
+        last = self.store.checks(cid)[0]
+        self.assertEqual(last["status"], "offline")
+        self.assertIn("broja uređaja", last["error"])
 
     def test_unexpected_error_recorded_offline(self):
         good, bad = self.add("good"), self.add("bad")
