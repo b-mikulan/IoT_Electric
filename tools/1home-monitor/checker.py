@@ -45,7 +45,12 @@ class Checker:
             except Exception as e:  # probe already catches network errors; this is a bug guard
                 summary, overview, err = None, None, f"{type(e).__name__}: {e}"
             hide = secrets_for(secret["url"], secret["token"])
-            if err:
+            # A 1Home server with no devices answers byIntegration=null, which fails its own output schema.
+            if err and "byIntegration" in err and '"null"' in err:
+                summary, overview, err = {"online": 0, "total": 0, "offline_count": 0,
+                                          "knx": [], "offline_devices": []}, None, None
+                result_status = "empty"
+            elif err:
                 result_status = "offline"
             else:
                 result_status = "ok" if summary["offline_count"] == 0 else "degraded"

@@ -57,6 +57,8 @@ main { padding: var(--sp-6); max-width: 1200px; margin: 0 auto; }
 .ok .dot, .history i.ok { background: var(--ok); }
 .degraded .dot, .history i.degraded { background: var(--warn); }
 .offline .dot, .history i.offline { background: var(--alarm); }
+.empty .dot, .history i.empty { background: var(--idle); }
+.empty .state { color: var(--muted); }
 .ok .state { color: var(--ok); }
 .degraded .state { color: var(--warn-ink); }
 .offline .state { color: var(--alarm-ink); }

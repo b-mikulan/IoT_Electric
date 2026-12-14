@@ -54,6 +54,9 @@ stranici se može:
 - zamijeniti URL ili ključ konekcije,
 - otvoriti povijest i probleme pojedine konekcije.
 
+Stan u kojem još nema uređaja prikazuje se kao **BEZ UREĐAJA** (sivo), a ne
+OFFLINE: 1Home server tada vrati grešku `byIntegration ... "null"`.
+
 URL i ključ se nakon spremanja više ne mogu pročitati, ni na stranici ni kroz
 API. U bazi su šifrirani, a iz poruka grešaka se maskiraju (`***`). Kod
 promjene URL-a treba upisati i ključ, da se spremljeni ključ ne može poslati
@@ -90,6 +93,31 @@ middlewarea i ima vlastiti compose.
 ```
 $env:MONITOR_SECRET_KEY="<ključ>"; $env:MONITOR_DB_FILE="monitor.sqlite"; .venv\Scripts\python app.py
 ```
+
+### Prebacivanje na drugo računalo
+
+Sve konekcije i povijest su u jednoj datoteci, `monitor.sqlite`. Na novom
+mjestu treba ta datoteka i **isti `MONITOR_SECRET_KEY`** u `.env`, inače se
+konekcije ne mogu dešifrirati.
+
+Na starom mjestu, iz mape `tools/1home-monitor`:
+
+```
+docker compose stop
+docker compose cp onehome-monitor:/data/monitor.sqlite monitor.sqlite
+```
+
+Na novom mjestu (s istim `.env`). Ovo zamjenjuje bazu koja je tamo:
+
+```
+docker compose up --no-start
+docker compose cp monitor.sqlite onehome-monitor:/data/monitor.sqlite
+docker compose run --rm -u root onehome-monitor chown monitor /data/monitor.sqlite
+docker compose up -d
+```
+
+`chown` je potreban jer kopirana datoteka pripada rootu pa je servis ne bi
+mogao mijenjati. Nakon prebacivanja obriši lokalnu kopiju `monitor.sqlite`.
 
 ### Postavke (env)
 

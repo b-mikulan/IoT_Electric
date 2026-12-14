@@ -1,6 +1,6 @@
 // 1Home Monitor page. All data goes in with textContent; the API never returns URLs or keys.
 const $ = (sel, root = document) => root.querySelector(sel);
-const STATE_TEXT = { ok: "ONLINE", degraded: "DEGRADED", offline: "OFFLINE" };
+const STATE_TEXT = { ok: "ONLINE", degraded: "DEGRADED", offline: "OFFLINE", empty: "BEZ UREĐAJA" };
 const open = new Set();
 let editing = null;
 let timer = null;

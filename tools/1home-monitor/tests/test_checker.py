@@ -46,6 +46,20 @@ class CheckerTest(unittest.TestCase):
         deg = self.store.checks(ids["deg"])[0]
         self.assertEqual((deg["online"], deg["total"], deg["offline_devices"]), (2, 3, ["d"]))
 
+    def test_flat_without_devices_is_empty_not_offline(self):
+        cid = self.add("prazan")
+        err = ('MCPError: validating tool output: validating root: validating /properties/devices: '
+               'validating /properties/devices/properties/byIntegration: type: <invalid reflect.Value> '
+               'has type "null", want "array"')
+
+        async def probe(server):
+            return None, None, err
+        asyncio.run(checker.Checker(self.store, probe=probe).run([cid]))
+        last = self.store.checks(cid)[0]
+        self.assertEqual(last["status"], "empty")
+        self.assertEqual((last["online"], last["total"]), (0, 0))
+        self.assertIsNone(last["error"])
+
     def test_error_and_overview_masked(self):
         cid = self.add("a403", "https://a403.example.com/mcp")
 
