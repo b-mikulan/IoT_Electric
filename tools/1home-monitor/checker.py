@@ -21,25 +21,29 @@ def _now() -> datetime:
 
 class Checker:
     def __init__(self, store: Store, concurrency: int = 10, probe=status.probe):
+        if concurrency < 1:
+            raise ValueError("MONITOR_CONCURRENCY mora biti barem 1.")
         self.store = store
         self.probe = probe
         self.concurrency = concurrency
-        self.running: set[int] = set()
+        self._sem = asyncio.Semaphore(concurrency)  # shared: parallel single checks share one limit
+        self._inflight: dict[int, asyncio.Task] = {}  # connection id -> its running check
         self.last_full: str | None = None
         self.next_full: str | None = None
         self._tasks: set[asyncio.Task] = set()
 
-    async def _check_one(self, cid: int, sem: asyncio.Semaphore) -> None:
-        async with sem:
+    async def _check_one(self, cid: int) -> None:
+        async with self._sem:
             started = _now().isoformat()
             try:
-                secret = self.store.get_secret(cid)
+                found = self.store.get_secret_versioned(cid)
             except InvalidToken:
                 self.store.record_check(cid, {"started_at": started, "finished_at": _now().isoformat(),
                                               "status": "offline", "error": KEY_ERROR})
                 return
-            if secret is None:  # deleted meanwhile
+            if found is None:  # deleted meanwhile
                 return
+            secret, version = found
             try:
                 summary, overview, err = await self.probe({"url": secret["url"], "token": secret["token"]})
             except Exception as e:  # probe already catches network errors; this is a bug guard
@@ -64,20 +68,34 @@ class Checker:
                 "offline_devices": mask_json(summary["offline_devices"], hide) if summary else [],
                 "error": mask_text(err, hide) if err else None,
                 "overview": mask_json(overview, hide) if overview is not None else None,
-            })
+            }, version=version)
+
+    @property
+    def running(self) -> set[int]:
+        return set(self._inflight)
+
+    def _launch(self, cid: int) -> asyncio.Task:
+        task = asyncio.get_running_loop().create_task(self._check_one(cid))
+        self._inflight[cid] = task
+
+        def finished(t: asyncio.Task) -> None:
+            if self._inflight.get(cid) is t:
+                del self._inflight[cid]
+            if not t.cancelled() and t.exception() is not None:
+                log.error("check failed: %s", type(t.exception()).__name__)
+        task.add_done_callback(finished)
+        return task
 
     async def run(self, ids: list[int] | None = None) -> None:
         full = ids is None
-        todo = [i for i in (self.store.connection_ids() if full else ids) if i not in self.running]
-        self.running.update(todo)
-        sem = asyncio.Semaphore(self.concurrency)
-        try:
-            results = await asyncio.gather(*(self._check_one(i, sem) for i in todo), return_exceptions=True)
-            for r in results:
-                if isinstance(r, Exception):
-                    log.error("check failed: %s", type(r).__name__)
-        finally:
-            self.running.difference_update(todo)
+        waits = []
+        for cid in self.store.connection_ids() if full else ids:
+            if cid not in self._inflight:
+                waits.append(self._launch(cid))
+            elif full:
+                waits.append(self._inflight[cid])  # a full run ends only when every flat has a fresh result
+        if waits:
+            await asyncio.wait(waits)  # wait, not gather: cancelling this run must not cancel shared checks
         if full:
             self.store.prune(30)
             self.last_full = _now().isoformat()

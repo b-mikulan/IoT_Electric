@@ -162,6 +162,19 @@ class AppTest(unittest.TestCase):
         self.assertEqual(r.status_code, 403)
         self.assertEqual(self.client.get("/api/connections").json()[0]["tags"], [])
 
+    def test_url_change_starts_check(self):
+        cid = self.create()
+        r = self.client.patch(f"/api/connections/{cid}", json={"url": "https://ok.example/mcp", "token": "t2"})
+        self.assertEqual(r.status_code, 204)
+        self.wait_idle(cid)
+        self.assertEqual(self.store.checks(cid)[0]["status"], "ok")
+
+    def test_rename_does_not_start_check(self):
+        cid = self.create()
+        self.client.patch(f"/api/connections/{cid}", json={"name": "B"})
+        time.sleep(0.1)
+        self.assertEqual(self.store.checks(cid), [])
+
     def test_url_change_requires_new_token(self):
         cid = self.create()
         r = self.client.patch(f"/api/connections/{cid}", json={"url": "https://attacker.example/mcp", "token": ""})
@@ -178,9 +191,22 @@ class AppTest(unittest.TestCase):
 
     def test_client_logs_silenced(self):
         import logging
-        app_module.quiet_client_logs()
-        for name in ("mcp", "httpx", "httpx2", "httpcore"):
-            self.assertTrue(logging.getLogger(name).disabled, name)
+        import io
+        from contextlib import redirect_stderr
+        root, seen = logging.getLogger(), []
+        catcher = logging.Handler()
+        catcher.emit = lambda record: seen.append(record.getMessage())
+        root.addHandler(catcher)
+        try:
+            app_module.quiet_client_logs()
+            err = io.StringIO()
+            with redirect_stderr(err):
+                for name in ("mcp", "mcp.client.streamable_http", "httpx", "httpx2.client", "httpcore.http11"):
+                    logging.getLogger(name).error("redirect to %s", URL)
+        finally:
+            root.removeHandler(catcher)
+        self.assertEqual(seen, [])
+        self.assertNotIn("secret-host", err.getvalue())
 
     def test_main_requires_key(self):
         with mock.patch.dict(os.environ, {}, clear=True), self.assertRaises(SystemExit) as e:

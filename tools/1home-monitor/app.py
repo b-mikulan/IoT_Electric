@@ -140,6 +140,8 @@ def create_app(store: Store, checker: Checker, allowed_hosts: list[str], interva
             return _bad("Kod promjene URL-a upiši i API ključ.")
         if not store.update_connection(cid, name=name, url=url, token=token):
             return Response(status_code=404)
+        if url is not None or token is not None:
+            checker.start([cid])  # the last status belongs to the old server; replace it now
         return Response(status_code=204)
 
     async def delete_connection(request):
@@ -235,8 +237,11 @@ def create_app(store: Store, checker: Checker, allowed_hosts: list[str], interva
 
 def quiet_client_logs() -> None:
     # the MCP SDK and HTTP clients can log redirect targets and tracebacks containing the server URL
+    # disabling a parent is not enough: child loggers (mcp.client.*) still propagate to root
     for name in ("mcp", "httpx", "httpx2", "httpcore"):
-        logging.getLogger(name).disabled = True
+        log = logging.getLogger(name)
+        log.propagate = False
+        log.handlers = [logging.NullHandler()]  # a handler stops logging's last-resort stderr output
 
 
 def main() -> None:

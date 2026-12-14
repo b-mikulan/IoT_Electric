@@ -266,13 +266,19 @@ function openTags(cid) {
 $("#new-tag-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.target;
+  const cid = tagging;  // the dialog may be reopened for another flat while the requests run
+  const submit = $("button[type=submit]", form);
+  if (submit.disabled) return;
+  submit.disabled = true;
   $("#tags-error").textContent = "";
   try {
     const t = await api("/api/tags", { method: "POST", body: JSON.stringify({ name: form.name.value, color: form.color.value }) });
-    await api(`/api/connections/${tagging}/tags/${t.id}`, { method: "PUT" });
+    await api(`/api/connections/${cid}/tags/${t.id}`, { method: "PUT" });
     form.name.value = "";
   } catch (e) {
     $("#tags-error").textContent = e.message;
+  } finally {
+    submit.disabled = false;
   }
   await refresh();
   renderTagOptions();

@@ -101,8 +101,13 @@ class Store:
         return [r[0] for r in self._db.execute("SELECT id FROM connections ORDER BY name, id")]
 
     def get_secret(self, id: int) -> dict | None:
+        found = self.get_secret_versioned(id)
+        return found[0] if found else None
+
+    def get_secret_versioned(self, id: int) -> tuple[dict, bytes] | None:
+        """The secret plus its encrypted blob; Fernet output differs on every write, so the blob is a version."""
         row = self._db.execute("SELECT secret FROM connections WHERE id = ?", (id,)).fetchone()
-        return json.loads(self._fernet.decrypt(row[0])) if row else None
+        return (json.loads(self._fernet.decrypt(row[0])), row[0]) if row else None
 
     @staticmethod
     def _check(row: sqlite3.Row) -> dict:
@@ -130,17 +135,17 @@ class Store:
             })
         return out
 
-    def record_check(self, connection_id: int, result: dict) -> None:
-        # INSERT ... SELECT so a connection deleted mid-check simply records nothing
+    def record_check(self, connection_id: int, result: dict, version: bytes | None = None) -> None:
+        # INSERT ... SELECT so a connection deleted mid-check, or whose URL/key changed (version), records nothing
         self._write(
             """INSERT INTO checks (connection_id, started_at, finished_at, status, online, total,
                                    knx, offline_devices, error, overview)
-               SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM connections WHERE id = ?""",
+               SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM connections WHERE id = ? AND (? IS NULL OR secret = ?)""",
             (result["started_at"], result["finished_at"], result["status"], result.get("online"),
              result.get("total"), json.dumps(result.get("knx") or []),
              json.dumps(result.get("offline_devices") or []), result.get("error"),
              json.dumps(result["overview"]) if result.get("overview") is not None else None,
-             connection_id),
+             connection_id, version, version),
         )
 
     def checks(self, connection_id: int, limit: int = 100) -> list[dict]:

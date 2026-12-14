@@ -104,6 +104,62 @@ class CheckerTest(unittest.TestCase):
         asyncio.run(checker.Checker(self.store, concurrency=2, probe=probe).run())
         self.assertEqual(state["max"], 2)
 
+    def test_concurrency_limit_shared_between_runs(self):
+        ids = [self.add(f"c{i}") for i in range(3)]
+        state = {"now": 0, "max": 0}
+
+        async def probe(server):
+            state["now"] += 1
+            state["max"] = max(state["max"], state["now"])
+            await asyncio.sleep(0.02)
+            state["now"] -= 1
+            return summary(1, 1), {}, None
+
+        async def scenario():
+            c = checker.Checker(self.store, concurrency=1, probe=probe)
+            await asyncio.gather(*(c.run([i]) for i in ids))
+        asyncio.run(scenario())
+        self.assertEqual(state["max"], 1)
+
+    def test_concurrency_must_be_positive(self):
+        with self.assertRaises(ValueError):
+            checker.Checker(self.store, concurrency=0)
+
+    def test_result_dropped_when_url_changed_mid_check(self):
+        cid = self.add("a")
+
+        async def probe(server):
+            self.store.update_connection(cid, url="https://new.example/mcp", token="new")
+            return summary(1, 1), {}, None
+        asyncio.run(checker.Checker(self.store, probe=probe).run([cid]))
+        self.assertEqual(self.store.checks(cid), [])
+
+    def test_result_kept_when_only_name_changed_mid_check(self):
+        cid = self.add("a")
+
+        async def probe(server):
+            self.store.update_connection(cid, name="b")
+            return summary(1, 1), {}, None
+        asyncio.run(checker.Checker(self.store, probe=probe).run([cid]))
+        self.assertEqual(len(self.store.checks(cid)), 1)
+
+    def test_full_run_waits_for_checks_already_running(self):
+        cid = self.add("a")
+
+        async def probe(server):
+            await asyncio.sleep(0.05)
+            return summary(1, 1), {}, None
+
+        async def scenario():
+            c = checker.Checker(self.store, probe=probe)
+            single = asyncio.create_task(c.run([cid]))
+            await asyncio.sleep(0.01)
+            await c.run()  # everything is already running: nothing new to start
+            self.assertIsNotNone(c.last_full)
+            self.assertEqual(len(self.store.checks(cid)), 1)  # last_full only after the result exists
+            await single
+        asyncio.run(scenario())
+
     def test_full_run_sets_last_full_and_prunes(self):
         cid = self.add("a")
         self.store.record_check(cid, {"started_at": "2000-01-01T00:00:00+00:00",
