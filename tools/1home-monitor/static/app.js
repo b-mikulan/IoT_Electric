@@ -1,8 +1,8 @@
 // 1Home Monitor page. All data goes in with textContent; the API never returns URLs or keys.
 const $ = (sel, root = document) => root.querySelector(sel);
 const STATE_TEXT = { ok: "ONLINE", degraded: "DEGRADED", offline: "OFFLINE", empty: "BEZ UREĐAJA" };
-const COLORS = [["green", "zelena"], ["blue", "plava"], ["purple", "ljubičasta"],
-  ["orange", "narančasta"], ["red", "crvena"], ["grey", "siva"]];
+// suggested starting colours for a new tag; any colour can be picked
+const PRESETS = ["#2e7d46", "#1c5d99", "#6b3fa0", "#b7790a", "#c2362b", "#00838f", "#ad1457", "#5a646a"];
 const open = new Set();
 const filters = new Map();  // tag id -> "has" | "not"; not remembered across reloads
 let items = [];
@@ -64,17 +64,29 @@ async function renderDetails(c, box) {
   box.replaceChildren(...parts);
 }
 
-function tagChip(t, tag = "span") {
-  return el(tag, t.name, `tag c-${t.color}`);
+// white or near-black text, whichever contrasts more with the tag colour (WCAG luminance)
+function inkFor(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return 1.05 / (lum + 0.05) >= (lum + 0.05) / 0.05 ? "#ffffff" : "#1b1f22";
 }
 
-function colorSelect(select, value) {
-  select.replaceChildren(...COLORS.map(([key, label]) => {
-    const o = el("option", label);
-    o.value = key;
-    return o;
-  }));
-  select.value = value;
+function tagChip(t, tag = "span") {
+  const chip = el(tag, t.name, "tag");
+  chip.style.backgroundColor = t.color;  // server accepts only #rrggbb
+  chip.style.borderColor = t.color;
+  chip.style.color = inkFor(t.color);
+  return chip;
+}
+
+function nextColor() {
+  const used = new Set(tags.map((t) => t.color));
+  return PRESETS.find((c) => !used.has(c)) || PRESETS[tags.length % PRESETS.length];
+}
+
+async function createTag(form) {
+  return api("/api/tags", { method: "POST", body: JSON.stringify({ name: form.name.value, color: form.color.value }) });
 }
 
 function renderRow(c) {
@@ -256,8 +268,7 @@ function openTags(cid) {
   tagging = cid;
   const form = $("#new-tag-form");
   form.reset();
-  const used = new Set(tags.map((t) => t.color));
-  colorSelect(form.color, (COLORS.find(([k]) => !used.has(k)) || COLORS[tags.length % COLORS.length])[0]);
+  form.color.value = nextColor();
   $("#tags-error").textContent = "";
   renderTagOptions();
   $("#tags-dialog").showModal();
@@ -272,7 +283,7 @@ $("#new-tag-form").addEventListener("submit", async (event) => {
   submit.disabled = true;
   $("#tags-error").textContent = "";
   try {
-    const t = await api("/api/tags", { method: "POST", body: JSON.stringify({ name: form.name.value, color: form.color.value }) });
+    const t = await createTag(form);
     await api(`/api/connections/${cid}/tags/${t.id}`, { method: "PUT" });
     form.name.value = "";
   } catch (e) {
@@ -282,8 +293,7 @@ $("#new-tag-form").addEventListener("submit", async (event) => {
   }
   await refresh();
   renderTagOptions();
-  const used = new Set(tags.map((t) => t.color));
-  form.color.value = (COLORS.find(([k]) => !used.has(k)) || COLORS[tags.length % COLORS.length])[0];
+  form.color.value = nextColor();
 });
 $("#tags-done").addEventListener("click", () => $("#tags-dialog").close());
 $("#tags-dialog").addEventListener("close", () => { tagging = null; });
@@ -296,8 +306,9 @@ function renderManage() {
     name.value = t.name;
     name.maxLength = 30;
     name.setAttribute("aria-label", `Naziv taga ${t.name}`);
-    const color = el("select");
-    colorSelect(color, t.color);
+    const color = el("input");
+    color.type = "color";
+    color.value = t.color;
     color.setAttribute("aria-label", `Boja taga ${t.name}`);
     const save = el("button", "Spremi", "btn sm");
     save.type = "button";
@@ -329,9 +340,25 @@ async function manage(action) {
   renderManage();
 }
 
+$("#manage-new-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const submit = $("button[type=submit]", form);
+  if (submit.disabled) return;
+  submit.disabled = true;
+  await manage(async () => {
+    await createTag(form);
+    form.name.value = "";
+  });
+  submit.disabled = false;
+  form.color.value = nextColor();
+});
+
 $("#manage-tags").addEventListener("click", () => {
   if ($("#manage-dialog").open) return;
   $("#manage-error").textContent = "";
+  $("#manage-new-form").reset();
+  $("#manage-new-form").color.value = nextColor();
   renderManage();
   $("#manage-dialog").showModal();
 });

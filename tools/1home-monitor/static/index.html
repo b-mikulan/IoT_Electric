@@ -57,7 +57,7 @@
         <input name="name" maxlength="30" required autocomplete="off">
       </label>
       <label>Boja
-        <select name="color"></select>
+        <input name="color" type="color">
       </label>
       <button type="submit" class="btn">Dodaj</button>
     </form>
@@ -69,8 +69,17 @@
 
   <dialog id="manage-dialog" aria-labelledby="manage-title">
     <h2 id="manage-title">Spremljeni tagovi</h2>
-    <p class="hint" id="manage-empty">Još nema tagova. Dodaj ih na stanu gumbom „Tagovi”.</p>
+    <p class="hint" id="manage-empty">Još nema tagova.</p>
     <ul class="manage-list" id="manage-list"></ul>
+    <form id="manage-new-form" class="new-tag">
+      <label>Novi tag
+        <input name="name" maxlength="30" required autocomplete="off">
+      </label>
+      <label>Boja
+        <input name="color" type="color">
+      </label>
+      <button type="submit" class="btn">Dodaj</button>
+    </form>
     <p class="error" id="manage-error" role="alert"></p>
     <div class="actions">
       <button type="button" class="btn primary" id="manage-done">Zatvori</button>

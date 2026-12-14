@@ -45,7 +45,9 @@ CREATE TABLE IF NOT EXISTS connection_tags (
 );
 """
 
-TAG_COLORS = ("green", "blue", "purple", "orange", "red", "grey")
+# tags created before the colour picker stored one of six names
+LEGACY_COLORS = {"green": "#2e7d46", "blue": "#1c5d99", "purple": "#6b3fa0",
+                 "orange": "#b7790a", "red": "#c2362b", "grey": "#5a646a"}
 
 CHECK_COLUMNS = "id, started_at, finished_at, status, online, total, knx, offline_devices, error"
 
@@ -62,6 +64,9 @@ class Store:
         self._db.row_factory = sqlite3.Row
         self._db.execute("PRAGMA foreign_keys=ON")
         self._db.executescript(SCHEMA)
+        with self._db:
+            for name, hex_color in LEGACY_COLORS.items():
+                self._db.execute("UPDATE tags SET color = ? WHERE color = ?", (hex_color, name))
 
     def close(self) -> None:
         self._db.close()

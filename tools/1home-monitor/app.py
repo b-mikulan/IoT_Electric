@@ -7,6 +7,7 @@ import asyncio
 import contextlib
 import logging
 import os
+import re
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -20,7 +21,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from checker import Checker
-from store import TAG_COLORS, Store
+from store import Store
 
 STATIC = Path(__file__).with_name("static")
 KEY_HINT = ('MONITOR_SECRET_KEY nije postavljen. Generiraj ga s:\n'
@@ -81,9 +82,10 @@ def _tag_name(value) -> str:
 
 
 def _color(value) -> str:
-    if value not in TAG_COLORS:
-        raise BadRequest("Nepoznata boja taga.")
-    return value
+    # strict #rrggbb: the page puts it straight into a style attribute
+    if not isinstance(value, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+        raise BadRequest("Boja taga mora biti u obliku #rrggbb.")
+    return value.lower()
 
 
 DUPLICATE_TAG = "Tag s tim nazivom već postoji."

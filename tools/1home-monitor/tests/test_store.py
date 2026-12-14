@@ -154,3 +154,19 @@ class TagStoreTest(unittest.TestCase):
         self.store.delete_connection(self.cid)
         n = self.store._db.execute("SELECT COUNT(*) FROM connection_tags").fetchone()[0]
         self.assertEqual(n, 0)
+
+
+class LegacyColorTest(unittest.TestCase):
+    def test_old_color_names_become_hex(self):
+        fd, path = tempfile.mkstemp(suffix=".sqlite")
+        os.close(fd)
+        key = Fernet.generate_key().decode()
+        try:
+            s = Store(path, key)
+            s._write("INSERT INTO tags (name, color) VALUES ('stari', 'purple')")
+            s.close()
+            s = Store(path, key)
+            self.assertEqual(s.list_tags()[0]["color"], "#6b3fa0")
+            s.close()
+        finally:
+            os.remove(path)

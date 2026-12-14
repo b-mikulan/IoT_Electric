@@ -57,9 +57,9 @@ stranici se može:
   filtrirati po njima.
 
 **Tagovi.** Gumb „Tagovi” u retku stana otvara popis spremljenih tagova s
-kvačicama i polje za novi tag (naziv 1–30 znakova, jedna od 6 boja). Novi tag
+kvačicama i polje za novi tag (naziv 1–30 znakova, bilo koja boja). Novi tag
 se spremi i dalje se samo odabire. Gumb „Tagovi” u zaglavlju služi za
-preimenovanje, promjenu boje i brisanje (briše se sa svih stanova). Klik na tag
+dodavanje, preimenovanje, promjenu boje i brisanje (briše se sa svih stanova). Klik na tag
 u traci filtera prikazuje stanove koji ga imaju (✓), drugi klik one koji ga
 nemaju (✗), treći ga isključuje; više tagova mora vrijediti istovremeno.
 Filter se ne pamti nakon osvježavanja stranice.

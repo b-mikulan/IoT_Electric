@@ -112,30 +112,32 @@ class AppTest(unittest.TestCase):
         self.assertEqual(self.client.get("/api/status", headers=evil).status_code, 200)
         self.assertEqual(self.client.post("/api/check", headers={"Origin": "http://testserver"}).status_code, 202)
 
-    def tag(self, name="naš router", color="green"):
+    def tag(self, name="naš router", color="#2e7d46"):
         r = self.client.post("/api/tags", json={"name": name, "color": color})
         self.assertEqual(r.status_code, 201, r.text)
         return r.json()["id"]
 
     def test_tags_api_crud(self):
         tid = self.tag()
-        self.assertEqual(self.client.get("/api/tags").json(), [{"id": tid, "name": "naš router", "color": "green"}])
-        self.assertEqual(self.client.patch(f"/api/tags/{tid}", json={"name": " router ", "color": "red"}).status_code, 204)
-        self.assertEqual(self.client.get("/api/tags").json()[0], {"id": tid, "name": "router", "color": "red"})
+        self.assertEqual(self.client.get("/api/tags").json(), [{"id": tid, "name": "naš router", "color": "#2e7d46"}])
+        self.assertEqual(self.client.patch(f"/api/tags/{tid}", json={"name": " router ", "color": "#C2362B"}).status_code, 204)
+        self.assertEqual(self.client.get("/api/tags").json()[0], {"id": tid, "name": "router", "color": "#c2362b"})  # stored lowercase
         self.assertEqual(self.client.delete(f"/api/tags/{tid}").status_code, 204)
         self.assertEqual(self.client.delete(f"/api/tags/{tid}").status_code, 404)
-        self.assertEqual(self.client.patch(f"/api/tags/{tid}", json={"color": "red"}).status_code, 404)
+        self.assertEqual(self.client.patch(f"/api/tags/{tid}", json={"color": "#c2362b"}).status_code, 404)
 
     def test_tag_validation(self):
-        for body in ({"name": "", "color": "green"}, {"name": "x" * 31, "color": "green"},
-                     {"name": "ok", "color": "pink"}, {"name": 5, "color": "green"}, {"color": "green"}):
+        ok = "#2e7d46"
+        for body in ({"name": "", "color": ok}, {"name": "x" * 31, "color": ok}, {"name": 5, "color": ok}, {"color": ok},
+                     {"name": "ok", "color": "green"}, {"name": "ok", "color": "#12345"},
+                     {"name": "ok", "color": "#12345g"}, {"name": "ok", "color": "red;x"}, {"name": "ok"}):
             self.assertEqual(self.client.post("/api/tags", json=body).status_code, 400, body)
         tid = self.tag()
-        self.assertEqual(self.client.patch(f"/api/tags/{tid}", json={"color": "pink"}).status_code, 400)
+        self.assertEqual(self.client.patch(f"/api/tags/{tid}", json={"color": "url(x)"}).status_code, 400)
 
     def test_tag_duplicate_name_casefold(self):
         self.tag("Čvor")
-        r = self.client.post("/api/tags", json={"name": "čVOR", "color": "blue"})
+        r = self.client.post("/api/tags", json={"name": "čVOR", "color": "#1c5d99"})
         self.assertEqual(r.status_code, 400)
         self.assertEqual(r.json()["error"], "Tag s tim nazivom već postoji.")
 
