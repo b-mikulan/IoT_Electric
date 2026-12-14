@@ -94,7 +94,9 @@ class Store:
         if url is not None or token is not None:
             secret = self._encrypt(url if url is not None else current["url"],
                                    token if token is not None else current["token"])
-            self._write("UPDATE connections SET secret = ?, updated_at = ? WHERE id = ?", (secret, _now(), id))
+            with self._lock, self._db:  # history of the old server must not show as this one's
+                self._db.execute("UPDATE connections SET secret = ?, updated_at = ? WHERE id = ?", (secret, _now(), id))
+                self._db.execute("DELETE FROM checks WHERE connection_id = ?", (id,))
         if name is not None:
             self._write("UPDATE connections SET name = ?, updated_at = ? WHERE id = ?", (name, _now(), id))
         return True
@@ -140,9 +142,9 @@ class Store:
             })
         return out
 
-    def record_check(self, connection_id: int, result: dict, version: bytes | None = None) -> None:
+    def record_check(self, connection_id: int, result: dict, version: bytes | None = None) -> bool:
         # INSERT ... SELECT so a connection deleted mid-check, or whose URL/key changed (version), records nothing
-        self._write(
+        return self._write(
             """INSERT INTO checks (connection_id, started_at, finished_at, status, online, total,
                                    knx, offline_devices, error, overview)
                SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM connections WHERE id = ? AND (? IS NULL OR secret = ?)""",
@@ -151,7 +153,7 @@ class Store:
              json.dumps(result.get("offline_devices") or []), result.get("error"),
              json.dumps(result["overview"]) if result.get("overview") is not None else None,
              connection_id, version, version),
-        )
+        ).rowcount > 0
 
     def checks(self, connection_id: int, limit: int = 100) -> list[dict]:
         rows = self._db.execute(

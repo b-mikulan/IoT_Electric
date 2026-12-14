@@ -129,10 +129,27 @@ class CheckerTest(unittest.TestCase):
         cid = self.add("a")
 
         async def probe(server):
-            self.store.update_connection(cid, url="https://new.example/mcp", token="new")
-            return summary(1, 1), {}, None
+            if server["token"] != "new":
+                self.store.update_connection(cid, url="https://new.example/mcp", token="new")
+                return summary(1, 1), {}, None
+            return summary(2, 2), {}, None
         asyncio.run(checker.Checker(self.store, probe=probe).run([cid]))
-        self.assertEqual(self.store.checks(cid), [])
+        self.assertEqual([c["total"] for c in self.store.checks(cid)], [2])  # only the new server's result
+
+    def test_url_changed_mid_check_rechecks_new_server(self):
+        cid = self.add("a")
+        seen = []
+
+        async def probe(server):
+            seen.append(server["url"])
+            if len(seen) == 1:
+                self.store.update_connection(cid, url="https://new.example/mcp")
+                return summary(1, 1), {"old": True}, None
+            return None, None, "ConnectError: down"
+        asyncio.run(checker.Checker(self.store, probe=probe).run([cid]))
+        self.assertEqual(seen[-1], "https://new.example/mcp")
+        self.assertEqual([c["status"] for c in self.store.checks(cid)], ["offline"])
+        self.assertIsNone(self.store.last_overview(cid))
 
     def test_result_kept_when_only_name_changed_mid_check(self):
         cid = self.add("a")

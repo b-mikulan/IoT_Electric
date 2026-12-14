@@ -73,7 +73,8 @@ API. U bazi su šifrirani, a iz poruka grešaka se maskiraju (`***`). Kod
 promjene URL-a treba upisati i ključ, da se spremljeni ključ ne može poslati
 na drugi server. Servis
 poziva samo `system_overview` i nikad ne šalje naredbe uređajima. Povijest se
-čuva 30 dana.
+čuva 30 dana. Promjena URL-a ili ključa briše povijest tog stana (pripadala je
+starom serveru) i odmah pokreće novu provjeru, i kad je stara još u tijeku.
 
 ### Ključ za šifriranje
 

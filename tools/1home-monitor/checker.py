@@ -34,41 +34,46 @@ class Checker:
 
     async def _check_one(self, cid: int) -> None:
         async with self._sem:
-            started = _now().isoformat()
-            try:
-                found = self.store.get_secret_versioned(cid)
-            except InvalidToken:
-                self.store.record_check(cid, {"started_at": started, "finished_at": _now().isoformat(),
-                                              "status": "offline", "error": KEY_ERROR})
-                return
-            if found is None:  # deleted meanwhile
-                return
-            secret, version = found
-            try:
-                summary, overview, err = await self.probe({"url": secret["url"], "token": secret["token"]})
-            except Exception as e:  # probe already catches network errors; this is a bug guard
-                summary, overview, err = None, None, f"{type(e).__name__}: {e}"
-            hide = secrets_for(secret["url"], secret["token"])
-            # A 1Home server with no devices answers byIntegration=null, which fails its own output schema.
-            if err and "byIntegration" in err and '"null"' in err:
-                summary, overview, err = {"online": 0, "total": 0, "offline_count": 0,
-                                          "knx": [], "offline_devices": []}, None, None
-                result_status = "empty"
-            elif err:
-                result_status = "offline"
-            else:
-                result_status = "ok" if summary["offline_count"] == 0 else "degraded"
-            self.store.record_check(cid, {
-                "started_at": started,
-                "finished_at": _now().isoformat(),
-                "status": result_status,
-                "online": summary["online"] if summary else None,
-                "total": summary["total"] if summary else None,
-                "knx": mask_json(summary["knx"], hide) if summary else [],
-                "offline_devices": mask_json(summary["offline_devices"], hide) if summary else [],
-                "error": mask_text(err, hide) if err else None,
-                "overview": mask_json(overview, hide) if overview is not None else None,
-            }, version=version)
+            while not await self._probe_and_record(cid):
+                pass  # URL/key changed mid-check: the result was dropped, check the new server
+
+    async def _probe_and_record(self, cid: int) -> bool:
+        """True when done: a result was recorded or the connection is gone."""
+        started = _now().isoformat()
+        try:
+            found = self.store.get_secret_versioned(cid)
+        except InvalidToken:
+            self.store.record_check(cid, {"started_at": started, "finished_at": _now().isoformat(),
+                                          "status": "offline", "error": KEY_ERROR})
+            return True
+        if found is None:  # deleted meanwhile
+            return True
+        secret, version = found
+        try:
+            summary, overview, err = await self.probe({"url": secret["url"], "token": secret["token"]})
+        except Exception as e:  # probe already catches network errors; this is a bug guard
+            summary, overview, err = None, None, f"{type(e).__name__}: {e}"
+        hide = secrets_for(secret["url"], secret["token"])
+        # A 1Home server with no devices answers byIntegration=null, which fails its own output schema.
+        if err and "byIntegration" in err and '"null"' in err:
+            summary, overview, err = {"online": 0, "total": 0, "offline_count": 0,
+                                      "knx": [], "offline_devices": []}, None, None
+            result_status = "empty"
+        elif err:
+            result_status = "offline"
+        else:
+            result_status = "ok" if summary["offline_count"] == 0 else "degraded"
+        return self.store.record_check(cid, {
+            "started_at": started,
+            "finished_at": _now().isoformat(),
+            "status": result_status,
+            "online": summary["online"] if summary else None,
+            "total": summary["total"] if summary else None,
+            "knx": mask_json(summary["knx"], hide) if summary else [],
+            "offline_devices": mask_json(summary["offline_devices"], hide) if summary else [],
+            "error": mask_text(err, hide) if err else None,
+            "overview": mask_json(overview, hide) if overview is not None else None,
+        }, version=version)
 
     @property
     def running(self) -> set[int]:

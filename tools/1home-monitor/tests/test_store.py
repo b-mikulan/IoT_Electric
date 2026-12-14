@@ -47,6 +47,14 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(self.store.list_connections()[0]["name"], "X")
         self.assertFalse(self.store.update_connection(999, name="Y"))
 
+    def test_url_change_clears_old_server_history(self):
+        self.store.record_check(self.id, result())
+        self.store.update_connection(self.id, name="X")
+        self.assertEqual(len(self.store.checks(self.id)), 1)  # a rename keeps history
+        self.store.update_connection(self.id, url="https://other.example/mcp")
+        self.assertEqual(self.store.checks(self.id), [])
+        self.assertIsNone(self.store.list_connections()[0]["last"])
+
     def test_delete_cascades(self):
         self.store.record_check(self.id, result())
         self.assertTrue(self.store.delete_connection(self.id))
