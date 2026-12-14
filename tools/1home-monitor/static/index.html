@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>1Home Monitor</title>
+  <script src="/static/theme.js"></script>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
@@ -14,6 +15,11 @@
       <button type="button" class="btn primary" id="check-all">Provjeri sve</button>
       <button type="button" class="btn" id="manage-tags">Tagovi</button>
       <button type="button" class="btn" id="add">+ Dodaj</button>
+    </div>
+    <div class="theme" role="group" aria-label="Tema">
+      <button type="button" class="btn sm" data-theme-choice="light">Svijetla</button>
+      <button type="button" class="btn sm" data-theme-choice="dark">Tamna</button>
+      <button type="button" class="btn sm" data-theme-choice="system">Sustav</button>
     </div>
   </header>
   <div class="filters" id="filters" role="group" aria-label="Filter po tagovima" hidden>

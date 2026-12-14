@@ -53,6 +53,7 @@ stranici se može:
 - dodati, preimenovati i obrisati konekciju,
 - zamijeniti URL ili ključ konekcije,
 - otvoriti povijest i probleme pojedine konekcije.
+- prebaciti stranicu u svijetlu ili tamnu temu ili pratiti sustav (izbor se pamti u pregledniku),
 - označiti stan obojenim tagovima (npr. „naš router”, „program ažuriran”) i
   filtrirati po njima.
 

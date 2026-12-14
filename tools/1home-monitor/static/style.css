@@ -22,8 +22,61 @@
   --backdrop: rgba(20, 26, 30, .55);
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-6: 24px;
   --r-md: 8px;
+  color-scheme: light;
   --control-h: 40px;
   --control-h-sm: 34px;
+}
+
+/* dark values from docs/ui-style-guide.md; both blocks must stay identical */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #151A1D;
+  --surface: #1E2428;
+  --surface-sunken: #191F22;
+  --ink: #E4E9EB;
+  --ink-2: #C6CED2;
+  --muted: #9DA8AE;
+  --line-soft: #2C3438;
+  --line: #3A4449;
+  --line-strong: #77838A;
+  --action: #78B0E6;
+  --action-strong: #A3C9EF;
+  --action-tint: #1C3045;
+  --on-action: #0B1724;
+  --focus-ring: rgba(141, 190, 238, .3);
+  --ok: #4FAF68;
+  --warn: #D6A13A;
+  --warn-ink: #EBC06A;
+  --alarm: #E8695E;
+  --alarm-ink: #F59A90;
+  --idle: #7F8A90;
+  --backdrop: rgba(0, 0, 0, .65);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --canvas: #151A1D;
+    --surface: #1E2428;
+    --surface-sunken: #191F22;
+    --ink: #E4E9EB;
+    --ink-2: #C6CED2;
+    --muted: #9DA8AE;
+    --line-soft: #2C3438;
+    --line: #3A4449;
+    --line-strong: #77838A;
+    --action: #78B0E6;
+    --action-strong: #A3C9EF;
+    --action-tint: #1C3045;
+    --on-action: #0B1724;
+    --focus-ring: rgba(141, 190, 238, .3);
+    --ok: #4FAF68;
+    --warn: #D6A13A;
+    --warn-ink: #EBC06A;
+    --alarm: #E8695E;
+    --alarm-ink: #F59A90;
+    --idle: #7F8A90;
+    --backdrop: rgba(0, 0, 0, .65);
+  }
 }
 
 * { box-sizing: border-box; }
@@ -109,10 +162,12 @@ input[type=color] { width: 56px; padding: 2px; cursor: pointer; background: var(
 .btn.sm { height: var(--control-h-sm); padding: 0 var(--sp-3); }
 .btn:disabled { opacity: .55; cursor: default; }
 
-dialog { border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--sp-6); width: min(440px, 92vw); color: var(--ink); }
+dialog { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--sp-6); width: min(440px, 92vw); color: var(--ink); }
 dialog::backdrop { background: var(--backdrop); }
 label { display: grid; gap: var(--sp-1); margin-bottom: var(--sp-3); color: var(--ink-2); font-size: 14px; }
-input { height: var(--control-h); padding: 0 var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--r-md); font: inherit; color: var(--ink); }
+input { height: var(--control-h); padding: 0 var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--r-md); font: inherit; color: var(--ink); background: var(--surface); }
+.theme { display: flex; gap: var(--sp-1); }
+.theme .btn[aria-pressed="true"] { background: var(--action); border-color: var(--action); color: var(--on-action); }
 .hint { color: var(--muted); font-size: 13px; margin: 0 0 var(--sp-3); }
 .error { color: var(--alarm-ink); margin: 0 0 var(--sp-3); }
 .error:empty { display: none; }
