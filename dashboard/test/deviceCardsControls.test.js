@@ -1778,6 +1778,7 @@ test("the device page follows a card view chosen in another browser tab", (t) =>
   otherTab("iotElectric.dashboard.cardView", "tiles");
   otherTab(null, null);
   assert.equal(hasClass(container, "dc-view-tiles"), false, "cleared storage returns to the default view");
+  assert.equal(data.has("iotElectric.dashboard.cardView"), false, "following another tab does not write the choice back");
 
   view.destroy();
   assert.deepEqual(windowListeners.storage, [], "a destroyed view stops listening");

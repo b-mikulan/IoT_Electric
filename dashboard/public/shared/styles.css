@@ -2045,6 +2045,8 @@ h1 {
 /* The header stays at the top, so the menu is always one tap away; theme.js measures it, and jumps to a floor or section land below it. */
 :root[data-app="mobile"] { scroll-padding-top: var(--app-header-h, 0px); }
 :root[data-app="mobile"] .app-header { position: sticky; top: 0; z-index: 20; padding-top: env(safe-area-inset-top, 0px); }
+/* "Uredi raspored" is in the sticky header, so its tools stick just below it, in view however far the page is scrolled. */
+:root[data-app="mobile"] .edit-bar { position: sticky; top: var(--app-header-h, 0px); z-index: 19; }
 /* The status bar's light icons stay on anthracite, also while the page or the drawer scrolls beneath it. */
 :root[data-app="mobile"] body::before { content: ""; position: fixed; inset: 0 0 auto; z-index: 35; height: env(safe-area-inset-top, 0px); background: var(--anthracite); pointer-events: none; }
 /* The first column never narrows below the menu button, so a long status wraps instead of covering them. */
@@ -2064,7 +2066,9 @@ h1 {
 :root[data-app="mobile"] .demo-badge-more { display: none; }
 /* Uređaji shows the last check in the title's place; other pages a smaller title. The description is for the web. */
 :root[data-app="mobile"] .page-header-copy h1 { flex: 1 1 0; min-width: 0; margin: 0; overflow: hidden; font-size: var(--fs-lg); text-overflow: ellipsis; white-space: nowrap; }
-:root[data-app="mobile"] #page-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Technical view: its title has the line; the last check would cut both short, and the status still shows the connection. */
+:root[data-app="mobile"] body:not(.dashboard-page) .page-header-copy .last-sync { display: none; }
+:root[data-app="mobile"] .dashboard-page #page-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 :root[data-app="mobile"] .page-header .page-header-description:not(.last-sync) { display: none; }
 
 .app-back { display: none; }

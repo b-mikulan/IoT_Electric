@@ -1648,18 +1648,19 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
     }, { rootMargin: "0px 0px 500px 0px" }) : null;
     scrollObserver?.observe(loadMore);
 
-    function setView(view) {
+    function setView(view, save = true) {
       const next = view === "tiles";
       if (destroyed || next === tileView) return;
       closeSheet({ immediate: true });
       tileView = next;
-      writeCardView(tileView ? "tiles" : "cards");
+      if (save) writeCardView(tileView ? "tiles" : "cards");
       container.classList.toggle("dc-view-tiles", tileView);
     }
     // Moje postavke (shared/mySettings.js) announces a new choice of cards or tiles.
     function cardViewChange(event) { setView(event.detail?.view); }
     // Another tab chose (or storage was cleared): read it back, so an unknown value falls back to the default.
-    function cardViewStorage(event) { if (event.key === CARD_VIEW_KEY || event.key === null) setView(readCardView()); }
+    // Only follow it: writing it back would recreate a setting the other tab just cleared.
+    function cardViewStorage(event) { if (event.key === CARD_VIEW_KEY || event.key === null) setView(readCardView(), false); }
 
     // The sheet slides in and out. Without matchMedia (tests) or with reduced
     // motion it opens and closes at once.
@@ -3110,6 +3111,10 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
   function savedView() {
     try { return localStorage.getItem('iotElectric.dashboard.cardView') === 'tiles' ? 'tiles' : 'cards'; } catch { return 'cards'; }
   }
+  // Another open guide changed the view: the cards follow it (deviceCards.js), so the buttons do too.
+  window.addEventListener('storage', (event) => {
+    if (event.key === 'iotElectric.dashboard.cardView' || event.key === null) markView(savedView());
+  });
   function renderTrend() {
     const week = $('demo-period').value === 'week';
     const values = week ? [21.8, 22.3, 23.1, 22.7, 22.2, 21.9, 22.4] : [21.8, 21.6, 21.9, 22.4, 23.1, 23.5, 22.8, 22.4];

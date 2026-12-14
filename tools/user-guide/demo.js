@@ -169,6 +169,10 @@
   function savedView() {
     try { return localStorage.getItem('iotElectric.dashboard.cardView') === 'tiles' ? 'tiles' : 'cards'; } catch { return 'cards'; }
   }
+  // Another open guide changed the view: the cards follow it (deviceCards.js), so the buttons do too.
+  window.addEventListener('storage', (event) => {
+    if (event.key === 'iotElectric.dashboard.cardView' || event.key === null) markView(savedView());
+  });
   function renderTrend() {
     const week = $('demo-period').value === 'week';
     const values = week ? [21.8, 22.3, 23.1, 22.7, 22.2, 21.9, 22.4] : [21.8, 21.6, 21.9, 22.4, 23.1, 23.5, 22.8, 22.4];

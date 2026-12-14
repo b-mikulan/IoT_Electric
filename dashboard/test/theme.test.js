@@ -196,7 +196,14 @@ test("every page in the mobile app has the one-line header, and the status bar k
   // The shared stylesheet, so Trendovi, Prijenos and the admin page get it too, not only Uređaji.
   const css = fs.readFileSync(path.join(publicDirectory, "shared/styles.css"), "utf8");
   assert.match(ruleFor(css, ':root[data-app="mobile"]', ".page-header-copy") || "", /flex-direction:\s*row|display:\s*flex/);
-  assert.match(ruleFor(css, ':root[data-app="mobile"]', "#page-title") || "", /clip|position:\s*absolute/);
+  // Only Uređaji puts the last check in the title's place; the technical page keeps its title.
+  assert.match(ruleFor(css, ':root[data-app="mobile"]', ".dashboard-page #page-title") || "", /clip|position:\s*absolute/);
+  assert.equal([...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) => m[1].includes("#page-title") && !m[1].includes(".dashboard-page")).length, 0, "no page title is hidden outside Uređaji");
+  assert.match(ruleFor(css, ':root[data-app="mobile"]', "body:not(.dashboard-page)", ".last-sync") || "", /display:\s*none/, "the technical title is not cut short by the last check");
+  // "Uredi raspored" sits in the sticky header, so its tools stay just below it however far the page is scrolled.
+  const editBar = ruleFor(css, ':root[data-app="mobile"]', ".edit-bar") || "";
+  assert.match(editBar, /position:\s*sticky/);
+  assert.match(editBar, /top:\s*var\(--app-header-h/);
   assert.match(ruleFor(css, ':root[data-app="mobile"]', ".page-header-description") || "", /display:\s*none/);
   assert.match(ruleFor(css, ':root[data-app="mobile"]', ".page-header-actions:not(:has(") || "", /display:\s*none/, "a header with no visible action keeps no empty second line");
   const band = ruleFor(css, ':root[data-app="mobile"]', "body::before") || "";

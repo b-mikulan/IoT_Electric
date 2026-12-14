@@ -352,18 +352,19 @@
     }, { rootMargin: "0px 0px 500px 0px" }) : null;
     scrollObserver?.observe(loadMore);
 
-    function setView(view) {
+    function setView(view, save = true) {
       const next = view === "tiles";
       if (destroyed || next === tileView) return;
       closeSheet({ immediate: true });
       tileView = next;
-      writeCardView(tileView ? "tiles" : "cards");
+      if (save) writeCardView(tileView ? "tiles" : "cards");
       container.classList.toggle("dc-view-tiles", tileView);
     }
     // Moje postavke (shared/mySettings.js) announces a new choice of cards or tiles.
     function cardViewChange(event) { setView(event.detail?.view); }
     // Another tab chose (or storage was cleared): read it back, so an unknown value falls back to the default.
-    function cardViewStorage(event) { if (event.key === CARD_VIEW_KEY || event.key === null) setView(readCardView()); }
+    // Only follow it: writing it back would recreate a setting the other tab just cleared.
+    function cardViewStorage(event) { if (event.key === CARD_VIEW_KEY || event.key === null) setView(readCardView(), false); }
 
     // The sheet slides in and out. Without matchMedia (tests) or with reduced
     // motion it opens and closes at once.
