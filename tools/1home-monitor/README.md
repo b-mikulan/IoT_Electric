@@ -53,6 +53,16 @@ stranici se može:
 - dodati, preimenovati i obrisati konekciju,
 - zamijeniti URL ili ključ konekcije,
 - otvoriti povijest i probleme pojedine konekcije.
+- označiti stan obojenim tagovima (npr. „naš router”, „program ažuriran”) i
+  filtrirati po njima.
+
+**Tagovi.** Gumb „Tagovi” u retku stana otvara popis spremljenih tagova s
+kvačicama i polje za novi tag (naziv 1–30 znakova, jedna od 6 boja). Novi tag
+se spremi i dalje se samo odabire. Gumb „Tagovi” u zaglavlju služi za
+preimenovanje, promjenu boje i brisanje (briše se sa svih stanova). Klik na tag
+u traci filtera prikazuje stanove koji ga imaju (✓), drugi klik one koji ga
+nemaju (✗), treći ga isključuje; više tagova mora vrijediti istovremeno.
+Filter se ne pamti nakon osvježavanja stranice.
 
 Stan u kojem još nema uređaja prikazuje se kao **BEZ UREĐAJA** (sivo), a ne
 OFFLINE: 1Home server tada vrati grešku `byIntegration ... "null"`.

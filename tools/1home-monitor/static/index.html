@@ -12,9 +12,16 @@
     <p class="meta" id="meta">Učitavanje…</p>
     <div class="actions">
       <button type="button" class="btn primary" id="check-all">Provjeri sve</button>
+      <button type="button" class="btn" id="manage-tags">Tagovi</button>
       <button type="button" class="btn" id="add">+ Dodaj</button>
     </div>
   </header>
+  <div class="filters" id="filters" role="group" aria-label="Filter po tagovima" hidden>
+    <span class="filters-label">Filter:</span>
+    <span class="filter-chips" id="filter-chips"></span>
+    <button type="button" class="btn sm" id="filter-clear" hidden>Očisti</button>
+    <span class="filters-count" id="filter-count" aria-live="polite"></span>
+  </div>
 
   <main>
     <p class="empty" id="empty" hidden>Još nema konekcija. Dodaj prvu gumbom „+ Dodaj”.</p>
@@ -42,18 +49,47 @@
     </form>
   </dialog>
 
+  <dialog id="tags-dialog" aria-labelledby="tags-title">
+    <h2 id="tags-title">Tagovi</h2>
+    <ul class="tag-options" id="tag-options"></ul>
+    <form id="new-tag-form" class="new-tag">
+      <label>Novi tag
+        <input name="name" maxlength="30" required autocomplete="off">
+      </label>
+      <label>Boja
+        <select name="color"></select>
+      </label>
+      <button type="submit" class="btn">Dodaj</button>
+    </form>
+    <p class="error" id="tags-error" role="alert"></p>
+    <div class="actions">
+      <button type="button" class="btn primary" id="tags-done">Gotovo</button>
+    </div>
+  </dialog>
+
+  <dialog id="manage-dialog" aria-labelledby="manage-title">
+    <h2 id="manage-title">Spremljeni tagovi</h2>
+    <p class="hint" id="manage-empty">Još nema tagova. Dodaj ih na stanu gumbom „Tagovi”.</p>
+    <ul class="manage-list" id="manage-list"></ul>
+    <p class="error" id="manage-error" role="alert"></p>
+    <div class="actions">
+      <button type="button" class="btn primary" id="manage-done">Zatvori</button>
+    </div>
+  </dialog>
+
   <template id="row">
     <li class="row">
       <div class="line">
         <button type="button" class="summary" aria-expanded="false">
           <span class="dot" aria-hidden="true"></span>
-          <span class="name"></span>
+          <span class="name-cell"><span class="name"></span><span class="tags"></span></span>
           <span class="state"></span>
           <span class="devices"></span>
           <span class="knx"></span>
           <span class="time"></span>
           <span class="history" aria-hidden="true"></span>
         </button>
+        <button type="button" class="btn sm tags-btn">Tagovi</button>
         <button type="button" class="btn sm check">Provjeri</button>
         <button type="button" class="btn sm edit">Uredi</button>
         <button type="button" class="btn sm danger delete">Obriši</button>

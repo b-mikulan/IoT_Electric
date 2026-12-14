@@ -1,7 +1,13 @@
 // 1Home Monitor page. All data goes in with textContent; the API never returns URLs or keys.
 const $ = (sel, root = document) => root.querySelector(sel);
 const STATE_TEXT = { ok: "ONLINE", degraded: "DEGRADED", offline: "OFFLINE", empty: "BEZ UREĐAJA" };
+const COLORS = [["green", "zelena"], ["blue", "plava"], ["purple", "ljubičasta"],
+  ["orange", "narančasta"], ["red", "crvena"], ["grey", "siva"]];
 const open = new Set();
+const filters = new Map();  // tag id -> "has" | "not"; not remembered across reloads
+let items = [];
+let tags = [];
+let tagging = null;  // connection id whose tags dialog is open
 let editing = null;
 let timer = null;
 
@@ -58,11 +64,26 @@ async function renderDetails(c, box) {
   box.replaceChildren(...parts);
 }
 
+function tagChip(t, tag = "span") {
+  return el(tag, t.name, `tag c-${t.color}`);
+}
+
+function colorSelect(select, value) {
+  select.replaceChildren(...COLORS.map(([key, label]) => {
+    const o = el("option", label);
+    o.value = key;
+    return o;
+  }));
+  select.value = value;
+}
+
 function renderRow(c) {
   const li = $("#row").content.firstElementChild.cloneNode(true);
   const last = c.last;
   li.classList.add(last ? last.status : "none");
   $(".name", li).textContent = c.name;
+  const byId = new Map(tags.map((t) => [t.id, t]));
+  $(".tags", li).append(...c.tags.filter((id) => byId.has(id)).map((id) => tagChip(byId.get(id))));
   $(".state", li).textContent = c.running ? "PROVJERA…" : last ? STATE_TEXT[last.status] : "NIJE PROVJERENO";
   $(".devices", li).textContent = last && last.total != null ? `${last.online}/${last.total} uređaja` : "";
   $(".knx", li).textContent = last && last.knx.length ? `KNX ${last.knx.join(", ")}` : "";
@@ -74,7 +95,12 @@ function renderRow(c) {
 
   const summary = $(".summary", li);
   const details = $(".details", li);
-  summary.setAttribute("aria-label", `${c.name}, ${$(".state", li).textContent}, prikaži detalje`);
+  const tagNames = c.tags.filter((id) => byId.has(id)).map((id) => byId.get(id).name);
+  summary.setAttribute("aria-label", `${c.name}, ${$(".state", li).textContent}`
+    + (tagNames.length ? `, tagovi: ${tagNames.join(", ")}` : "") + ", prikaži detalje");
+  const tagsBtn = $(".tags-btn", li);
+  tagsBtn.setAttribute("aria-label", `Tagovi za ${c.name}`);
+  tagsBtn.addEventListener("click", () => openTags(c.id));
   const show = (on) => {
     details.hidden = !on;
     summary.setAttribute("aria-expanded", String(on));
@@ -99,13 +125,51 @@ function renderRow(c) {
   return li;
 }
 
+function matches(c) {
+  return [...filters].every(([id, mode]) => c.tags.includes(id) === (mode === "has"));
+}
+
+function renderFilters() {
+  const known = new Set(tags.map((t) => t.id));
+  for (const id of filters.keys()) if (!known.has(id)) filters.delete(id);
+  $("#filters").hidden = tags.length === 0;
+  $("#filter-chips").replaceChildren(...tags.map((t) => {
+    const mode = filters.get(t.id);
+    const b = tagChip(t, "button");
+    b.type = "button";
+    b.classList.add("filter-chip");
+    if (mode) b.classList.add(mode);
+    b.textContent = mode === "has" ? `✓ ${t.name}` : mode === "not" ? `✗ nema: ${t.name}` : t.name;
+    b.setAttribute("aria-pressed", String(Boolean(mode)));
+    b.setAttribute("aria-label", `Filter ${t.name}: ${mode === "has" ? "ima" : mode === "not" ? "nema" : "isključen"}`);
+    b.title = "Klik: ima → nema → bez filtera";
+    b.addEventListener("click", () => {
+      const next = { undefined: "has", has: "not", not: undefined }[mode];
+      next ? filters.set(t.id, next) : filters.delete(t.id);
+      renderList();
+    });
+    return b;
+  }));
+  $("#filter-clear").hidden = filters.size === 0;
+}
+
+function renderList() {
+  renderFilters();
+  const shown = items.filter(matches);
+  $("#list").replaceChildren(...shown.map(renderRow));
+  $("#empty").hidden = shown.length > 0;
+  $("#empty").textContent = items.length ? "Nijedan stan ne odgovara filteru."
+    : "Još nema konekcija. Dodaj prvu gumbom „+ Dodaj”.";
+  $("#filter-count").textContent = filters.size ? `Prikazano ${shown.length} od ${items.length}` : "";
+}
+
 async function refresh() {
   clearTimeout(timer);
   let busy = false;
   try {
-    const [items, status] = await Promise.all([api("/api/connections"), api("/api/status")]);
-    $("#list").replaceChildren(...items.map(renderRow));
-    $("#empty").hidden = items.length > 0;
+    let status;
+    [items, tags, status] = await Promise.all([api("/api/connections"), api("/api/tags"), api("/api/status")]);
+    renderList();
     busy = status.running.length > 0;
     $("#check-all").disabled = busy;
     const next = status.next_full ? ` · sljedeća ${fmtTime(status.next_full)}` : "";
@@ -156,5 +220,116 @@ $("#form").addEventListener("submit", async (event) => {
 $("#cancel").addEventListener("click", () => { $("#form").reset(); $("#dialog").close(); });
 $("#add").addEventListener("click", () => openDialog(null));
 $("#check-all").addEventListener("click", () => run(() => api("/api/check", { method: "POST" })));
+
+
+function renderTagOptions() {
+  const c = items.find((x) => x.id === tagging);
+  if (!c) { $("#tags-dialog").close(); return; }
+  $("#tags-title").textContent = `Tagovi: ${c.name}`;
+  $("#tag-options").replaceChildren(...tags.map((t) => {
+    const li = el("li");
+    const label = el("label", null, "check");
+    const box = el("input");
+    box.type = "checkbox";
+    box.checked = c.tags.includes(t.id);
+    box.addEventListener("change", () => setTag(c.id, t.id, box.checked));
+    label.append(box, tagChip(t));
+    li.append(label);
+    return li;
+  }));
+  if (!tags.length) $("#tag-options").append(el("li", "Još nema spremljenih tagova.", "hint"));
+}
+
+async function setTag(cid, tid, on) {
+  $("#tags-error").textContent = "";
+  try {
+    await api(`/api/connections/${cid}/tags/${tid}`, { method: on ? "PUT" : "DELETE" });
+  } catch (e) {
+    $("#tags-error").textContent = e.message;
+  }
+  await refresh();
+  renderTagOptions();
+}
+
+function openTags(cid) {
+  if ($("#tags-dialog").open) return;
+  tagging = cid;
+  const form = $("#new-tag-form");
+  form.reset();
+  const used = new Set(tags.map((t) => t.color));
+  colorSelect(form.color, (COLORS.find(([k]) => !used.has(k)) || COLORS[tags.length % COLORS.length])[0]);
+  $("#tags-error").textContent = "";
+  renderTagOptions();
+  $("#tags-dialog").showModal();
+}
+
+$("#new-tag-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  $("#tags-error").textContent = "";
+  try {
+    const t = await api("/api/tags", { method: "POST", body: JSON.stringify({ name: form.name.value, color: form.color.value }) });
+    await api(`/api/connections/${tagging}/tags/${t.id}`, { method: "PUT" });
+    form.name.value = "";
+  } catch (e) {
+    $("#tags-error").textContent = e.message;
+  }
+  await refresh();
+  renderTagOptions();
+  const used = new Set(tags.map((t) => t.color));
+  form.color.value = (COLORS.find(([k]) => !used.has(k)) || COLORS[tags.length % COLORS.length])[0];
+});
+$("#tags-done").addEventListener("click", () => $("#tags-dialog").close());
+$("#tags-dialog").addEventListener("close", () => { tagging = null; });
+
+function renderManage() {
+  $("#manage-empty").hidden = tags.length > 0;
+  $("#manage-list").replaceChildren(...tags.map((t) => {
+    const li = el("li");
+    const name = el("input");
+    name.value = t.name;
+    name.maxLength = 30;
+    name.setAttribute("aria-label", `Naziv taga ${t.name}`);
+    const color = el("select");
+    colorSelect(color, t.color);
+    color.setAttribute("aria-label", `Boja taga ${t.name}`);
+    const save = el("button", "Spremi", "btn sm");
+    save.type = "button";
+    save.setAttribute("aria-label", `Spremi tag ${t.name}`);
+    save.addEventListener("click", () => manage(() => api(`/api/tags/${t.id}`,
+      { method: "PATCH", body: JSON.stringify({ name: name.value, color: color.value }) })));
+    const del = el("button", "Obriši", "btn sm danger");
+    del.type = "button";
+    del.setAttribute("aria-label", `Obriši tag ${t.name}`);
+    del.addEventListener("click", () => {
+      const n = items.filter((c) => c.tags.includes(t.id)).length;
+      if (confirm(`Obrisati tag „${t.name}”? Uklonit će se sa svih stanova (${n}).`)) {
+        manage(() => api(`/api/tags/${t.id}`, { method: "DELETE" }));
+      }
+    });
+    li.append(tagChip(t), name, color, save, del);
+    return li;
+  }));
+}
+
+async function manage(action) {
+  $("#manage-error").textContent = "";
+  try {
+    await action();
+  } catch (e) {
+    $("#manage-error").textContent = e.message;
+  }
+  await refresh();
+  renderManage();
+}
+
+$("#manage-tags").addEventListener("click", () => {
+  if ($("#manage-dialog").open) return;
+  $("#manage-error").textContent = "";
+  renderManage();
+  $("#manage-dialog").showModal();
+});
+$("#manage-done").addEventListener("click", () => $("#manage-dialog").close());
+$("#filter-clear").addEventListener("click", () => { filters.clear(); renderList(); });
 
 refresh();

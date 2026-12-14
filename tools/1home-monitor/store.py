@@ -33,7 +33,19 @@ CREATE TABLE IF NOT EXISTS checks (
     overview TEXT
 );
 CREATE INDEX IF NOT EXISTS checks_by_connection ON checks(connection_id, id);
+CREATE TABLE IF NOT EXISTS tags (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    color TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS connection_tags (
+    connection_id INTEGER NOT NULL REFERENCES connections(id) ON DELETE CASCADE,
+    tag_id INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+    PRIMARY KEY (connection_id, tag_id)
+);
 """
+
+TAG_COLORS = ("green", "blue", "purple", "orange", "red", "grey")
 
 CHECK_COLUMNS = "id, started_at, finished_at, status, online, total, knx, offline_devices, error"
 
@@ -106,9 +118,13 @@ class Store:
                 f"SELECT {CHECK_COLUMNS} FROM checks WHERE connection_id = ? ORDER BY id DESC LIMIT 24",
                 (c["id"],),
             ).fetchall()
+            tags = self._db.execute(
+                """SELECT t.id FROM connection_tags ct JOIN tags t ON t.id = ct.tag_id
+                   WHERE ct.connection_id = ? ORDER BY t.name, t.id""", (c["id"],)).fetchall()
             out.append({
                 "id": c["id"],
                 "name": c["name"],
+                "tags": [t[0] for t in tags],
                 "last": self._check(rows[0]) if rows else None,
                 "recent": [r["status"] for r in rows],
             })
@@ -144,3 +160,45 @@ class Store:
     def prune(self, days: int = 30) -> int:
         cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
         return self._write("DELETE FROM checks WHERE finished_at < ?", (cutoff,)).rowcount
+
+    def list_tags(self) -> list[dict]:
+        return [dict(r) for r in self._db.execute("SELECT id, name, color FROM tags ORDER BY name, id")]
+
+    def _name_taken(self, name: str, except_id: int | None = None) -> bool:
+        # casefold in Python: SQLite NOCASE folds only ASCII, and tag names are Croatian
+        return any(r[1].casefold() == name.casefold() and r[0] != except_id
+                   for r in self._db.execute("SELECT id, name FROM tags"))
+
+    def add_tag(self, name: str, color: str) -> dict:
+        with self._lock, self._db:
+            if self._name_taken(name):
+                raise ValueError("duplicate tag name")
+            cur = self._db.execute("INSERT INTO tags (name, color) VALUES (?, ?)", (name, color))
+        return {"id": cur.lastrowid, "name": name, "color": color}
+
+    def update_tag(self, id: int, name: str | None = None, color: str | None = None) -> bool:
+        with self._lock, self._db:
+            if self._db.execute("SELECT 1 FROM tags WHERE id = ?", (id,)).fetchone() is None:
+                return False
+            if name is not None:
+                if self._name_taken(name, except_id=id):
+                    raise ValueError("duplicate tag name")
+                self._db.execute("UPDATE tags SET name = ? WHERE id = ?", (name, id))
+            if color is not None:
+                self._db.execute("UPDATE tags SET color = ? WHERE id = ?", (color, id))
+        return True
+
+    def delete_tag(self, id: int) -> bool:
+        return self._write("DELETE FROM tags WHERE id = ?", (id,)).rowcount > 0
+
+    def tag_connection(self, connection_id: int, tag_id: int, on: bool) -> bool:
+        with self._lock, self._db:
+            known = self._db.execute(
+                "SELECT (SELECT 1 FROM connections WHERE id = ?) AND (SELECT 1 FROM tags WHERE id = ?)",
+                (connection_id, tag_id)).fetchone()[0]
+            if not known:
+                return False
+            sql = ("INSERT OR IGNORE INTO connection_tags (connection_id, tag_id) VALUES (?, ?)" if on
+                   else "DELETE FROM connection_tags WHERE connection_id = ? AND tag_id = ?")
+            self._db.execute(sql, (connection_id, tag_id))
+        return True

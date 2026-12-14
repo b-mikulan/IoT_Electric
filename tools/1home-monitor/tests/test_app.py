@@ -112,6 +112,56 @@ class AppTest(unittest.TestCase):
         self.assertEqual(self.client.get("/api/status", headers=evil).status_code, 200)
         self.assertEqual(self.client.post("/api/check", headers={"Origin": "http://testserver"}).status_code, 202)
 
+    def tag(self, name="naš router", color="green"):
+        r = self.client.post("/api/tags", json={"name": name, "color": color})
+        self.assertEqual(r.status_code, 201, r.text)
+        return r.json()["id"]
+
+    def test_tags_api_crud(self):
+        tid = self.tag()
+        self.assertEqual(self.client.get("/api/tags").json(), [{"id": tid, "name": "naš router", "color": "green"}])
+        self.assertEqual(self.client.patch(f"/api/tags/{tid}", json={"name": " router ", "color": "red"}).status_code, 204)
+        self.assertEqual(self.client.get("/api/tags").json()[0], {"id": tid, "name": "router", "color": "red"})
+        self.assertEqual(self.client.delete(f"/api/tags/{tid}").status_code, 204)
+        self.assertEqual(self.client.delete(f"/api/tags/{tid}").status_code, 404)
+        self.assertEqual(self.client.patch(f"/api/tags/{tid}", json={"color": "red"}).status_code, 404)
+
+    def test_tag_validation(self):
+        for body in ({"name": "", "color": "green"}, {"name": "x" * 31, "color": "green"},
+                     {"name": "ok", "color": "pink"}, {"name": 5, "color": "green"}, {"color": "green"}):
+            self.assertEqual(self.client.post("/api/tags", json=body).status_code, 400, body)
+        tid = self.tag()
+        self.assertEqual(self.client.patch(f"/api/tags/{tid}", json={"color": "pink"}).status_code, 400)
+
+    def test_tag_duplicate_name_casefold(self):
+        self.tag("Čvor")
+        r = self.client.post("/api/tags", json={"name": "čVOR", "color": "blue"})
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.json()["error"], "Tag s tim nazivom već postoji.")
+
+    def test_rename_to_existing_400(self):
+        self.tag("a")
+        b = self.tag("b")
+        self.assertEqual(self.client.patch(f"/api/tags/{b}", json={"name": "A"}).status_code, 400)
+
+    def test_connection_tag_put_delete(self):
+        cid, tid = self.create(), self.tag()
+        self.assertEqual(self.client.put(f"/api/connections/{cid}/tags/{tid}").status_code, 204)
+        self.assertEqual(self.client.get("/api/connections").json()[0]["tags"], [tid])
+        self.assertEqual(self.client.delete(f"/api/connections/{cid}/tags/{tid}").status_code, 204)
+        self.assertEqual(self.client.get("/api/connections").json()[0]["tags"], [])
+
+    def test_tag_unknown_404(self):
+        cid, tid = self.create(), self.tag()
+        self.assertEqual(self.client.put(f"/api/connections/999/tags/{tid}").status_code, 404)
+        self.assertEqual(self.client.put(f"/api/connections/{cid}/tags/999").status_code, 404)
+
+    def test_put_cross_origin_refused(self):
+        cid, tid = self.create(), self.tag()
+        r = self.client.put(f"/api/connections/{cid}/tags/{tid}", headers={"Origin": "http://evil.example"})
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(self.client.get("/api/connections").json()[0]["tags"], [])
+
     def test_url_change_requires_new_token(self):
         cid = self.create()
         r = self.client.patch(f"/api/connections/{cid}", json={"url": "https://attacker.example/mcp", "token": ""})

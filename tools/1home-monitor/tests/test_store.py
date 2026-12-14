@@ -96,3 +96,61 @@ class StoreTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TagStoreTest(unittest.TestCase):
+    def setUp(self):
+        fd, self.path = tempfile.mkstemp(suffix=".sqlite")
+        os.close(fd)
+        self.store = Store(self.path, Fernet.generate_key().decode())
+        self.cid = self.store.add_connection("A403", URL, "tok")["id"]
+
+    def tearDown(self):
+        self.store.close()
+        os.remove(self.path)
+
+    def test_tags_crud(self):
+        t = self.store.add_tag("naš router", "green")
+        self.assertEqual(t, {"id": t["id"], "name": "naš router", "color": "green"})
+        self.store.add_tag("ažuriran", "blue")
+        self.assertEqual([x["name"] for x in self.store.list_tags()], ["ažuriran", "naš router"])
+        self.assertTrue(self.store.update_tag(t["id"], name="router", color="red"))
+        self.assertIn({"id": t["id"], "name": "router", "color": "red"}, self.store.list_tags())
+        self.assertTrue(self.store.delete_tag(t["id"]))
+        self.assertFalse(self.store.delete_tag(t["id"]))
+        self.assertFalse(self.store.update_tag(9999, name="x"))
+
+    def test_duplicate_name_casefold(self):
+        self.store.add_tag("Čvor", "green")
+        with self.assertRaises(ValueError):
+            self.store.add_tag("čVOR", "blue")
+        other = self.store.add_tag("drugi", "blue")
+        with self.assertRaises(ValueError):
+            self.store.update_tag(other["id"], name="ČVOR")
+        self.assertTrue(self.store.update_tag(other["id"], name="Drugi"))  # own name, other case
+
+    def test_tag_connection_and_list(self):
+        a = self.store.add_tag("b-tag", "green")["id"]
+        b = self.store.add_tag("a-tag", "blue")["id"]
+        self.assertTrue(self.store.tag_connection(self.cid, a, True))
+        self.assertTrue(self.store.tag_connection(self.cid, b, True))
+        self.assertTrue(self.store.tag_connection(self.cid, b, True))  # twice is fine
+        self.assertEqual(self.store.list_connections()[0]["tags"], [b, a])  # ordered by tag name
+        self.assertTrue(self.store.tag_connection(self.cid, a, False))
+        self.assertEqual(self.store.list_connections()[0]["tags"], [b])
+
+    def test_tag_unknown(self):
+        t = self.store.add_tag("x", "green")["id"]
+        self.assertFalse(self.store.tag_connection(9999, t, True))
+        self.assertFalse(self.store.tag_connection(self.cid, 9999, True))
+
+    def test_delete_cascades(self):
+        t = self.store.add_tag("x", "green")["id"]
+        self.store.tag_connection(self.cid, t, True)
+        self.store.delete_tag(t)
+        self.assertEqual(self.store.list_connections()[0]["tags"], [])
+        t2 = self.store.add_tag("y", "green")["id"]
+        self.store.tag_connection(self.cid, t2, True)
+        self.store.delete_connection(self.cid)
+        n = self.store._db.execute("SELECT COUNT(*) FROM connection_tags").fetchone()[0]
+        self.assertEqual(n, 0)

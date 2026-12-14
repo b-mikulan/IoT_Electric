@@ -20,7 +20,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from checker import Checker
-from store import Store
+from store import TAG_COLORS, Store
 
 STATIC = Path(__file__).with_name("static")
 KEY_HINT = ('MONITOR_SECRET_KEY nije postavljen. Generiraj ga s:\n'
@@ -74,6 +74,21 @@ def _token(value) -> str | None:
     return value.strip() or None
 
 
+def _tag_name(value) -> str:
+    if not isinstance(value, str) or not 1 <= len(value.strip()) <= 30:
+        raise BadRequest("Naziv taga je obavezan (1-30 znakova).")
+    return value.strip()
+
+
+def _color(value) -> str:
+    if value not in TAG_COLORS:
+        raise BadRequest("Nepoznata boja taga.")
+    return value
+
+
+DUPLICATE_TAG = "Tag s tim nazivom već postoji."
+
+
 class GuardMiddleware(BaseHTTPMiddleware):
     """No login yet: refuse foreign Host (DNS rebinding) and cross-site writes."""
 
@@ -85,7 +100,7 @@ class GuardMiddleware(BaseHTTPMiddleware):
         if request.headers.get("host", "").lower() not in self.allowed:
             return JSONResponse({"error": "Nedopušten host."}, status_code=403)
         origin = request.headers.get("origin")
-        if request.method in ("POST", "PATCH", "DELETE") and origin is not None:
+        if request.method in ("POST", "PUT", "PATCH", "DELETE") and origin is not None:
             if urlsplit(origin).netloc.lower() not in self.allowed:
                 return JSONResponse({"error": "Nedopušten izvor zahtjeva."}, status_code=403)
         return await call_next(request)
@@ -151,6 +166,40 @@ def create_app(store: Store, checker: Checker, allowed_hosts: list[str], interva
         return JSONResponse({"running": sorted(checker.running), "last_full": checker.last_full,
                              "next_full": checker.next_full})
 
+    async def list_tags(request):
+        return JSONResponse(store.list_tags())
+
+    async def create_tag(request):
+        try:
+            data = await _body(request)
+            name, color = _tag_name(data.get("name")), _color(data.get("color"))
+            return JSONResponse(store.add_tag(name, color), status_code=201)
+        except BadRequest as e:
+            return _bad(str(e))
+        except ValueError:
+            return _bad(DUPLICATE_TAG)
+
+    async def update_tag(request):
+        try:
+            data = await _body(request)
+            name = _tag_name(data["name"]) if "name" in data else None
+            color = _color(data["color"]) if "color" in data else None
+            found = store.update_tag(request.path_params["id"], name=name, color=color)
+        except BadRequest as e:
+            return _bad(str(e))
+        except ValueError:
+            return _bad(DUPLICATE_TAG)
+        return Response(status_code=204 if found else 404)
+
+    async def delete_tag(request):
+        return Response(status_code=204 if store.delete_tag(request.path_params["id"]) else 404)
+
+    def tag_connection(on: bool):
+        async def handler(request):
+            p = request.path_params
+            return Response(status_code=204 if store.tag_connection(p["id"], p["tag_id"], on) else 404)
+        return handler
+
     async def index(request):
         return FileResponse(STATIC / "index.html")
 
@@ -170,6 +219,12 @@ def create_app(store: Store, checker: Checker, allowed_hosts: list[str], interva
         Route("/api/connections/{id:int}", delete_connection, methods=["DELETE"]),
         Route("/api/connections/{id:int}/checks", connection_checks, methods=["GET"]),
         Route("/api/connections/{id:int}/check", check_one, methods=["POST"]),
+        Route("/api/connections/{id:int}/tags/{tag_id:int}", tag_connection(True), methods=["PUT"]),
+        Route("/api/connections/{id:int}/tags/{tag_id:int}", tag_connection(False), methods=["DELETE"]),
+        Route("/api/tags", list_tags, methods=["GET"]),
+        Route("/api/tags", create_tag, methods=["POST"]),
+        Route("/api/tags/{id:int}", update_tag, methods=["PATCH"]),
+        Route("/api/tags/{id:int}", delete_tag, methods=["DELETE"]),
         Route("/api/check", check_all, methods=["POST"]),
         Route("/api/status", status, methods=["GET"]),
         Mount("/static", StaticFiles(directory=STATIC, check_dir=False)),
