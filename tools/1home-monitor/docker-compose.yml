@@ -1,0 +1,18 @@
+# 1Home monitor, separate from the dashboard stack. Run from this folder:
+#   docker compose up --build -d
+services:
+  onehome-monitor:
+    build: .
+    # No login yet: reachable only from this machine.
+    ports:
+      - "127.0.0.1:${MONITOR_PORT:-3010}:${MONITOR_PORT:-3010}"
+    env_file: .env
+    environment:
+      # also when it is set in the shell and not in .env
+      MONITOR_PORT: ${MONITOR_PORT:-3010}
+    volumes:
+      - "monitor-data:/data"
+    restart: unless-stopped
+
+volumes:
+  monitor-data:

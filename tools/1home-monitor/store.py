@@ -1,0 +1,216 @@
+"""SQLite storage for connections and check results.
+
+A connection's URL and token are kept only inside `secret`, Fernet-encrypted
+JSON; nothing this module returns except get_secret() contains them.
+"""
+
+import json
+import sqlite3
+import threading
+from datetime import datetime, timedelta, timezone
+
+from cryptography.fernet import Fernet
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS connections (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,  -- ids are never reused: a late result must not land on a new connection
+    name TEXT NOT NULL,
+    secret BLOB NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS checks (
+    id INTEGER PRIMARY KEY,
+    connection_id INTEGER NOT NULL REFERENCES connections(id) ON DELETE CASCADE,
+    started_at TEXT NOT NULL,
+    finished_at TEXT NOT NULL,
+    status TEXT NOT NULL,
+    online INTEGER,
+    total INTEGER,
+    knx TEXT,
+    offline_devices TEXT,
+    error TEXT,
+    overview TEXT
+);
+CREATE INDEX IF NOT EXISTS checks_by_connection ON checks(connection_id, id);
+CREATE TABLE IF NOT EXISTS tags (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    color TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS connection_tags (
+    connection_id INTEGER NOT NULL REFERENCES connections(id) ON DELETE CASCADE,
+    tag_id INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+    PRIMARY KEY (connection_id, tag_id)
+);
+"""
+
+# tags created before the colour picker stored one of six names
+LEGACY_COLORS = {"green": "#2e7d46", "blue": "#1c5d99", "purple": "#6b3fa0",
+                 "orange": "#b7790a", "red": "#c2362b", "grey": "#5a646a"}
+
+CHECK_COLUMNS = "id, started_at, finished_at, status, online, total, knx, offline_devices, error"
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+class Store:
+    def __init__(self, db_path: str, secret_key: str):
+        self._fernet = Fernet(secret_key)
+        self._lock = threading.Lock()
+        self._db = sqlite3.connect(db_path, check_same_thread=False)
+        self._db.row_factory = sqlite3.Row
+        self._db.execute("PRAGMA foreign_keys=ON")
+        self._db.executescript(SCHEMA)
+        with self._db:
+            for name, hex_color in LEGACY_COLORS.items():
+                self._db.execute("UPDATE tags SET color = ? WHERE color = ?", (hex_color, name))
+
+    def close(self) -> None:
+        self._db.close()
+
+    def _encrypt(self, url: str, token: str | None) -> bytes:
+        return self._fernet.encrypt(json.dumps({"url": url, "token": token}).encode())
+
+    def _write(self, sql: str, args=()) -> sqlite3.Cursor:
+        with self._lock, self._db:
+            return self._db.execute(sql, args)
+
+    def add_connection(self, name: str, url: str, token: str | None) -> dict:
+        now = _now()
+        cur = self._write(
+            "INSERT INTO connections (name, secret, created_at, updated_at) VALUES (?, ?, ?, ?)",
+            (name, self._encrypt(url, token), now, now),
+        )
+        return {"id": cur.lastrowid, "name": name}
+
+    def update_connection(self, id: int, name: str | None = None, url: str | None = None,
+                          token: str | None = None) -> bool:
+        current = self.get_secret(id)
+        if current is None:
+            return False
+        if url is not None or token is not None:
+            secret = self._encrypt(url if url is not None else current["url"],
+                                   token if token is not None else current["token"])
+            with self._lock, self._db:  # history of the old server must not show as this one's
+                self._db.execute("UPDATE connections SET secret = ?, updated_at = ? WHERE id = ?", (secret, _now(), id))
+                self._db.execute("DELETE FROM checks WHERE connection_id = ?", (id,))
+        if name is not None:
+            self._write("UPDATE connections SET name = ?, updated_at = ? WHERE id = ?", (name, _now(), id))
+        return True
+
+    def delete_connection(self, id: int) -> bool:
+        return self._write("DELETE FROM connections WHERE id = ?", (id,)).rowcount > 0
+
+    def connection_ids(self) -> list[int]:
+        return [r[0] for r in self._db.execute("SELECT id FROM connections ORDER BY name, id")]
+
+    def get_secret(self, id: int) -> dict | None:
+        found = self.get_secret_versioned(id)
+        return found[0] if found else None
+
+    def get_secret_versioned(self, id: int) -> tuple[dict, bytes] | None:
+        """The secret plus its encrypted blob; Fernet output differs on every write, so the blob is a version."""
+        row = self._db.execute("SELECT secret FROM connections WHERE id = ?", (id,)).fetchone()
+        return (json.loads(self._fernet.decrypt(row[0])), row[0]) if row else None
+
+    @staticmethod
+    def _check(row: sqlite3.Row) -> dict:
+        d = dict(row)
+        d["knx"] = json.loads(d["knx"] or "[]")
+        d["offline_devices"] = json.loads(d["offline_devices"] or "[]")
+        return d
+
+    def list_connections(self) -> list[dict]:
+        out = []
+        for c in self._db.execute("SELECT id, name FROM connections ORDER BY name, id").fetchall():
+            rows = self._db.execute(
+                f"SELECT {CHECK_COLUMNS} FROM checks WHERE connection_id = ? ORDER BY id DESC LIMIT 24",
+                (c["id"],),
+            ).fetchall()
+            tags = self._db.execute(
+                """SELECT t.id FROM connection_tags ct JOIN tags t ON t.id = ct.tag_id
+                   WHERE ct.connection_id = ? ORDER BY t.name, t.id""", (c["id"],)).fetchall()
+            out.append({
+                "id": c["id"],
+                "name": c["name"],
+                "tags": [t[0] for t in tags],
+                "last": self._check(rows[0]) if rows else None,
+                "recent": [r["status"] for r in rows],
+            })
+        return out
+
+    def record_check(self, connection_id: int, result: dict, version: bytes | None = None) -> bool:
+        # INSERT ... SELECT so a connection deleted mid-check, or whose URL/key changed (version), records nothing
+        return self._write(
+            """INSERT INTO checks (connection_id, started_at, finished_at, status, online, total,
+                                   knx, offline_devices, error, overview)
+               SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM connections WHERE id = ? AND (? IS NULL OR secret = ?)""",
+            (result["started_at"], result["finished_at"], result["status"], result.get("online"),
+             result.get("total"), json.dumps(result.get("knx") or []),
+             json.dumps(result.get("offline_devices") or []), result.get("error"),
+             json.dumps(result["overview"]) if result.get("overview") is not None else None,
+             connection_id, version, version),
+        ).rowcount > 0
+
+    def checks(self, connection_id: int, limit: int = 100) -> list[dict]:
+        rows = self._db.execute(
+            f"SELECT {CHECK_COLUMNS} FROM checks WHERE connection_id = ? ORDER BY id DESC LIMIT ?",
+            (connection_id, limit),
+        ).fetchall()
+        return [self._check(r) for r in rows]
+
+    def last_overview(self, connection_id: int) -> dict | None:
+        row = self._db.execute(
+            "SELECT overview FROM checks WHERE connection_id = ? AND overview IS NOT NULL ORDER BY id DESC LIMIT 1",
+            (connection_id,),
+        ).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def prune(self, days: int = 30) -> int:
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+        return self._write("DELETE FROM checks WHERE finished_at < ?", (cutoff,)).rowcount
+
+    def list_tags(self) -> list[dict]:
+        return [dict(r) for r in self._db.execute("SELECT id, name, color FROM tags ORDER BY name, id")]
+
+    def _name_taken(self, name: str, except_id: int | None = None) -> bool:
+        # casefold in Python: SQLite NOCASE folds only ASCII, and tag names are Croatian
+        return any(r[1].casefold() == name.casefold() and r[0] != except_id
+                   for r in self._db.execute("SELECT id, name FROM tags"))
+
+    def add_tag(self, name: str, color: str) -> dict:
+        with self._lock, self._db:
+            if self._name_taken(name):
+                raise ValueError("duplicate tag name")
+            cur = self._db.execute("INSERT INTO tags (name, color) VALUES (?, ?)", (name, color))
+        return {"id": cur.lastrowid, "name": name, "color": color}
+
+    def update_tag(self, id: int, name: str | None = None, color: str | None = None) -> bool:
+        with self._lock, self._db:
+            if self._db.execute("SELECT 1 FROM tags WHERE id = ?", (id,)).fetchone() is None:
+                return False
+            if name is not None:
+                if self._name_taken(name, except_id=id):
+                    raise ValueError("duplicate tag name")
+                self._db.execute("UPDATE tags SET name = ? WHERE id = ?", (name, id))
+            if color is not None:
+                self._db.execute("UPDATE tags SET color = ? WHERE id = ?", (color, id))
+        return True
+
+    def delete_tag(self, id: int) -> bool:
+        return self._write("DELETE FROM tags WHERE id = ?", (id,)).rowcount > 0
+
+    def tag_connection(self, connection_id: int, tag_id: int, on: bool) -> bool:
+        with self._lock, self._db:
+            known = self._db.execute(
+                "SELECT (SELECT 1 FROM connections WHERE id = ?) AND (SELECT 1 FROM tags WHERE id = ?)",
+                (connection_id, tag_id)).fetchone()[0]
+            if not known:
+                return False
+            sql = ("INSERT OR IGNORE INTO connection_tags (connection_id, tag_id) VALUES (?, ?)" if on
+                   else "DELETE FROM connection_tags WHERE connection_id = ? AND tag_id = ?")
+            self._db.execute(sql, (connection_id, tag_id))
+        return True
