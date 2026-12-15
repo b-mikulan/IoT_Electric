@@ -63,7 +63,14 @@
     if (event.key === "Escape" && isOpen() && !document.querySelector("dialog[open]")) closeDrawer();
   });
   sidebar.addEventListener("click", (event) => {
-    if (event.target?.closest?.("a")) closeDrawer();
+    const link = event.target?.closest?.("a");
+    if (!link) return;
+    // A link to part of this page: focus follows the jump (as the floor shortcuts do), not back to the menu button.
+    const section = isOpen() && samePage.includes(link) ? sectionOf(link) : null;
+    if (!section || section.hidden) return closeDrawer();
+    closeDrawer(false);
+    if (section.getAttribute("tabindex") == null) section.tabIndex = -1;
+    section.focus({ preventScroll: true });
   });
   // Widening past the drawer breakpoint shows the sidebar in place: never leave the page inert behind it.
   window.matchMedia?.("(min-width: 761px)").addEventListener?.("change", (event) => {

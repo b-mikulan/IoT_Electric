@@ -708,7 +708,13 @@ body:has(#pause-bar:not([hidden])) .app-header { border-bottom-color: var(--warn
 :root[data-app="mobile"] .app-sidebar { position: fixed; inset: 0 auto 0 0; width: min(304px, 85vw); padding-top: calc(env(safe-area-inset-top, 0px) + var(--sp-4)); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--sp-4)); transform: translateX(-100%); visibility: hidden; box-shadow: var(--shadow-dialog); transition: transform 200ms ease, visibility 200ms; }
 :root[data-app="mobile"][data-sidebar-open] .app-sidebar { transform: none; visibility: visible; transition: transform 200ms ease; }
 :root[data-app="mobile"][data-sidebar-open] .sidebar-backdrop:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 29; background: var(--backdrop); }
-:root[data-app="mobile"] .sidebar-open { display: inline-grid; }
+/* A full 44px touch target; the icon lines up with the page edge. */
+:root[data-app="mobile"] .sidebar-open { display: inline-grid; width: 44px; height: 44px; margin-left: -10px; }
+/* The app's way back to its home screen (theme.js), above the brand. */
+.sidebar-home { display: flex; align-items: center; gap: var(--sp-2); min-height: 44px; margin: calc(-1 * var(--sp-2)) 0 var(--sp-3); padding: 0 var(--sp-3) 0 6px; border-bottom: 1px solid rgba(255, 255, 255, .14); color: rgba(255, 255, 255, .75); font: 500 var(--fs-base)/1.2 var(--font-ui); text-decoration: none; }
+.sidebar-home svg { width: 22px; height: 22px; stroke-width: 2.2; }
+.sidebar-home:hover, .sidebar-home:active { color: #fff; }
+.sidebar-home:focus-visible { outline: 2px solid #fff; outline-offset: -2px; border-radius: var(--r-sm); }
 :root[data-app="mobile"] .sidebar-collapse { display: none; }
 :root[data-app="mobile"] .app-sidebar .sidebar-close { display: inline-grid; }
 
@@ -945,7 +951,6 @@ h1 {
 
 .admin-button,
 .general-button,
-.general-settings-open,
 .refresh-pause {
   display: inline-flex;
   align-items: center;
@@ -972,27 +977,14 @@ h1 {
   background: var(--action-strong);
   border-color: var(--action-strong);
 }
-:is(.general-settings-open, .refresh-pause) svg {
-  width: 18px;
-  height: 18px;
-  flex: 0 0 auto;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 /* Secondary buttons. */
 :is(.admin-button, .general-button).secondary,
-.general-settings-open,
 .refresh-pause {
   color: var(--ink);
   background: var(--surface);
   border-color: var(--line-strong);
 }
 :is(.admin-button, .general-button).secondary:hover,
-.general-settings-open:hover,
 .refresh-pause:hover {
   color: var(--action-strong);
   background: var(--action-tint);
@@ -1002,7 +994,7 @@ h1 {
 .admin-button.danger { color: var(--on-alarm); background: var(--alarm); border-color: var(--alarm); }
 .admin-button.danger:hover { color: var(--on-alarm); background: var(--alarm-ink); border-color: var(--alarm-ink); }
 
-:is(.admin-button, .general-button, .general-settings-open, .refresh-pause):disabled {
+:is(.admin-button, .general-button, .refresh-pause):disabled {
   opacity: .5;
   cursor: not-allowed;
 }
@@ -2050,9 +2042,34 @@ h1 {
 
 :root[data-app="mobile"] { --font-din: "IoT Barlow", Bahnschrift, Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
 :root[data-app="mobile"] body { padding-bottom: env(safe-area-inset-bottom, 0px); }
-:root[data-app="mobile"] .app-header { padding-top: env(safe-area-inset-top, 0px); }
-/* The status bar's light icons stay on anthracite above the light header, as on the sign-in bar. */
-:root[data-app="mobile"] .app-header::before { content: ""; position: absolute; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); background: var(--anthracite); }
+/* The header stays at the top, so the menu is always one tap away; theme.js measures it, and jumps to a floor or section land below it. */
+:root[data-app="mobile"] { scroll-padding-top: var(--app-header-h, 0px); }
+:root[data-app="mobile"] .app-header { position: sticky; top: 0; z-index: 20; padding-top: env(safe-area-inset-top, 0px); }
+/* "Uredi raspored" is in the sticky header, so its tools stick just below it, in view however far the page is scrolled. */
+:root[data-app="mobile"] .edit-bar { position: sticky; top: var(--app-header-h, 0px); z-index: 19; }
+/* The status bar's light icons stay on anthracite, also while the page or the drawer scrolls beneath it. */
+:root[data-app="mobile"] body::before { content: ""; position: fixed; inset: 0 0 auto; z-index: 35; height: env(safe-area-inset-top, 0px); background: var(--anthracite); pointer-events: none; }
+/* The first column never narrows below the menu button, so a long status wraps instead of covering them. */
+:root[data-app="mobile"] .page-header-inner { position: relative; display: grid; grid-template-columns: minmax(min-content, 1fr) auto; align-items: center; gap: var(--sp-3) var(--sp-2); padding-block: var(--sp-2) var(--sp-3); }
+/* One top line on every page: menu, then the title (Uređaji: the last check), then the status. The actions take the second line.
+   The way back to the home screen is in the drawer. */
+:root[data-app="mobile"] .page-header-side { display: contents; }
+:root[data-app="mobile"] .page-header-copy { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: var(--sp-2); min-width: 0; min-height: var(--control-h); }
+:root[data-app="mobile"] .page-header-copy .last-sync { flex: 1 1 0; width: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-app="mobile"] .page-header-status { grid-column: 2; grid-row: 1; }
+:root[data-app="mobile"] .page-header-actions { display: flex; grid-column: 1 / -1; align-items: center; gap: var(--sp-2); }
+/* Uređaji: the search button (devices/deviceCards.js) at the right of the second line. */
+:root[data-app="mobile"] .page-header-actions > .dc-search-toggle { margin-left: auto; color: var(--ink); }
+/* Admin page: no empty second line. */
+:root[data-app="mobile"] .page-header-actions:not(:has(> :not([hidden]))) { display: none; }
+:root[data-app="mobile"] .demo-badge { padding: 4px 8px; font-size: var(--fs-xs); }
+:root[data-app="mobile"] .demo-badge-more { display: none; }
+/* Uređaji shows the last check in the title's place; other pages a smaller title. The description is for the web. */
+:root[data-app="mobile"] .page-header-copy h1 { flex: 1 1 0; min-width: 0; margin: 0; overflow: hidden; font-size: var(--fs-lg); text-overflow: ellipsis; white-space: nowrap; }
+/* Technical view: its title has the line; the last check would cut both short, and the status still shows the connection. */
+:root[data-app="mobile"] body:not(.dashboard-page) .page-header-copy .last-sync { display: none; }
+:root[data-app="mobile"] .dashboard-page #page-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:root[data-app="mobile"] .page-header .page-header-description:not(.last-sync) { display: none; }
 
 .app-back { display: none; }
 :root[data-app="mobile"] .app-back { display: inline-grid; flex: 0 0 auto; place-items: center; width: 44px; height: 44px; margin-left: -10px; border-radius: 50%; color: var(--ink); }

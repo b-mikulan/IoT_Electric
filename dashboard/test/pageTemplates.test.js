@@ -203,3 +203,13 @@ test("edit mode markup reaches only those who manage, with page-specific tools",
     assert.match(html, /<script src="\/editMode\.js" defer><\/script>\s*<script src="\/app\.js" defer><\/script>/, url);
   }
 });
+
+test("the pause announcement sits outside the hidden bar, and the edit bar is a labelled group", () => {
+  const { readPartial } = require("../lib/http/staticAssets");
+  const pause = renderSections(readPartial("pause-bar"), flags("manage", "admin", "signedIn"));
+  assert.match(pause, /<p id="pause-announce" class="visually-hidden" role="status"><\/p>/);
+  const bar = pause.slice(pause.indexOf('<div id="pause-bar"'));
+  assert.doesNotMatch(bar, /role="status"|pause-announce/);
+  const edit = renderSections(readPartial("edit-bar"), flags("manage", "admin", "signedIn", "devices"));
+  assert.match(edit, /<div id="edit-bar" class="edit-bar" role="group" aria-label="Uređivanje rasporeda" hidden>/);
+});

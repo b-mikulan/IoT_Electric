@@ -235,3 +235,21 @@ test("on Trendovi the page link stays marked until the alarms section is reached
   trends.scrollTo(1300);
   assert.deepEqual(trends.marked(), ["/trends.html#alarmi"]);
 });
+
+test("a link to part of this page chosen in the drawer moves focus to that section", () => {
+  const admin = load({ links: adminLinks, sections: { users: { top: 0 }, push: { top: 900, hidden: true }, system: { top: 1200 } }, page: { height: 1000, length: 3000 } });
+  const [, push, system, transfer] = admin.ids["app-sidebar"].querySelectorAll("a.sidebar-link");
+  admin.ids["sidebar-open"].dispatch("click");
+  admin.ids["app-sidebar"].dispatch("click", { target: system });
+  assert.equal("sidebarOpen" in admin.root.dataset, false);
+  assert.equal(admin.document.activeElement, admin.ids.system, "focus follows the jump, not back to the menu button");
+  assert.equal(admin.ids.system.tabIndex, -1);
+
+  admin.ids["sidebar-open"].dispatch("click");
+  admin.ids["app-sidebar"].dispatch("click", { target: push });
+  assert.equal(admin.document.activeElement, admin.ids["sidebar-open"], "a hidden section cannot take focus");
+
+  admin.ids["sidebar-open"].dispatch("click");
+  admin.ids["app-sidebar"].dispatch("click", { target: transfer });
+  assert.equal(admin.document.activeElement, admin.ids["sidebar-open"], "another page loads anyway");
+});

@@ -62,7 +62,7 @@ function setup(t, initialDevices, onWrite, demo = false, initialReadAt, options 
   globalThis.IoTDeviceModel = options.model || { buildDevices: () => devices, deviceMembership, sortDevicesForDisplay };
   const container = new Element("section");
   const view = create({ container, onWrite, onSettings: options.onSettings, onSelectionMode: options.onSelectionMode, onMove: options.onMove, onRefresh: options.onRefresh, onFloors: options.onFloors,
-    readOnly: options.readOnly, controlDeviceKeys: options.controlDeviceKeys });
+    readOnly: options.readOnly, controlDeviceKeys: options.controlDeviceKeys, searchToggleSlot: options.searchToggleSlot });
   const update = (next = devices, nextReadAt = readAt, overrides = {}) => { devices = next; readAt = nextReadAt; view.update({ status: "connected", demo, readAt, settingsEnabled: options.settingsEnabled, floors: options.floors, roomDetails: options.roomDetails, ...overrides }); };
   update();
   t.after(() => { view.destroy(); globalThis.document = previousDocument; globalThis.IoTDeviceModel = previousModel; });
@@ -1739,4 +1739,60 @@ test("the card section has no room or selection buttons of its own", (t) => {
   const { container, update } = setup(t, devices, undefined, false, undefined, { onMove() {} });
   update(devices, undefined, { roomEditingEnabled: true });
   for (const name of ["dc-manage-rooms", "dc-select-devices", "dc-management"]) assert.equal(byClass(container, name).length, 0, name);
+});
+
+test("the device page follows a card view chosen in another browser tab", (t) => {
+  const climate = { ...device("climate", { temperature: point("temperature", 22, { unit: "°C", control: null }), setpoint: point("setpoint", 23, { unit: "°C" }) }), key: "ES/climate", label: "Klima" };
+  const data = new Map();
+  const previousStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { value: { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, String(value)) }, configurable: true, writable: true });
+  // The browser fires "storage" on window only in the tabs that did not make the change.
+  const windowListeners = {};
+  const previousAdd = globalThis.addEventListener;
+  const previousRemove = globalThis.removeEventListener;
+  globalThis.addEventListener = (type, listener) => { (windowListeners[type] ||= []).push(listener); };
+  globalThis.removeEventListener = (type, listener) => { windowListeners[type] = (windowListeners[type] || []).filter((entry) => entry !== listener); };
+  t.after(() => {
+    if (previousStorage) Object.defineProperty(globalThis, "localStorage", previousStorage); else delete globalThis.localStorage;
+    globalThis.addEventListener = previousAdd;
+    globalThis.removeEventListener = previousRemove;
+  });
+  const otherTab = (key, value) => {
+    if (value == null) data.clear(); else data.set(key, value);
+    for (const listener of windowListeners.storage || []) listener({ key: value == null ? null : key });
+  };
+  const { container, view } = setup(t, [climate], async () => {});
+  const klima = () => byClass(container, "dc-card").find((node) => byClass(node, "dc-card-title")[0].textContent === "Klima");
+  const [backdrop] = byClass(container, "dc-sheet-backdrop");
+
+  otherTab("iotElectric.dashboard.collapsedRooms", "[]");
+  assert.equal(hasClass(container, "dc-view-tiles"), false, "other keys change nothing");
+  otherTab("iotElectric.dashboard.cardView", "tiles");
+  assert.equal(hasClass(container, "dc-view-tiles"), true);
+  byClass(klima(), "dc-tile-open")[0].dispatch("click");
+  assert.equal(hasClass(klima(), "dc-sheet-open"), true);
+  otherTab("iotElectric.dashboard.cardView", "cards");
+  assert.equal(hasClass(container, "dc-view-tiles"), false);
+  assert.equal(hasClass(klima(), "dc-sheet-open"), false, "an open sheet closes with the tiles");
+  assert.equal(backdrop.hidden, true);
+  otherTab("iotElectric.dashboard.cardView", "tiles");
+  otherTab(null, null);
+  assert.equal(hasClass(container, "dc-view-tiles"), false, "cleared storage returns to the default view");
+  assert.equal(data.has("iotElectric.dashboard.cardView"), false, "following another tab does not write the choice back");
+
+  view.destroy();
+  assert.deepEqual(windowListeners.storage, [], "a destroyed view stops listening");
+});
+
+test("the search button can sit in the page header, and leaves it when the device cards go", (t) => {
+  const sensor = { ...device("sensor", { temperature: point("temperature", 21.4, { unit: "°C", control: null }) }), key: "ES/sensor", label: "Senzor sobe" };
+  const slot = new Element("div");
+  const { container, view } = setup(t, [sensor], async () => {}, false, undefined, { app: true, searchToggleSlot: slot });
+  const [toggle] = byClass(slot, "dc-search-toggle");
+  assert.ok(toggle, "the button is in the header");
+  assert.equal(byClass(container, "dc-search-toggle").length, 0, "and not above the devices");
+  toggle.dispatch("click");
+  assert.equal(hasClass(container, "dc-search-open"), true, "it still opens the search field above the devices");
+  view.destroy();
+  assert.equal(byClass(slot, "dc-search-toggle").length, 0);
 });

@@ -178,7 +178,7 @@
   }
 
   // showModeBadge: false when the page header already shows the control mode.
-  function create({ container, onWrite, onSettings, onSelectionMode, onMove, onRefresh, onFloors, readOnly = false, controlDeviceKeys = new Set(), showModeBadge = true }) {
+  function create({ container, onWrite, onSettings, onSelectionMode, onMove, onRefresh, onFloors, readOnly = false, controlDeviceKeys = new Set(), showModeBadge = true, searchToggleSlot = null }) {
     const canControl = device => !readOnly || controlDeviceKeys.has(device.key);
     if (!container || typeof container.append !== "function") throw new TypeError("Device cards need a DOM container.");
     const cards = new Map();
@@ -265,7 +265,9 @@
       search.value = "";
       applyFilter();
     });
-    headerActions.append(searchToggle, simulationBadge, reset);
+    // The page may give it a place in its header, which stays at the top in the app.
+    headerActions.append(...(searchToggleSlot ? [] : [searchToggle]), simulationBadge, reset);
+    searchToggleSlot?.append(searchToggle);
     const searchTools = el("div", "dc-search-tools");
     const searchField = el("fieldset", "form-field dc-search-field");
     const search = el("input", "dc-search");
@@ -344,21 +346,25 @@
       pageDocument.addEventListener("keydown", sheetKeydown);
       pageDocument.addEventListener("iot-cardviewchange", cardViewChange);
     }
+    globalThis.addEventListener?.("storage", cardViewStorage);
     const scrollObserver = typeof IntersectionObserver === "function" ? new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting) && !loadMore.hidden) showMore();
     }, { rootMargin: "0px 0px 500px 0px" }) : null;
     scrollObserver?.observe(loadMore);
 
-    function setView(view) {
+    function setView(view, save = true) {
       const next = view === "tiles";
       if (destroyed || next === tileView) return;
       closeSheet({ immediate: true });
       tileView = next;
-      writeCardView(tileView ? "tiles" : "cards");
+      if (save) writeCardView(tileView ? "tiles" : "cards");
       container.classList.toggle("dc-view-tiles", tileView);
     }
     // Moje postavke (shared/mySettings.js) announces a new choice of cards or tiles.
     function cardViewChange(event) { setView(event.detail?.view); }
+    // Another tab chose (or storage was cleared): read it back, so an unknown value falls back to the default.
+    // Only follow it: writing it back would recreate a setting the other tab just cleared.
+    function cardViewStorage(event) { if (event.key === CARD_VIEW_KEY || event.key === null) setView(readCardView(), false); }
 
     // The sheet slides in and out. Without matchMedia (tests) or with reduced
     // motion it opens and closes at once.
@@ -1629,7 +1635,7 @@
         selectedKeys.clear(); selectionMode = false; applyFilter();
         managementStatus.textContent = message; managementStatus.hidden = !message;
       },
-      destroy() { closeSheet({ immediate: true }); if (closingCard) finishClose(closingCard); pageDocument?.removeEventListener?.("keydown", sheetKeydown); pageDocument?.removeEventListener?.("iot-cardviewchange", cardViewChange); destroyed = true; scrollObserver?.disconnect(); drafts.clear(); commands.clear(); refreshes.clear(); cards.clear(); mirrors.clear(); selectedKeys.clear(); devices = []; displayOrder = []; headings.clear(); deviceIndex = null; devicePositions.clear(); devicesByKey.clear(); searchIndex.clear(); container.replaceChildren(); } };
+      destroy() { closeSheet({ immediate: true }); if (closingCard) finishClose(closingCard); pageDocument?.removeEventListener?.("keydown", sheetKeydown); pageDocument?.removeEventListener?.("iot-cardviewchange", cardViewChange); globalThis.removeEventListener?.("storage", cardViewStorage); destroyed = true; searchToggle.remove(); scrollObserver?.disconnect(); drafts.clear(); commands.clear(); refreshes.clear(); cards.clear(); mirrors.clear(); selectedKeys.clear(); devices = []; displayOrder = []; headings.clear(); deviceIndex = null; devicePositions.clear(); devicesByKey.clear(); searchIndex.clear(); container.replaceChildren(); } };
   }
 
   const api = { create };

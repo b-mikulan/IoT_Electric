@@ -144,12 +144,23 @@
     return link;
   }
 
-  // Inside the app: a back arrow to the home screen at the start of the header,
-  // or in a bar of its own on pages without one (sign-in), and no theme switch.
+  // The drawer's first row: the header keeps only the menu button.
+  function createDrawerHome() {
+    const link = document.createElement("a");
+    link.className = "sidebar-home";
+    link.href = appHome;
+    link.title = "Početni ekran aplikacije";
+    link.innerHTML = `${backIcon}<span>Početni ekran</span>`;
+    return link;
+  }
+
+  // Inside the app: the way back to the home screen sits in the drawer, or in a
+  // bar of its own on pages without one (sign-in), and no theme switch.
   function mountApp() {
-    if (document.querySelector(".app-back")) return;
-    // Beside the mark, so every page keeps the arrow on the brand's line.
-    const copy = document.querySelector(".page-header .brand") || document.querySelector(".page-header-copy");
+    if (document.querySelector(".app-back, .sidebar-home")) return;
+    const drawer = document.querySelector("#app-sidebar");
+    if (drawer) return drawer.prepend(createDrawerHome());
+    const copy = document.querySelector(".page-header-copy");
     if (copy) return copy.prepend(createAppBack());
     if (!document.body) return;
     const bar = document.createElement("header");
@@ -165,10 +176,23 @@
     document.body.prepend(bar);
   }
 
+  // The app's header stays at the top (shared/styles.css); its height, kept current,
+  // is the scroll padding, so a jump to a floor or section is not hidden under it.
+  function trackHeader() {
+    const header = document.querySelector(".app-header");
+    if (!header) return;
+    const update = () => root.style.setProperty("--app-header-h", `${header.offsetHeight}px`);
+    update();
+    if (typeof window.ResizeObserver === "function") new window.ResizeObserver(update).observe(header);
+  }
+
   // Pages with the sidebar get the switch in Moje postavke, other pages with the
   // shared header at the end of its actions; the sign-in pages under the panel.
   function mount() {
-    if (inApp) return mountApp();
+    if (inApp) {
+      trackHeader();
+      return mountApp();
+    }
     if (document.querySelector(".theme-switch")) return;
     const actions = document.querySelector(".my-settings-theme") || document.querySelector(".page-header-actions");
     if (actions) actions.append(createSwitch());

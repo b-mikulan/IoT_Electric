@@ -97,7 +97,8 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
 .room-delete-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .dc-summary { font-size: var(--fs-xs, .75rem); color: var(--dc-muted); margin: 16px 0; }
 .dc-read-warning { margin: 0 0 16px; padding: 10px 13px; border-radius: var(--r-sm, 4px); background: var(--warn-tint, #FCF0D6); color: var(--warn-ink, #7A4E00); border-left: 3px solid var(--warn, #B7790A); font-size: var(--fs-xs, .75rem); line-height: 1.5; }
-.dc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 18px; }
+/* Columns follow the width left beside the sidebar, not the window: at most three, none narrower than 280px. */
+.dc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(280px, (100% - 36px) / 3)), 1fr)); align-items: start; gap: 18px; }
 .dc-grid-heading { grid-column: 1 / -1; margin: 10px 0 -6px; color: var(--dc-ink); font-family: var(--dc-din); font-size: var(--fs-md, 1rem); font-weight: 600; line-height: 1.3; }
 .dc-grid-heading:first-child { margin-top: 0; }
 .dc-grid-heading-floor { margin-top: 22px; padding-bottom: 8px; border-bottom: 2px solid var(--dc-ink); font-size: var(--fs-lg, 1.25rem); }
@@ -325,14 +326,13 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
   }
 }
 @keyframes dc-skeleton-shimmer { from { background-position: 100vw 0; } to { background-position: -150vw 0; } }
-@media (max-width: 1100px) { .dc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 650px) {
   .room-create-grid { grid-template-columns: minmax(0, 1fr); }
   .room-input-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .dc-search-tools { flex-direction: column; align-items: stretch; gap: 12px; }
   .device-cards-section { margin-top: 32px; padding-top: 24px; }
   .dc-header-actions { flex-direction: row; align-items: center; flex-wrap: wrap; align-self: flex-start; min-height: 0; }
-  .dc-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .dc-grid { gap: 14px; }
   .dc-card { padding: 20px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -450,8 +450,8 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
 :root[data-app="mobile"] .device-cards-section .dc-summary { display: none; }
 :root[data-app="mobile"] .device-cards-section .dc-card .dc-type-label { display: none; }
 
-/* Mobile app: the search fields open below the view switch, so the search button stays where it was tapped. */
-:root[data-app="mobile"] .dc-search-tools > .dc-header-actions { order: -1; }
+/* Mobile app: the search field opens just under the header, wherever the page is scrolled. */
+:root[data-app="mobile"] .dc-search-open .dc-search-tools { position: sticky; top: var(--app-header-h, 0px); z-index: 19; padding-block: 8px; background: var(--canvas, #151A1D); }
 /* The sheet clears the gesture bar (the app draws edge to edge). */
 :root[data-app="mobile"] .dc-view-tiles .dc-grid > .dc-card.dc-sheet-open { padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
 
@@ -1474,7 +1474,7 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
   }
 
   // showModeBadge: false when the page header already shows the control mode.
-  function create({ container, onWrite, onSettings, onSelectionMode, onMove, onRefresh, onFloors, readOnly = false, controlDeviceKeys = new Set(), showModeBadge = true }) {
+  function create({ container, onWrite, onSettings, onSelectionMode, onMove, onRefresh, onFloors, readOnly = false, controlDeviceKeys = new Set(), showModeBadge = true, searchToggleSlot = null }) {
     const canControl = device => !readOnly || controlDeviceKeys.has(device.key);
     if (!container || typeof container.append !== "function") throw new TypeError("Device cards need a DOM container.");
     const cards = new Map();
@@ -1561,7 +1561,9 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
       search.value = "";
       applyFilter();
     });
-    headerActions.append(searchToggle, simulationBadge, reset);
+    // The page may give it a place in its header, which stays at the top in the app.
+    headerActions.append(...(searchToggleSlot ? [] : [searchToggle]), simulationBadge, reset);
+    searchToggleSlot?.append(searchToggle);
     const searchTools = el("div", "dc-search-tools");
     const searchField = el("fieldset", "form-field dc-search-field");
     const search = el("input", "dc-search");
@@ -1640,21 +1642,25 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
       pageDocument.addEventListener("keydown", sheetKeydown);
       pageDocument.addEventListener("iot-cardviewchange", cardViewChange);
     }
+    globalThis.addEventListener?.("storage", cardViewStorage);
     const scrollObserver = typeof IntersectionObserver === "function" ? new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting) && !loadMore.hidden) showMore();
     }, { rootMargin: "0px 0px 500px 0px" }) : null;
     scrollObserver?.observe(loadMore);
 
-    function setView(view) {
+    function setView(view, save = true) {
       const next = view === "tiles";
       if (destroyed || next === tileView) return;
       closeSheet({ immediate: true });
       tileView = next;
-      writeCardView(tileView ? "tiles" : "cards");
+      if (save) writeCardView(tileView ? "tiles" : "cards");
       container.classList.toggle("dc-view-tiles", tileView);
     }
     // Moje postavke (shared/mySettings.js) announces a new choice of cards or tiles.
     function cardViewChange(event) { setView(event.detail?.view); }
+    // Another tab chose (or storage was cleared): read it back, so an unknown value falls back to the default.
+    // Only follow it: writing it back would recreate a setting the other tab just cleared.
+    function cardViewStorage(event) { if (event.key === CARD_VIEW_KEY || event.key === null) setView(readCardView(), false); }
 
     // The sheet slides in and out. Without matchMedia (tests) or with reduced
     // motion it opens and closes at once.
@@ -2925,7 +2931,7 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
         selectedKeys.clear(); selectionMode = false; applyFilter();
         managementStatus.textContent = message; managementStatus.hidden = !message;
       },
-      destroy() { closeSheet({ immediate: true }); if (closingCard) finishClose(closingCard); pageDocument?.removeEventListener?.("keydown", sheetKeydown); pageDocument?.removeEventListener?.("iot-cardviewchange", cardViewChange); destroyed = true; scrollObserver?.disconnect(); drafts.clear(); commands.clear(); refreshes.clear(); cards.clear(); mirrors.clear(); selectedKeys.clear(); devices = []; displayOrder = []; headings.clear(); deviceIndex = null; devicePositions.clear(); devicesByKey.clear(); searchIndex.clear(); container.replaceChildren(); } };
+      destroy() { closeSheet({ immediate: true }); if (closingCard) finishClose(closingCard); pageDocument?.removeEventListener?.("keydown", sheetKeydown); pageDocument?.removeEventListener?.("iot-cardviewchange", cardViewChange); globalThis.removeEventListener?.("storage", cardViewStorage); destroyed = true; searchToggle.remove(); scrollObserver?.disconnect(); drafts.clear(); commands.clear(); refreshes.clear(); cards.clear(); mirrors.clear(); selectedKeys.clear(); devices = []; displayOrder = []; headings.clear(); deviceIndex = null; devicePositions.clear(); devicesByKey.clear(); searchIndex.clear(); container.replaceChildren(); } };
   }
 
   const api = { create };
@@ -3105,6 +3111,10 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
   function savedView() {
     try { return localStorage.getItem('iotElectric.dashboard.cardView') === 'tiles' ? 'tiles' : 'cards'; } catch { return 'cards'; }
   }
+  // Another open guide changed the view: the cards follow it (deviceCards.js), so the buttons do too.
+  window.addEventListener('storage', (event) => {
+    if (event.key === 'iotElectric.dashboard.cardView' || event.key === null) markView(savedView());
+  });
   function renderTrend() {
     const week = $('demo-period').value === 'week';
     const values = week ? [21.8, 22.3, 23.1, 22.7, 22.2, 21.9, 22.4] : [21.8, 21.6, 21.9, 22.4, 23.1, 23.5, 22.8, 22.4];

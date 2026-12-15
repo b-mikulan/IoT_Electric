@@ -81,7 +81,7 @@ for (const [themeName, tokens, extraPairs] of [["light", lightTokens, []], ["dar
   });
 }
 
-function loadTheme({ stored, storedSidebar, systemDark = false, storageThrows = false, reducedMotion = false, userAgent = "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0", elements, appTheme, body = null } = {}) {
+function loadTheme({ stored, storedSidebar, systemDark = false, storageThrows = false, reducedMotion = false, userAgent = "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0", elements, appTheme, body = null, windowExtra = {} } = {}) {
   const store = new Map([...(stored ? [["iotElectric.dashboard.theme", stored]] : []), ...(storedSidebar ? [["iotElectric.dashboard.sidebar", storedSidebar]] : [])]);
   const localStorage = {
     getItem(key) { if (storageThrows) throw new Error("blocked"); return store.has(key) ? store.get(key) : null; },
@@ -103,6 +103,7 @@ function loadTheme({ stored, storedSidebar, systemDark = false, storageThrows = 
     },
     documentElement: {
       dataset: {},
+      style: { props: {}, setProperty(name, value) { this.props[name] = value; } },
       classList: {
         add(name) { classes.add(name); classLog.push(`+${name}`); },
         remove(name) { classes.delete(name); classLog.push(`-${name}`); },
@@ -123,6 +124,7 @@ function loadTheme({ stored, storedSidebar, systemDark = false, storageThrows = 
     addEventListener() {},
   };
   const setTimeout = (callback, ms) => timers.push({ callback, ms });
+  Object.assign(window, windowExtra);
   vm.runInNewContext(themeScript, { window, document, CustomEvent, setTimeout, clearTimeout() {} });
   const runTimers = () => { for (const timer of timers.splice(0)) timer.callback(); };
   return { root: document.documentElement, theme: window.IoTTheme, store, events, classes, classLog, timers, runTimers };
@@ -171,7 +173,7 @@ test("the mobile app hides device card details", () => {
   assert.doesNotMatch(after, /\.dc-details[^{]*\{[^}]*display:\s*block/);
 });
 
-const appCss = () => ["devices/deviceCards.css", "dashboard/dashboard.css"]
+const appCss = () => ["shared/styles.css", "devices/deviceCards.css", "dashboard/dashboard.css"]
   .map((file) => fs.readFileSync(path.join(publicDirectory, file), "utf8")).join("\n");
 // The declaration block of the first rule whose selector list contains every given part.
 function ruleFor(css, ...parts) {
@@ -190,16 +192,31 @@ test("the mobile app drops the footer, the device count and the type label", () 
   }
 });
 
-test("the mobile app shows the brand and last check in one line and hides the page title visually", () => {
-  const css = appCss();
+test("every page in the mobile app has the one-line header, and the status bar keeps its dark band while scrolling", () => {
+  // The shared stylesheet, so Trendovi, Prijenos and the admin page get it too, not only Uređaji.
+  const css = fs.readFileSync(path.join(publicDirectory, "shared/styles.css"), "utf8");
   assert.match(ruleFor(css, ':root[data-app="mobile"]', ".page-header-copy") || "", /flex-direction:\s*row|display:\s*flex/);
-  assert.match(ruleFor(css, ':root[data-app="mobile"]', "#page-title") || "", /clip|position:\s*absolute/);
+  // Only Uređaji puts the last check in the title's place; the technical page keeps its title.
+  assert.match(ruleFor(css, ':root[data-app="mobile"]', ".dashboard-page #page-title") || "", /clip|position:\s*absolute/);
+  assert.equal([...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) => m[1].includes("#page-title") && !m[1].includes(".dashboard-page")).length, 0, "no page title is hidden outside Uređaji");
+  assert.match(ruleFor(css, ':root[data-app="mobile"]', "body:not(.dashboard-page)", ".last-sync") || "", /display:\s*none/, "the technical title is not cut short by the last check");
+  // "Uredi raspored" sits in the sticky header, so its tools stay just below it however far the page is scrolled.
+  const editBar = ruleFor(css, ':root[data-app="mobile"]', ".edit-bar") || "";
+  assert.match(editBar, /position:\s*sticky/);
+  assert.match(editBar, /top:\s*var\(--app-header-h/);
+  assert.match(ruleFor(css, ':root[data-app="mobile"]', ".page-header-description") || "", /display:\s*none/);
+  assert.match(ruleFor(css, ':root[data-app="mobile"]', ".page-header-actions:not(:has(") || "", /display:\s*none/, "a header with no visible action keeps no empty second line");
+  const band = ruleFor(css, ':root[data-app="mobile"]', "body::before") || "";
+  assert.match(band, /position:\s*fixed/, "fixed, so content and the drawer scroll beneath it");
+  assert.match(band, /safe-area-inset-top/);
 });
 
 test("search fields open only in the mobile app, and the sidebar replaces the app menu", () => {
   const css = appCss();
-  assert.match(ruleFor(css, ".dc-search-toggle") || "", /display:\s*none/, "search button is hidden on the web");
-  assert.match(ruleFor(css, ':root[data-app="mobile"]', ".dc-search-toggle") || "", /display:\s*(inline-)?(flex|grid|block)/);
+  const webToggle = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].find((match) => match[1].trim().endsWith(".dc-search-toggle") && !match[1].includes("data-app"));
+  assert.match(webToggle?.[2] || "", /display:\s*none/, "search button is hidden on the web");
+  assert.match(ruleFor(css, ':root[data-app="mobile"]', ".page-header-actions > .dc-search-toggle") || "", /margin-left:\s*auto/, "in the app it sits at the right of the header");
+  assert.match([...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].find((match) => match[1].trim().endsWith(':root[data-app="mobile"] .dc-search-toggle'))?.[2] || "", /display:\s*(inline-)?(flex|grid|block)/);
   const fields = ruleFor(css, ':root[data-app="mobile"]', ":not(.dc-search-open)", ".dc-search-field");
   assert.ok(fields && /display:\s*none/.test(fields), "the search field stays closed until opened");
   assert.equal(ruleFor(css, ".app-menu"), null, "no app menu rules are left");
@@ -240,13 +257,15 @@ test("inside the app the theme comes from the app, is never stored and has no sw
   assert.equal(web[0].className, "theme-switch", "the web keeps its switch and ignores the app's value");
 });
 
-test("inside the app a back arrow leads to the app's home screen, in the header or in a bar of its own", () => {
+test("inside the app a back arrow leads to the app's home screen, in the drawer or in a bar of its own", () => {
+  const drawer = [];
   const header = [];
-  loadTheme({ userAgent: appAgent, elements: { ".page-header-copy": { prepend: (node) => header.push(node) } } });
-  assert.equal(header.length, 1);
-  assert.equal(header[0].className, "app-back");
-  assert.equal(header[0].href, "https://localhost/");
-  assert.equal(header[0].attributes["aria-label"], "Natrag na početnu");
+  loadTheme({ userAgent: appAgent, elements: { "#app-sidebar": { prepend: (node) => drawer.push(node) }, ".page-header-copy": { prepend: (node) => header.push(node) } } });
+  assert.deepEqual(header, [], "the header keeps only the menu button");
+  assert.equal(drawer.length, 1);
+  assert.equal(drawer[0].className, "sidebar-home");
+  assert.equal(drawer[0].href, "https://localhost/");
+  assert.match(drawer[0].innerHTML, /Početni ekran/);
   const body = [];
   loadTheme({ userAgent: appAgent, elements: { ".dashboard-auth-panel": {} }, body: { prepend: (node) => body.push(node) } });
   assert.equal(body[0].className, "app-bar", "the sign-in page gets a bar with the arrow");
@@ -282,9 +301,11 @@ test("the bundled Barlow is only used inside the app and the sign-in page may lo
   assert.match(font.headers.get("content-type"), /font\/woff2/);
 });
 
-test("in the app the search opens below the view switch and the header keeps one top line", () => {
+test("in the app the search field opens just under the header and the header keeps one top line", () => {
   const css = appCss();
-  assert.match(ruleFor(css, ':root[data-app="mobile"]', ".dc-header-actions") || "", /order:\s*-1/);
+  const field = ruleFor(css, ':root[data-app="mobile"]', ".dc-search-open", ".dc-search-tools") || "";
+  assert.match(field, /position:\s*sticky/, "seen wherever the page is scrolled");
+  assert.match(field, /top:\s*var\(--app-header-h/);
   assert.match(ruleFor(css, ':root[data-app="mobile"]', ".page-header-side") || "", /display:\s*contents/);
   assert.match(ruleFor(css, ':root[data-app="mobile"]', ".demo-badge-more") || "", /display:\s*none/);
   const page = fs.readFileSync(path.join(publicDirectory, "pages/index.html"), "utf8");
@@ -375,4 +396,21 @@ test("every page applies the theme before its stylesheets, including the sign-in
     assert.equal(response.status, 200, page);
     assertThemeLoadsFirst(await response.text(), page);
   }
+});
+
+test("in the app the header stays at the top, and jumps to a floor or section land below it", () => {
+  const css = appCss();
+  assert.match(ruleFor(css, ':root[data-app="mobile"]', ".app-header {") || ruleFor(css, ':root[data-app="mobile"] .app-header') || "", /position:\s*sticky/);
+  assert.match(css, /:root\[data-app="mobile"\]\s*\{[^}]*scroll-padding-top:\s*var\(--app-header-h/);
+  const header = { offsetHeight: 120 };
+  const observed = [];
+  class ResizeObserver { constructor(callback) { this.callback = callback; } observe(node) { observed.push([node, this.callback]); } }
+  const app = loadTheme({ userAgent: appAgent, elements: { "#app-sidebar": { prepend() {} }, ".app-header": header }, windowExtra: { ResizeObserver } });
+  assert.equal(app.root.style.props["--app-header-h"], "120px");
+  assert.equal(observed[0][0], header, "a header that grows (Uredi raspored, a wrapped status) is measured again");
+  header.offsetHeight = 180;
+  observed[0][1]();
+  assert.equal(app.root.style.props["--app-header-h"], "180px");
+  const web = loadTheme({ elements: { ".app-header": header, ".page-header-actions": { append() {} } }, windowExtra: { ResizeObserver } });
+  assert.equal(web.root.style.props["--app-header-h"], undefined, "the web header scrolls with the page");
 });
