@@ -191,8 +191,9 @@ Two tile changes apply to the web dashboard too:
 
 These choices come from the spike findings in the spec:
 
-- `server.allowNavigation: ["*"]` keeps a dashboard on any host inside the app.
-  Without it, Android opens the dashboard in the external browser.
+- `server.allowNavigation` is empty. `MainActivity.shouldOverrideUrlLoading`
+  keeps the bundled shell pages and the saved server (same scheme, host and
+  port) in the app; every other address opens in the external browser.
 - `server.cleartext: true` is needed for HTTP installations on the LAN.
 - `server.errorPath: "offline.html"` is shown for network failures only.
   `MainActivity` replaces the WebView client so that HTTP errors such as a
@@ -202,8 +203,10 @@ These choices come from the spike findings in the spec:
 - `MainActivity.onPause` flushes cookies. Otherwise a fresh login is lost when
   the app is closed within about 30 s.
 
-Dashboard pages do not get the `window.Capacitor` wrapper. They can still reach
-the raw `androidBridge` channel, so any page opened in the app can call native
-plugins. This is a spike setting: production builds must restrict navigation
-to the saved origin. See the security finding in the spec. Native behaviour
-otherwise lives in `MainActivity` or on the bundled shell pages.
+Dashboard pages do not get the `window.Capacitor` wrapper and do not need the
+native bridge: push registration reads the session cookie natively. With an
+empty `allowNavigation`, Capacitor offers the raw `androidBridge` channel only
+to the shell pages (`https://localhost`). The spike's `["*"]` exposed it to
+every page (see the security finding in the spec). After a Capacitor upgrade,
+check on a phone that `typeof androidBridge` is `"undefined"` on the dashboard.
+Native behaviour otherwise lives in `MainActivity` or on the bundled shell pages.

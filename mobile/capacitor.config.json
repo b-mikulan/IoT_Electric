@@ -13,9 +13,7 @@
     }
   },
   "server": {
-    "allowNavigation": [
-      "*"
-    ],
+    "allowNavigation": [],
     "cleartext": true,
     "errorPath": "offline.html"
   }
