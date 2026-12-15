@@ -13,13 +13,14 @@ from urllib.parse import urlsplit
 
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
-from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
-from starlette.responses import FileResponse, JSONResponse, Response
+from starlette.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
+from auth import GuardMiddleware, Login
 from checker import Checker
+from https_server import public_https
 from status import quiet_client_logs
 from store import Store
 
@@ -91,24 +92,14 @@ def _color(value) -> str:
 DUPLICATE_TAG = "Tag s tim nazivom već postoji."
 
 
-class GuardMiddleware(BaseHTTPMiddleware):
-    """No login yet: refuse foreign Host (DNS rebinding) and cross-site writes."""
-
-    def __init__(self, app, allowed_hosts: list[str]):
-        super().__init__(app)
-        self.allowed = {h.lower() for h in allowed_hosts}
-
-    async def dispatch(self, request: Request, call_next):
-        if request.headers.get("host", "").lower() not in self.allowed:
-            return JSONResponse({"error": "Nedopušten host."}, status_code=403)
-        origin = request.headers.get("origin")
-        if request.method in ("POST", "PUT", "PATCH", "DELETE") and origin is not None:
-            if urlsplit(origin).netloc.lower() not in self.allowed:
-                return JSONResponse({"error": "Nedopušten izvor zahtjeva."}, status_code=403)
-        return await call_next(request)
-
-
 def create_app(store: Store, checker: Checker, allowed_hosts: list[str], interval_s: int = 0) -> Starlette:
+    login = Login(store)
+
+    async def login_page(request):
+        if request.state.user:
+            return RedirectResponse("/", status_code=303)
+        return FileResponse(STATIC / "login.html")
+
     def exists(cid: int) -> bool:
         return cid in store.connection_ids()
 
@@ -219,6 +210,11 @@ def create_app(store: Store, checker: Checker, allowed_hosts: list[str], interva
             task.cancel()
 
     routes = [
+        Route("/login", login_page),
+        Route("/api/session", login.session),
+        Route("/api/login", login.login, methods=["POST"]),
+        Route("/api/setup", login.setup, methods=["POST"]),
+        Route("/api/logout", login.logout, methods=["POST"]),
         Route("/", index),
         Route("/api/connections", list_connections, methods=["GET"]),
         Route("/api/connections", create_connection, methods=["POST"]),
@@ -237,7 +233,7 @@ def create_app(store: Store, checker: Checker, allowed_hosts: list[str], interva
         Mount("/static", StaticFiles(directory=STATIC, check_dir=False)),
     ]
     return Starlette(routes=routes, lifespan=lifespan,
-                     middleware=[Middleware(GuardMiddleware, allowed_hosts=allowed_hosts)])
+                     middleware=[Middleware(GuardMiddleware, allowed_hosts=allowed_hosts, login=login)])
 
 
 def main() -> None:
@@ -253,9 +249,13 @@ def main() -> None:
     hosts = os.environ.get("MONITOR_ALLOWED_HOSTS") or f"127.0.0.1:{port},localhost:{port}"
     store = Store(os.environ.get("MONITOR_DB_FILE", "/data/monitor.sqlite"), key)
     checker = Checker(store, concurrency=int(os.environ.get("MONITOR_CONCURRENCY", "10")))
-    app = create_app(store, checker, [h.strip() for h in hosts.split(",") if h.strip()],
-                     interval_s=int(os.environ.get("MONITOR_INTERVAL_S", "3600")))
-    uvicorn.run(app, host=os.environ.get("MONITOR_BIND", "127.0.0.1"), port=port)
+    with public_https(os.environ.get("MONITOR_PUBLIC_IP", ""), port) as public_host:
+        allowed = [h.strip() for h in hosts.split(",") if h.strip()]
+        if public_host:
+            allowed.append(public_host)
+        app = create_app(store, checker, allowed, interval_s=int(os.environ.get("MONITOR_INTERVAL_S", "3600")))
+        uvicorn.run(app, host=os.environ.get("MONITOR_BIND", "127.0.0.1"), port=port,
+                    forwarded_allow_ips="127.0.0.1", proxy_headers=True)
 
 
 if __name__ == "__main__":

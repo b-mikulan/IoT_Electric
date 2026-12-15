@@ -12,6 +12,12 @@ from datetime import datetime, timedelta, timezone
 from cryptography.fernet import Fernet
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS monitor_users (
+    username TEXT PRIMARY KEY,
+    role TEXT NOT NULL CHECK (role IN ('admin', 'viewer')),
+    salt BLOB NOT NULL,
+    password_hash BLOB NOT NULL
+);
 CREATE TABLE IF NOT EXISTS connections (
     id INTEGER PRIMARY KEY AUTOINCREMENT,  -- ids are never reused: a late result must not land on a new connection
     name TEXT NOT NULL,
@@ -70,6 +76,24 @@ class Store:
 
     def close(self) -> None:
         self._db.close()
+
+    def has_users(self) -> bool:
+        return self._db.execute("SELECT 1 FROM monitor_users LIMIT 1").fetchone() is not None
+
+    def initialize_users(self, admin: tuple[bytes, bytes], viewer: tuple[bytes, bytes]) -> bool:
+        with self._lock, self._db:
+            self._db.execute("BEGIN IMMEDIATE")
+            if self.has_users():
+                return False
+            self._db.executemany(
+                "INSERT INTO monitor_users(username, role, salt, password_hash) VALUES (?, ?, ?, ?)",
+                [("admin", "admin", *admin), ("pregled", "viewer", *viewer)])
+            return True
+
+    def user(self, username: str):
+        return self._db.execute(
+            "SELECT username, role, salt, password_hash FROM monitor_users WHERE username = ?",
+            (username,)).fetchone()
 
     def _encrypt(self, url: str, token: str | None) -> bytes:
         return self._fernet.encrypt(json.dumps({"url": url, "token": token}).encode())

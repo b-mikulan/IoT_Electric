@@ -1,0 +1,28 @@
+{
+	admin off
+	http_port 8080
+	default_sni {$PUBLIC_IP}
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+	}
+}
+
+# Only ACME HTTP-01 challenges are handled on host port 80.
+http://:8080 {
+	respond 404
+}
+
+https://{$PUBLIC_IP}:8443 {
+	tls {
+		issuer acme https://acme-v02.api.letsencrypt.org/directory {
+			profile shortlived
+			alt_http_port 8080
+			disable_tlsalpn_challenge
+		}
+	}
+	reverse_proxy 127.0.0.1:{$APP_PORT} {
+		header_up Host {$PUBLIC_IP}:8443
+		header_up X-Forwarded-Proto https
+	}
+}

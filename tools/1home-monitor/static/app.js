@@ -10,6 +10,7 @@ let tags = [];
 let tagging = null;  // connection id whose tags dialog is open
 let editing = null;
 let timer = null;
+let viewer = false;
 
 function fmtTime(iso) {
   if (!iso) return "—";
@@ -21,6 +22,7 @@ function fmtTime(iso) {
 
 async function api(path, options = {}) {
   const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...options });
+  if (res.status === 401) location.replace("/login");
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     throw new Error(data.error || `Greška ${res.status}`);
@@ -110,9 +112,6 @@ function renderRow(c) {
   const tagNames = c.tags.filter((id) => byId.has(id)).map((id) => byId.get(id).name);
   summary.setAttribute("aria-label", `${c.name}, ${$(".state", li).textContent}`
     + (tagNames.length ? `, tagovi: ${tagNames.join(", ")}` : "") + ", prikaži detalje");
-  const tagsBtn = $(".tags-btn", li);
-  tagsBtn.setAttribute("aria-label", `Tagovi za ${c.name}`);
-  tagsBtn.addEventListener("click", () => openTags(c.id));
   const show = (on) => {
     details.hidden = !on;
     summary.setAttribute("aria-expanded", String(on));
@@ -126,7 +125,15 @@ function renderRow(c) {
 
   const check = $(".check", li);
   check.disabled = c.running;
+  check.setAttribute("aria-label", `Provjeri ${c.name}`);
   check.addEventListener("click", () => run(() => api(`/api/connections/${c.id}/check`, { method: "POST" })));
+  if (viewer) {
+    for (const button of li.querySelectorAll(".tags-btn, .edit, .delete")) button.remove();
+    return li;
+  }
+  const tagsBtn = $(".tags-btn", li);
+  tagsBtn.setAttribute("aria-label", `Tagovi za ${c.name}`);
+  tagsBtn.addEventListener("click", () => openTags(c.id));
   $(".edit", li).addEventListener("click", () => openDialog(c));
   $(".delete", li).addEventListener("click", () => {
     if (confirm(`Obrisati konekciju „${c.name}” i njenu povijest? Ovo se ne može poništiti.`)) {
@@ -171,7 +178,7 @@ function renderList() {
   $("#list").replaceChildren(...shown.map(renderRow));
   $("#empty").hidden = shown.length > 0;
   $("#empty").textContent = items.length ? "Nijedan stan ne odgovara filteru."
-    : "Još nema konekcija. Dodaj prvu gumbom „+ Dodaj”.";
+    : viewer ? "Još nema konekcija." : "Još nema konekcija. Dodaj prvu gumbom „+ Dodaj”.";
   $("#filter-count").textContent = filters.size ? `Prikazano ${shown.length} od ${items.length}` : "";
 }
 
@@ -368,26 +375,32 @@ $("#manage-tags").addEventListener("click", () => {
   $("#manage-dialog").showModal();
 });
 $("#manage-done").addEventListener("click", () => $("#manage-dialog").close());
-function showTheme() {
-  const current = document.documentElement.dataset.theme || "system";
-  for (const b of document.querySelectorAll("[data-theme-choice]")) {
-    b.setAttribute("aria-pressed", String(b.dataset.themeChoice === current));
-  }
-}
-for (const b of document.querySelectorAll("[data-theme-choice]")) {
-  b.addEventListener("click", () => {
-    const choice = b.dataset.themeChoice;
-    if (choice === "system") delete document.documentElement.dataset.theme;
-    else document.documentElement.dataset.theme = choice;
-    try {
-      if (choice === "system") localStorage.removeItem("onehomeMonitor.theme");
-      else localStorage.setItem("onehomeMonitor.theme", choice);
-    } catch (e) { /* storage blocked: the choice lasts until reload */ }
-    showTheme();
-  });
-}
-showTheme();
 
 $("#filter-clear").addEventListener("click", () => { filters.clear(); renderList(); });
 
-refresh();
+$("#logout").addEventListener("click", async () => {
+  try {
+    await api("/api/logout", { method: "POST" });
+    location.replace("/login");
+  } catch (e) {
+    $("#meta").textContent = e.message;
+  }
+});
+
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) location.reload();
+});
+
+async function start() {
+  const { user } = await api("/api/session");
+  if (!user) return location.replace("/login");
+  viewer = user.role !== "admin";
+  $("#account").textContent = user.username;
+  if (!viewer) {
+    $("#manage-tags").hidden = false;
+    $("#add").hidden = false;
+  }
+  await refresh();
+}
+
+start().catch((e) => { $("#meta").textContent = e.message; });

@@ -80,7 +80,7 @@ starom serveru) i odmah pokreće novu provjeru, i kad je stara još u tijeku.
 
 ### Ključ za šifriranje
 
-Kopiraj `.env.example` u `.env` i upiši `MONITOR_SECRET_KEY`. Ključ se
+Samo pri novoj instalaciji kopiraj `.env.example` u `.env` i upiši `MONITOR_SECRET_KEY`. Ključ se
 generira ovom naredbom:
 
 ```
@@ -93,14 +93,32 @@ dodati ponovno.** `.env` je ignoriran u gitu.
 
 ### Pokretanje u Dockeru
 
-Iz mape `tools/1home-monitor`:
+Iz mape `tools/1home-monitor` pokreni jedan kontejner za monitor i prijavu.
+Za javni pristup najprije uključi [HTTPS na VM-u](#javni-https-na-vm-u).
 
-```
-docker compose up --build -d
+```bash
+docker compose up -d --build
 ```
 
-Baza je na Docker volumenu `monitor-data`. Servis je odvojen od dashboarda i
-middlewarea i ima vlastiti compose.
+Otvori `http://localhost:3010` na računalu s Dockerom ili kroz SSH tunel do VM-a.
+Prvi put postavi dvije različite lozinke od najmanje 15 znakova, pa se prijavi.
+Obrazac za postavljanje računa dostupan je samo lokalno dok nema računa.
+Za daljnje nadogradnje dovoljno je ponoviti istu Compose naredbu.
+
+| Račun | Ovlasti |
+| --- | --- |
+| `pregled` | Vidi sve stanove, probleme, povijest i tagove, filtrira i pokreće provjeru jednog ili svih stanova. |
+| `admin` | Sve ovlasti pregleda te dodavanje, uređivanje i brisanje konekcija i tagova. |
+
+**Provjeri sve** uključuje i stanove skrivene filtrom. Rezultati se spremaju
+u povijest. Oba računa mogu se prijaviti lokalno i preko javnog HTTPS-a.
+Sesija istječe nakon 8 sati, pri odjavi ili pri restartu. Monitor u SQLite
+sprema samo sol i scrypt sažetak lozinke. Prijava je obavezna i za API s
+podacima i provjerama. Za izmjene se provjerava i zaglavlje `Origin`.
+
+Pri nadogradnji ostavi isti direktorij, Compose projekt, volumen `monitor-data`
+i ključ u `.env`. Monitor dodaje tablicu za račune u postojeću bazu.
+Nemoj pokretati `docker compose down -v` jer se time briše i baza.
 
 ### Pokretanje bez Dockera
 
@@ -110,7 +128,7 @@ $env:MONITOR_SECRET_KEY="<ključ>"; $env:MONITOR_DB_FILE="monitor.sqlite"; .venv
 
 ### Prebacivanje na drugo računalo
 
-Sve konekcije i povijest su u jednoj datoteci, `monitor.sqlite`. Na novom
+Svi računi, konekcije i povijest su u jednoj datoteci, `monitor.sqlite`. Na novom
 mjestu treba ta datoteka i **isti `MONITOR_SECRET_KEY`** u `.env`, inače se
 konekcije ne mogu dešifrirati.
 
@@ -138,18 +156,48 @@ mogao mijenjati. Nakon prebacivanja obriši lokalnu kopiju `monitor.sqlite`.
 | Varijabla | Zadano | Značenje |
 | --- | --- | --- |
 | `MONITOR_SECRET_KEY` | (obavezno) | Ključ za šifriranje URL-ova i API ključeva. |
-| `MONITOR_INTERVAL_S` | `3600` | Razmak automatskih provjera; `0` ih gasi (npr. kad provjere okida Cloud Scheduler preko `POST /api/check`). |
+| `MONITOR_INTERVAL_S` | `3600` | Razmak automatskih provjera u sekundama. Vrijednost `0` isključuje automatske provjere. |
 | `MONITOR_CONCURRENCY` | `10` | Najviše istovremenih provjera. |
-| `MONITOR_PORT` | `3010` | Port servisa; Compose ga koristi i za objavljeni port. |
+| `MONITOR_PORT` | `3010` | Lokalni port. Portovi 8080 i 8443 rezervirani su za HTTPS servis. |
 | `MONITOR_BIND` | `127.0.0.1` | Adresa na kojoj servis sluša; Docker slika postavlja `0.0.0.0`, a compose port veže samo na `127.0.0.1`. |
 | `MONITOR_ALLOWED_HOSTS` | `127.0.0.1:<port>,localhost:<port>` | Dopuštene vrijednosti zaglavlja `Host` (i `Origin` za izmjene). |
 | `MONITOR_DB_FILE` | `/data/monitor.sqlite` | SQLite baza. |
+| `MONITOR_HTTPS_BIND` | (prazno) | Za javni pristup preko Composea postavi `0.0.0.0`. |
+| `MONITOR_PUBLIC_IP` | `auto` uz HTTPS | Dohvati javni IPv4 iz metapodataka Google Compute Enginea ili upiši javni IPv4 ručno. |
 
-### Sigurnost
+### Javni HTTPS na VM-u
 
-Servis još nema prijavu. Zato je u composeu vezan samo na `127.0.0.1` i
-odbija zahtjeve sa stranim `Host` ili `Origin` zaglavljem. Prije izlaganja na
-internet treba dodati login.
+U postojeći `.env` u direktoriju monitora dodaj jedan redak:
+
+```dotenv
+MONITOR_HTTPS_BIND=0.0.0.0
+```
+
+Na vatrozidu omogući ulazni TCP 80 za izdavanje i obnovu certifikata i
+TCP 8443 za preglednike. Port 8443 možeš ograničiti na IP adrese korisnika.
+Port 3010 ostavi zatvoren prema internetu. Ako je stari zasebni viewer još
+pokrenut, zaustavi ga u njegovom direktoriju kako bi oslobodio portove.
+
+Pokreni `docker compose up -d --build` iz direktorija monitora. U istom
+kontejneru Caddy preuzima i obnavlja kratkotrajni Let's Encrypt certifikat za
+javni IP. Monitor sam obrađuje prijavu i ovlasti. Stara skripta `setup.py`
+i njezina lozinka se ne koriste. Nakon lokalnog postavljanja računa otvori
+`https://JAVNI_IP:8443`. Pričekaj valjani certifikat prije prijave.
+Kad se javni IP promijeni, ponovo pokreni kontejner da osvježi adresu.
+Kod ručno upisanog IP-a ažuriraj i `.env`, pa ponovi Compose naredbu.
+
+Ako se stranica ne otvara, provjeri servis iz direktorija monitora na VM-u:
+
+```bash
+docker compose ps
+docker compose logs --tail=80
+curl -fsS http://127.0.0.1:3010/api/session
+```
+
+`/api/session` vraća stanje prijave i postavljanja računa. Lokalna provjera
+ne provjerava javni certifikat ni pravila vatrozida. Ako nije moguće utvrditi
+javni IP, lokalna prijava ostaje dostupna. Za gašenje javnog pristupa ukloni
+`MONITOR_HTTPS_BIND`, ponovi Compose naredbu i zatvori nepotrebna pravila.
 
 ## Testovi
 

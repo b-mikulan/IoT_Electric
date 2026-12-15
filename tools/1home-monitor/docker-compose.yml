@@ -3,13 +3,21 @@
 services:
   onehome-monitor:
     build: .
-    # No login yet: reachable only from this machine.
+    # Local setup/SSH remains on loopback. Only publish TLS when explicitly enabled.
     ports:
       - "127.0.0.1:${MONITOR_PORT:-3010}:${MONITOR_PORT:-3010}"
+      - "${MONITOR_HTTPS_BIND:-127.0.0.1}:${MONITOR_HTTPS_BIND:+80}:8080"
+      - "${MONITOR_HTTPS_BIND:-127.0.0.1}:${MONITOR_HTTPS_BIND:+8443}:8443"
     env_file: .env
     environment:
       # also when it is set in the shell and not in .env
       MONITOR_PORT: ${MONITOR_PORT:-3010}
+      MONITOR_PUBLIC_IP: ${MONITOR_HTTPS_BIND:+${MONITOR_PUBLIC_IP:-auto}}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ['MONITOR_PORT'] + '/api/session', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
     volumes:
       - "monitor-data:/data"
     restart: unless-stopped

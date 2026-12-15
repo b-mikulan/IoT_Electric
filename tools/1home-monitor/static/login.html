@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="hr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prijava · 1Home Monitor</title>
+  <script src="/static/theme.js"></script>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/login.js" defer></script>
+</head>
+<body class="login-page">
+  <main>
+    <section class="login-panel" aria-labelledby="heading">
+      <div class="brand">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path d="M3 11 12 3 21 11V21H3Z M6 15H9L11 11 13 18 15 15H18"/>
+        </svg>
+        1Home Monitor
+      </div>
+      <h1 id="heading">Prijava</h1>
+      <p class="hint" id="message" role="status">Učitavanje…</p>
+      <form method="post" id="login" hidden>
+        <label>Korisničko ime
+          <input name="username" required autocomplete="username" autocapitalize="off" spellcheck="false">
+        </label>
+        <label>Lozinka
+          <input name="password" type="password" required autocomplete="current-password">
+        </label>
+        <button class="btn primary" type="submit">Prijavi se</button>
+      </form>
+      <form method="post" id="setup" hidden>
+        <label>Lozinka za račun admin
+          <input name="admin" type="password" required minlength="15" maxlength="256" autocomplete="new-password">
+        </label>
+        <label>Lozinka za račun pregled
+          <input name="pregled" type="password" required minlength="15" maxlength="256" autocomplete="new-password">
+        </label>
+        <button class="btn primary" type="submit">Spremi račune</button>
+      </form>
+      <p class="error" id="error" role="alert"></p>
+    </section>
+    <div class="theme" role="group" aria-label="Tema">
+      <button type="button" class="btn sm" data-theme-choice="light">Svijetla</button>
+      <button type="button" class="btn sm" data-theme-choice="dark">Tamna</button>
+      <button type="button" class="btn sm" data-theme-choice="system">Sustav</button>
+    </div>
+  </main>
+</body>
+</html>

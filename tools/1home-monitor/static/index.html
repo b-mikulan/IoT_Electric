@@ -13,13 +13,17 @@
     <p class="meta" id="meta">Učitavanje…</p>
     <div class="actions">
       <button type="button" class="btn primary" id="check-all">Provjeri sve</button>
-      <button type="button" class="btn" id="manage-tags">Tagovi</button>
-      <button type="button" class="btn" id="add">+ Dodaj</button>
+      <button type="button" class="btn" id="manage-tags" hidden>Tagovi</button>
+      <button type="button" class="btn" id="add" hidden>+ Dodaj</button>
     </div>
     <div class="theme" role="group" aria-label="Tema">
       <button type="button" class="btn sm" data-theme-choice="light">Svijetla</button>
       <button type="button" class="btn sm" data-theme-choice="dark">Tamna</button>
       <button type="button" class="btn sm" data-theme-choice="system">Sustav</button>
+    </div>
+    <div class="account">
+      <span id="account"></span>
+      <button type="button" class="btn sm" id="logout">Odjava</button>
     </div>
   </header>
   <div class="filters" id="filters" role="group" aria-label="Filter po tagovima" hidden>

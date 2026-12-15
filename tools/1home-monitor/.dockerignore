@@ -4,3 +4,5 @@ servers.json
 servers.example.json
 .env
 tests
+*.sqlite*
+.env.*

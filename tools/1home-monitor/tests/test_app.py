@@ -8,6 +8,7 @@ from cryptography.fernet import Fernet
 from starlette.testclient import TestClient
 
 import app as app_module
+from auth import password_hash
 from checker import Checker
 from store import Store
 
@@ -23,13 +24,22 @@ async def fake_probe(server):
 
 
 class AppTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.admin = password_hash("test-admin-password")
+        cls.viewer = password_hash("test-viewer-password")
+
     def setUp(self):
         fd, self.path = tempfile.mkstemp(suffix=".sqlite")
         os.close(fd)
         self.store = Store(self.path, Fernet.generate_key().decode())
         self.checker = Checker(self.store, probe=fake_probe)
-        self.client = TestClient(app_module.create_app(self.store, self.checker, ["testserver"]))
+        self.store.initialize_users(self.admin, self.viewer)
+        self.client = TestClient(app_module.create_app(self.store, self.checker, ["testserver"]),
+                                 base_url="https://testserver", headers={"Origin": "https://testserver"})
         self.client.__enter__()
+        response = self.client.post("/api/login", json={"username": "admin", "password": "test-admin-password"})
+        self.assertEqual(response.status_code, 200)
 
     def tearDown(self):
         self.client.__exit__(None, None, None)
@@ -110,7 +120,7 @@ class AppTest(unittest.TestCase):
         evil = {"Origin": "http://evil.example"}
         self.assertEqual(self.client.post("/api/check", headers=evil).status_code, 403)
         self.assertEqual(self.client.get("/api/status", headers=evil).status_code, 200)
-        self.assertEqual(self.client.post("/api/check", headers={"Origin": "http://testserver"}).status_code, 202)
+        self.assertEqual(self.client.post("/api/check", headers={"Origin": "https://testserver"}).status_code, 202)
 
     def tag(self, name="naš router", color="#2e7d46"):
         r = self.client.post("/api/tags", json={"name": name, "color": color})
