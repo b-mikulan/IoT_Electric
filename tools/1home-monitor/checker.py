@@ -59,13 +59,10 @@ class Checker:
             summary, overview, err = {"online": 0, "total": 0, "offline_count": 0,
                                       "knx": [], "offline_devices": []}, None, None
             result_status = "empty"
-        elif not err and summary["total"] is None:
-            summary, overview, err = None, None, "Nepotpun odgovor servera: nema broja uređaja."
-            result_status = "offline"
-        elif not err and summary["total"] == 0:
-            result_status = "empty"
         elif err:
             result_status = "offline"
+        elif summary["total"] == 0:
+            result_status = "empty"
         else:
             result_status = "ok" if summary["offline_count"] == 0 else "degraded"
         return self.store.record_check(cid, {

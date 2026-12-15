@@ -8,15 +8,17 @@ Exit code: 0 all fine, 1 a server or device is offline.
 
 import asyncio
 import json
+import logging
 import sys
 
-from mask import mask_json, mask_text, secrets_for
+from mask import mask_text, secrets_for
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from mcp.shared._httpx_utils import create_mcp_http_client
 
 TIMEOUT_S = 20
 TOOL = "system_overview"  # the only tool this code may call: A403 keys can also control devices
+INCOMPLETE = "Nepotpun odgovor servera: nema broja uređaja."
 
 
 def summarize(overview: dict) -> dict:
@@ -56,38 +58,60 @@ async def probe(server: dict) -> tuple[dict | None, dict | None, str | None]:
     """Return (summary, overview, error); any failure to reach the server is an error."""
     try:
         overview = await asyncio.wait_for(fetch_overview(server), TIMEOUT_S)
-        return summarize(overview), overview, None
+        summary = summarize(overview)
+        if summary["total"] is None:
+            return None, None, INCOMPLETE
+        return summary, overview, None
     except Exception as e:
         while isinstance(e, ExceptionGroup):  # the SDK wraps errors in task groups
             e = e.exceptions[0]
         return None, None, f"{type(e).__name__}: {e}"
 
 
-async def check(server: dict, n: int) -> tuple[str, dict | None, str | None]:
-    summary, _, err = await probe(server)
-    # cron output is a log: never the URL or key, also not inside an error message
-    hide = secrets_for(server["url"], server.get("token"))
-    return server.get("name") or f"server {n}", summary and mask_json(summary, hide), err and mask_text(err, hide)
+def quiet_client_logs() -> None:
+    # the MCP SDK and HTTP clients can log redirect targets and tracebacks containing the server URL
+    # disabling a parent is not enough: child loggers (mcp.client.*) still propagate to root
+    for name in ("mcp", "httpx", "httpx2", "httpcore"):
+        log = logging.getLogger(name)
+        log.propagate = False
+        log.handlers = [logging.NullHandler()]  # a handler stops logging's last-resort stderr output
+
+
+async def check(server: dict, n: int) -> tuple[bool, list[str]]:
+    """One server's report: (all fine, lines). Cron output is a log, so it never holds the URL or key."""
+    try:
+        hide = secrets_for(server["url"], server.get("token"))
+    except Exception:  # one bad entry must not stop the report; the exception text may hold the URL
+        return False, [f"[OFFLINE] server {n}: neispravan unos u popisu servera (url ili token)"]
+
+    def show(value) -> str:
+        return mask_text(str(value), hide)
+
+    label = str(server.get("name") or "")
+    if not label or show(label) != label:  # a name holding the host or key would say only ***
+        label = f"server {n}"
+    s, _, err = await probe(server)
+    if err:
+        return False, [f"[OFFLINE] {label}: {show(err)}"]
+    fine = s["offline_count"] == 0
+    knx = ", ".join(show(k) for k in s["knx"])
+    return fine, [
+        f'[ONLINE ] {show(s["name"])} ({label}) - {"OK" if fine else "DEGRADED"}'
+        f' - devices {s["online"]}/{s["total"]} online, KNX {knx}',
+        *(f"            offline: {show(d)}" for d in s["offline_devices"]),
+    ]
 
 
 async def main(path: str) -> int:
+    quiet_client_logs()
     with open(path, encoding="utf-8") as f:
         servers = json.load(f)
     results = await asyncio.gather(*(check(s, n) for n, s in enumerate(servers, 1)))
-
-    bad = False
-    for label, s, err in results:
-        if err:
-            bad = True
-            print(f"[OFFLINE] {label}: {err}")
-            continue
-        state = "OK" if s["offline_count"] == 0 else "DEGRADED"
-        bad |= state != "OK"
-        print(f'[ONLINE ] {s["name"]} ({label}) - {state} - devices {s["online"]}/{s["total"]} online, KNX {", ".join(s["knx"])}')
-        for d in s["offline_devices"]:
-            print(f"            offline: {d}")
-    return 1 if bad else 0
+    for _, lines in results:
+        print("\n".join(lines))
+    return 0 if all(fine for fine, _ in results) else 1
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(errors="replace")  # a redirected Windows console may lack š, đ or ž
     sys.exit(asyncio.run(main(sys.argv[1] if len(sys.argv) > 1 else "servers.json")))

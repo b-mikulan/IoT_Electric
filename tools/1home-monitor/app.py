@@ -5,7 +5,6 @@ Run: MONITOR_SECRET_KEY=... python app.py
 
 import asyncio
 import contextlib
-import logging
 import os
 import re
 import sys
@@ -21,6 +20,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from checker import Checker
+from status import quiet_client_logs
 from store import Store
 
 STATIC = Path(__file__).with_name("static")
@@ -238,15 +238,6 @@ def create_app(store: Store, checker: Checker, allowed_hosts: list[str], interva
     ]
     return Starlette(routes=routes, lifespan=lifespan,
                      middleware=[Middleware(GuardMiddleware, allowed_hosts=allowed_hosts)])
-
-
-def quiet_client_logs() -> None:
-    # the MCP SDK and HTTP clients can log redirect targets and tracebacks containing the server URL
-    # disabling a parent is not enough: child loggers (mcp.client.*) still propagate to root
-    for name in ("mcp", "httpx", "httpx2", "httpcore"):
-        log = logging.getLogger(name)
-        log.propagate = False
-        log.handlers = [logging.NullHandler()]  # a handler stops logging's last-resort stderr output
 
 
 def main() -> None:

@@ -4,6 +4,7 @@ import re
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from cryptography.fernet import Fernet
 
@@ -204,9 +205,10 @@ class CheckerTest(unittest.TestCase):
     def test_answer_without_device_count_is_not_ok(self):
         cid = self.add("a")
 
-        async def probe(server):
-            return {**summary(0, 0), "total": None}, {}, None
-        asyncio.run(checker.Checker(self.store, probe=probe).run([cid]))
+        async def incomplete(server):
+            return {}
+        with mock.patch.object(checker.status, "fetch_overview", incomplete):
+            asyncio.run(checker.Checker(self.store).run([cid]))
         last = self.store.checks(cid)[0]
         self.assertEqual(last["status"], "offline")
         self.assertIn("broja uređaja", last["error"])
