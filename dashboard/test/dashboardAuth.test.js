@@ -377,6 +377,38 @@ test("admin manages persistent users and room permissions apply to all dashboard
   assert.equal((await login(restarted, "renamed", "updated-personal")).status, 401);
 });
 
+test("deleting a room removes its grants, so a later room with the same ID starts without them", async t => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "dashboard-room-delete-"));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  const widgetsFile = path.join(directory, "widgets.json");
+  await fs.writeFile(widgetsFile, JSON.stringify([{ id: "01/ES/Zones/Z1/S1/Values/RmTmp", label: "Temperatura" }]));
+  const { request } = await startDashboard(t, {
+    DEMO_MODE: "false", WIDGETS_FILE: widgetsFile, MIDDLEWARE_USER: "middleware", MIDDLEWARE_PASSWORD: "test-middleware",
+    DASHBOARD_ADMIN_USER: "admin", DASHBOARD_ADMIN_PASSWORD: "test-admin",
+  }, { sqlite: true });
+  const admin = session(await login(request, "admin", "test-admin"));
+  const post = (url, body, auth = admin) => request(url, {
+    method: "POST", headers: { ...auth.headers, "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const grants = async () => {
+    const { users } = await (await request("/api/admin/users", admin)).json();
+    return users.filter(user => user.username !== "admin").map(({ username, roomIds, writeRoomIds }) => ({ username, roomIds, writeRoomIds }));
+  };
+  // Without floorId a room is stored the legacy way, its name being its ID.
+  assert.equal((await post("/api/rooms", { name: "Ured" })).status, 201);
+  assert.equal((await post("/api/admin/users", { previousUsername: null, username: "viewer", password: "viewer-pass", roomIds: ["Ured"], writeRoomIds: ["Ured"] })).status, 201);
+  assert.equal((await post("/api/admin/users", { previousUsername: null, username: "everywhere", password: "viewer-pass", roomIds: null })).status, 201);
+  const viewer = await activateUser(request, "viewer", "viewer-pass", "viewer-personal");
+
+  assert.equal((await post("/api/rooms/delete", { name: "ured" })).status, 200);
+  assert.equal((await request("/api/config", viewer)).status, 401, "the session held the old grants");
+  assert.equal((await post("/api/rooms", { name: "Ured" })).status, 201);
+  assert.deepEqual(await grants(), [
+    { username: "viewer", roomIds: [], writeRoomIds: [] },
+    { username: "everywhere", roomIds: null, writeRoomIds: [] },
+  ]);
+});
+
 test("Zapamti me gives a 30-day session that renews with use; it is ticked in the app and can be turned off", async (t) => {
   const env = { DASHBOARD_LOGIN_USER: "operator", DASHBOARD_LOGIN_PASSWORD: "test-operator" };
   const { request } = await startDashboard(t, env);

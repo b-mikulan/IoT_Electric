@@ -189,6 +189,21 @@ test("admin revoke removes phones, admin save keeps them", async t => {
   assert.deepEqual((await devices()).map(device => device.id), [adminPhone]);
 });
 
+test("deleting an account fails as a whole when its phones cannot be removed", async t => {
+  const { login, post, get, register, runtime } = await startDashboard(t);
+  const admin = await login("admin", "test-admin");
+  const operator = await login("operator", "test-operator");
+  const phone = await register(operator, "token-operator");
+  const removeUser = runtime.push.store.removeUser;
+  runtime.push.store.removeUser = () => { throw new Error("fixture failure"); };
+  assert.equal((await post("/api/admin/users/delete", { username: "operator" }, admin)).status, 500);
+  runtime.push.store.removeUser = removeUser;
+  assert.deepEqual((await get("/api/admin/push/devices", admin)).devices.map(device => device.id), [phone]);
+  assert.ok((await get("/api/admin/users", admin)).users.some(user => user.username === "operator"), "the account stays");
+  assert.equal((await post("/api/admin/users/delete", { username: "operator" }, admin)).status, 204);
+  assert.deepEqual((await get("/api/admin/push/devices", admin)).devices, []);
+});
+
 test("rename moves phones", async t => {
   const { login, post, get, register } = await startDashboard(t);
   const admin = await login("admin", "test-admin");

@@ -136,6 +136,12 @@ označene s "Treba" u tablici, a **prije svega sigurnosni nalaz o `androidBridge
 | — | Promjena servera | Poveznica "Promijeni server" postoji samo na offline stranici. Kad je spremljeni server dostupan, ljuska se uvijek automatski spaja, a tipka natrag vodi na `index.html` bez `#change`. | **Treba:** nativni put do promjene servera (npr. izbornik ili dugi pritisak), jer dashboard nema bridge omotač. |
 | 4e | Tipka natrag | S otvorenim dijalogom ne radi ništa (Escape ga zatvara). Na korijenu ne izlazi iz aplikacije. Povijest čuva i stranice ljuske i offline stranicu. | **Treba:** nativni `onBackPressed` (zatvori dijalog ili sheet preko `evaluateJavascript`, zatim `goBack`, zatim `moveTaskToBack`) i čišćenje povijesti pri ulasku na dashboard. |
 
+**Popravak sigurnosnog nalaza 4a (2026-12-10):** `allowNavigation` je prazan, a
+`MainActivity.shouldOverrideUrlLoading` u aplikaciji otvara samo stranice ljuske i
+spremljeni server. Sve ostalo ide u vanjski preglednik. Bridge je time ograničen na
+`https://localhost`. Još treba provjeriti na telefonu, za HTTP i HTTPS server, da je
+`typeof androidBridge === "undefined"` na dashboardu.
+
 **Posljedica za push (faza 2):** dashboard nema `window.Capacitor`, ali
 `androidBridge` mu je slučajno dostupan (4a). Oslanjati se na to bilo bi krhko i
 nesigurno. Čišći putevi su:

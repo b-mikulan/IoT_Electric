@@ -24,6 +24,19 @@ public class PushRegistrarTest {
     }
 
     @Test
+    public void keepsOnlyTheSavedServerInTheApp() {
+        assertTrue(PushRegistrar.isOnServer(ORIGIN, ORIGIN));
+        assertTrue(PushRegistrar.isOnServer(ORIGIN, ORIGIN + "/login?next=/"));
+        assertTrue(PushRegistrar.isOnServer(ORIGIN, ORIGIN + "?x=1"));
+        assertFalse(PushRegistrar.isOnServer(ORIGIN, "https://iot.example.evil/"));
+        assertFalse(PushRegistrar.isOnServer(ORIGIN, "https://iot.example:8443/"));
+        assertFalse(PushRegistrar.isOnServer(ORIGIN, "http://iot.example/"));
+        assertFalse(PushRegistrar.isOnServer(ORIGIN, "https://iot.example@evil.example/"));
+        assertFalse(PushRegistrar.isOnServer("", ORIGIN + "/"));
+        assertFalse(PushRegistrar.isOnServer(ORIGIN, null));
+    }
+
+    @Test
     public void readsTheSessionCookieByName() {
         assertEquals("abc", PushRegistrar.sessionValue("theme=dark; iot_dashboard_session=abc; x=1"));
         assertEquals("abc", PushRegistrar.sessionValue("iot_dashboard_session=abc"));

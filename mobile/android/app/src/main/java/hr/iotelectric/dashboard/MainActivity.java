@@ -32,6 +32,16 @@ public class MainActivity extends BridgeActivity {
         // a wrong password with 401 and a denied page with 403; those must stay visible.
         // Only network failures (onReceivedError) open the local offline page.
         bridge.setWebViewClient(new BridgeWebViewClient(bridge) {
+            // Only the bundled shell pages and the saved server open in the app. Capacitor's own
+            // handling (super) keeps the shell pages here and sends every other address to the
+            // browser, so no other site's page runs in this WebView. allowNavigation stays empty,
+            // which also limits the native bridge to the shell pages.
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                if (PushRegistrar.isOnServer(PushRegistrar.savedOrigin(MainActivity.this), request.getUrl().toString())) return false;
+                return super.shouldOverrideUrlLoading(view, request);
+            }
+
             @Override
             public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {}
 

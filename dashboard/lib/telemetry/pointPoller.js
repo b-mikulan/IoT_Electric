@@ -354,6 +354,12 @@ class PointPoller extends EventEmitter {
     return clone(this.snapshot);
   }
 
+  // Health checks are public and frequent; they need the connection state, not a copy of every reading.
+  getStatus() {
+    const { status, syncedAt, error } = this.snapshot;
+    return { status, syncedAt, error };
+  }
+
   async refreshPoints(ids) {
     return this.#queueRefresh(ids, false);
   }

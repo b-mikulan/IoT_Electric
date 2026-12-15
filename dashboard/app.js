@@ -339,9 +339,11 @@ function createApp({
     app.post("/api/admin/users/delete", requireJson, express.json({ limit: "4kb" }), (request, response) => {
       try {
         const username = request.body?.username;
-        users.remove(username);
+        // One transaction: a phone left behind would keep receiving alarm text. Phones go first,
+        // because users.remove() updates the in-memory accounts once its own write succeeds.
+        if (database) database.transaction(() => { push?.store?.removeUser(username); users.remove(username); });
+        else users.remove(username);
         revoke(username);
-        pushHook("removeUser", username);
         return response.sendStatus(204);
       } catch (error) { return sendOperationError(response, error, "USER_DELETE_FAILED", error.status ? error.message : "Korisnika nije moguće izbrisati."); }
     });
@@ -687,7 +689,7 @@ function createApp({
   });
 
   app.get("/health", (request, response) => {
-    const snapshot = poller.getSnapshot();
+    const snapshot = poller.getStatus();
     response.json({
       status: "ok",
       source: config.demoMode ? "demo" : snapshot.status || "starting",
@@ -696,7 +698,7 @@ function createApp({
   });
 
   app.get("/ready", (request, response) => {
-    const snapshot = poller.getSnapshot();
+    const snapshot = poller.getStatus();
     const ready = snapshot.status === "connected";
 
     response.status(ready ? 200 : 503).json({
@@ -855,6 +857,11 @@ function createApp({
   for (const action of ["rename", "delete"]) {
     app.post(`/api/rooms/${action}`, requireJson, express.json({ limit: "4kb" }), async (request, response) => {
       try {
+        if (action === "delete" && dashboardAuth && typeof request.body?.name === "string") {
+          // Grants go first: if the delete then fails, users lose access to a room that still exists, never the reverse.
+          const key = request.body.name.trim().normalize("NFC").toLocaleLowerCase("hr");
+          for (const username of dashboardAuth.users.removeRoomGrants(id => id.normalize("NFC").toLocaleLowerCase("hr") === key)) dashboardAuth.revoke(username);
+        }
         const result = action === "rename"
           ? await deviceWidgetStore.renameRoom(request.body?.name, request.body?.newName, deviceSettingsContext())
           : await deviceWidgetStore.deleteRoom(request.body?.name, deviceSettingsContext());

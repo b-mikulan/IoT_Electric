@@ -79,9 +79,14 @@ final class PushRegistrar {
         return origin == null ? "" : origin;
     }
 
+    // Same scheme, host and port as the saved origin; "https://iot.example.evil" is not "https://iot.example".
+    static boolean isOnServer(String origin, String url) {
+        if (origin == null || origin.isEmpty() || url == null || !url.startsWith(origin)) return false;
+        return url.length() == origin.length() || "/?#".indexOf(url.charAt(origin.length())) >= 0;
+    }
+
     static boolean isRegistrationPage(String origin, String pageUrl) {
-        if (origin == null || origin.isEmpty() || pageUrl == null) return false;
-        if (!pageUrl.equals(origin) && !pageUrl.startsWith(origin + "/")) return false;
+        if (!isOnServer(origin, pageUrl)) return false;
         String path = pageUrl.substring(origin.length()).replaceAll("[?#].*$", "");
         return !path.equals("/login") && !path.equals("/setup-password");
     }
