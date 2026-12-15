@@ -53,6 +53,11 @@ class FakePoller extends EventEmitter {
     this.removedWidgets = [];
   }
 
+  getStatus() {
+    const { status, syncedAt, error } = this.getSnapshot();
+    return { status, syncedAt, error };
+  }
+
   getSnapshot() {
     return {
       status: "connected",

@@ -155,6 +155,17 @@ class DashboardUsers {
     return user;
   }
 
+  // A deleted room's ID can name a later room (legacy rooms use their name as ID), so its grants go with it.
+  removeRoomGrants(isRemoved) {
+    const keep = ids => ids.filter(id => !isRemoved(id));
+    const affected = [...this.#users.values()].filter(user => user.roomIds?.some(isRemoved) || user.writeRoomIds.some(isRemoved));
+    if (!affected.length) return [];
+    const users = new Map(this.#users);
+    for (const user of affected) users.set(user.username, { ...user, roomIds: user.roomIds && keep(user.roomIds), writeRoomIds: keep(user.writeRoomIds) });
+    this.#write(users);
+    return affected.map(user => user.username);
+  }
+
   remove(username) {
     if (!this.#users.has(username)) throw accountError("Korisnik više ne postoji.", 404);
     const users = new Map(this.#users);
