@@ -9,6 +9,7 @@ Exit code: 0 all fine, 1 a server or device is offline.
 import asyncio
 import json
 import logging
+import re
 import sys
 
 from mask import mask_text, secrets_for
@@ -19,6 +20,9 @@ from mcp.shared._httpx_utils import create_mcp_http_client
 TIMEOUT_S = 20
 TOOL = "system_overview"  # the only tool this code may call: A403 keys can also control devices
 INCOMPLETE = "Nepotpun odgovor servera: nema broja uređaja."
+# A 1Home server with no devices sends null instead of empty lists and then fails its own output schema.
+# The error names only the first null list it meets, and that changes from call to call.
+NO_DEVICES = re.compile(r'/properties/devices/properties/(byIntegration|byType): .*has type "null", want "array"')
 
 
 def summarize(overview: dict) -> dict:
@@ -65,6 +69,8 @@ async def probe(server: dict) -> tuple[dict | None, dict | None, str | None]:
     except Exception as e:
         while isinstance(e, ExceptionGroup):  # the SDK wraps errors in task groups
             e = e.exceptions[0]
+        if NO_DEVICES.search(str(e)):
+            return summarize({"devices": {"total": 0}}), None, None
         return None, None, f"{type(e).__name__}: {e}"
 
 
@@ -93,6 +99,8 @@ async def check(server: dict, n: int) -> tuple[bool, list[str]]:
     s, _, err = await probe(server)
     if err:
         return False, [f"[OFFLINE] {label}: {show(err)}"]
+    if s["total"] == 0:
+        return True, [f"[ONLINE ] {label} - BEZ UREĐAJA: server radi, ali u njemu još nema uređaja"]
     fine = s["offline_count"] == 0
     knx = ", ".join(show(k) for k in s["knx"])
     return fine, [

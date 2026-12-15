@@ -49,13 +49,13 @@ class CheckerTest(unittest.TestCase):
 
     def test_flat_without_devices_is_empty_not_offline(self):
         cid = self.add("prazan")
-        err = ('MCPError: validating tool output: validating root: validating /properties/devices: '
-               'validating /properties/devices/properties/byIntegration: type: <invalid reflect.Value> '
-               'has type "null", want "array"')
 
-        async def probe(server):
-            return None, None, err
-        asyncio.run(checker.Checker(self.store, probe=probe).run([cid]))
+        async def no_devices(server):
+            raise RuntimeError('validating tool output: validating root: validating /properties/devices: '
+                               'validating /properties/devices/properties/byType: type: <invalid reflect.Value> '
+                               'has type "null", want "array"')
+        with mock.patch.object(checker.status, "fetch_overview", no_devices):
+            asyncio.run(checker.Checker(self.store).run([cid]))
         last = self.store.checks(cid)[0]
         self.assertEqual(last["status"], "empty")
         self.assertEqual((last["online"], last["total"]), (0, 0))

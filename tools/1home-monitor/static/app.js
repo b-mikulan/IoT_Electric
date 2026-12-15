@@ -1,6 +1,7 @@
 // 1Home Monitor page. All data goes in with textContent; the API never returns URLs or keys.
 const $ = (sel, root = document) => root.querySelector(sel);
 const STATE_TEXT = { ok: "ONLINE", degraded: "DEGRADED", offline: "OFFLINE", empty: "BEZ UREĐAJA" };
+const NO_DEVICES = "Server radi, ali u njemu još nema uređaja.";
 // suggested starting colours for a new tag; any colour can be picked
 const PRESETS = ["#2e7d46", "#1c5d99", "#6b3fa0", "#b7790a", "#c2362b", "#00838f", "#ad1457", "#5a646a"];
 const open = new Set();
@@ -47,7 +48,8 @@ async function renderDetails(c, box) {
     for (const p of problems) ul.append(el("li", `${p.name || "?"}: ${p.message || ""} (${p.area || "?"})`));
     parts.push(ul);
   } else {
-    parts.push(el("p", data.overview ? "Nema prijavljenih problema." : "Još nema uspješnog pregleda."));
+    parts.push(el("p", data.checks[0]?.status === "empty" ? NO_DEVICES
+      : data.overview ? "Nema prijavljenih problema." : "Još nema uspješnog pregleda."));
   }
   parts.push(el("h3", "Povijest"));
   const table = el("table");
@@ -105,6 +107,7 @@ function renderRow(c) {
   const hist = $(".history", li);
   for (const s of [...c.recent].reverse()) hist.append(el("i", null, s));
   $(".sub", li).textContent = !last ? "" : last.error ? last.error
+    : last.status === "empty" ? NO_DEVICES
     : last.offline_devices.length ? `offline: ${last.offline_devices.join(", ")}` : "";
 
   const summary = $(".summary", li);

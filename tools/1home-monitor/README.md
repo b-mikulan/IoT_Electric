@@ -66,8 +66,9 @@ nemaju (✗), treći ga isključuje; više tagova mora vrijediti istovremeno.
 Filter se ne pamti nakon osvježavanja stranice.
 
 Stan u kojem još nema uređaja prikazuje se kao **BEZ UREĐAJA** (sivo), a ne
-OFFLINE: 1Home server tada vrati grešku `byIntegration ... "null"` ili javi
-nula uređaja. Odgovor bez broja uređaja bilježi se kao OFFLINE s porukom
+OFFLINE: 1Home server tada vrati grešku `byIntegration ... "null"` ili
+`byType ... "null"`, ili javi nula uređaja. Naredbeni redak takav stan ispisuje
+kao `[ONLINE ] A407 - BEZ UREĐAJA` i ne računa ga kao grešku. Odgovor bez broja uređaja bilježi se kao OFFLINE s porukom
 „Nepotpun odgovor servera”.
 
 URL i ključ se nakon spremanja više ne mogu pročitati, ni na stranici ni kroz
