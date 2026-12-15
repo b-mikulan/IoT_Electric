@@ -26,6 +26,10 @@ OVERVIEW = {
     ],
 }
 
+# Real answer of a server with no devices (A407); it names byIntegration or byType, whichever it checks first.
+NULL_LIST = ('validating tool output: validating root: validating /properties/devices: validating '
+             '/properties/devices/properties/{}: type: <invalid reflect.Value> has type "null", want "array"')
+
 
 class SummarizeTest(unittest.TestCase):
     def test_counts_and_offline_devices(self):
@@ -66,6 +70,28 @@ class ProbeTest(unittest.TestCase):
         summary, overview, err = asyncio.run(tool.probe({"url": "u"}))
         self.assertEqual((summary, overview), (None, None))
         self.assertIn("nema broja uređaja", err)
+
+    def test_null_device_lists_mean_no_devices(self):
+        for field, empty in (("byIntegration", True), ("byType", True), ("byStatus", False)):
+            async def fetch(server):
+                raise RuntimeError(NULL_LIST.format(field))
+            tool.fetch_overview = fetch
+            summary, overview, err = asyncio.run(tool.probe({"url": "u"}))
+            with self.subTest(field):
+                self.assertIsNone(overview)
+                self.assertEqual(err is None, empty)
+                self.assertEqual(summary and summary["total"], 0 if empty else None)
+
+    def test_cli_flat_without_devices_is_online(self):
+        async def null_list(server):
+            raise RuntimeError(NULL_LIST.format("byType"))
+
+        async def zero(server):
+            return {"system": {"name": "Novi"}, "devices": {"total": 0}}
+        for fetch in (null_list, zero):
+            code, text = self.run_cli([{"name": "A407", "url": "https://a.example/mcp"}], fetch)
+            self.assertEqual(code, 0)
+            self.assertEqual(text.strip(), "[ONLINE ] A407 - BEZ UREĐAJA: server radi, ali u njemu još nema uređaja")
 
     def run_cli(self, servers, fetch):
         tool.fetch_overview = fetch
