@@ -70,12 +70,12 @@ async function renderDetails(c, box) {
   box.replaceChildren(...parts);
 }
 
-// white or near-black text, whichever contrasts more with the tag colour (WCAG luminance)
+// white or black text, whichever contrasts more with the tag colour (WCAG luminance)
 function inkFor(hex) {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
     .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return 1.05 / (lum + 0.05) >= (lum + 0.05) / 0.05 ? "#ffffff" : "#1b1f22";
+  return 1.05 / (lum + 0.05) >= (lum + 0.05) / 0.05 ? "#ffffff" : "#000000";
 }
 
 function tagChip(t, tag = "span") {
@@ -303,12 +303,15 @@ $("#new-tag-form").addEventListener("submit", async (event) => {
   const cid = tagging;  // the dialog may be reopened for another flat while the requests run
   const submit = $("button[type=submit]", form);
   if (submit.disabled) return;
+  const sent = form.name.value;
   submit.disabled = true;
   $("#tags-error").textContent = "";
+  let saved = false;
   try {
     const t = await createTag(form);
     await api(`/api/connections/${cid}/tags/${t.id}`, { method: "PUT" });
-    form.name.value = "";
+    saved = tagging === cid && form.name.value === sent;  // keep what was typed meanwhile
+    if (saved) form.name.value = "";
   } catch (e) {
     $("#tags-error").textContent = e.message;
   } finally {
@@ -316,7 +319,7 @@ $("#new-tag-form").addEventListener("submit", async (event) => {
   }
   await refresh();
   renderTagOptions();
-  form.color.value = nextColor();
+  if (saved && tagging === cid && !form.name.value) form.color.value = nextColor();
 });
 $("#tags-done").addEventListener("click", () => $("#tags-dialog").close());
 $("#tags-dialog").addEventListener("close", () => { tagging = null; });

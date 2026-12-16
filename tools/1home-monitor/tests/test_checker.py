@@ -211,7 +211,7 @@ class CheckerTest(unittest.TestCase):
             asyncio.run(checker.Checker(self.store).run([cid]))
         last = self.store.checks(cid)[0]
         self.assertEqual(last["status"], "offline")
-        self.assertIn("broja uređaja", last["error"])
+        self.assertIn("stanja uređaja", last["error"])
 
     def test_unexpected_error_recorded_offline(self):
         good, bad = self.add("good"), self.add("bad")
