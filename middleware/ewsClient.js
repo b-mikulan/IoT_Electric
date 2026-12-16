@@ -60,6 +60,9 @@ const parser = new XMLParser({
   trimValues: true,
   // "0012", "0x1F" and "1e3" are text (codes, serials), not numbers.
   numberParseOptions: { hex: false, leadingZeros: false, eNotation: false },
+  // The library keeps a decimal as text when JavaScript prints it with fewer digits.
+  tagValueProcessor: (name, text) =>
+    name === "Value" && /^-?(?:0|[1-9]\d*)\.\d+$/.test(text) ? Number(text) : text,
 });
 
 // IDs, continuation tokens and metadata values are strings, even when numeric.
@@ -246,36 +249,57 @@ function buildDigestAuthorizationHeader({
   return `Digest ${parts.join(", ")}`;
 }
 
-// auth.digest remembers the last server challenge. Later requests answer it
-// directly with a rising counter; a 401 (expired nonce) fetches a new one.
+function rememberCookies(cookies, response) {
+  for (const cookie of response.headers.getSetCookie()) {
+    const [, name, value] = /^([^=;]+)=([^;]*)/.exec(cookie) || [];
+    if (name) cookies.set(name.trim(), value.trim());
+  }
+}
+
+// auth.session keeps the last server challenge and its cookies. The controller
+// accepts the challenge again (with a rising counter) only together with the
+// session cookie, which it renews on every reply; a 401 starts a new session.
+// A session is shared only after its login succeeded, so a parallel call cannot
+// use the new challenge first and spoil that login.
 async function digestFetch(url, options, auth) {
-  const authorized = () => fetch(url, {
-    ...options,
-    headers: {
-      ...options.headers,
-      Authorization: buildDigestAuthorizationHeader({
+  const send = async (session) => {
+    const headers = { ...options.headers };
+    if (session) {
+      headers.Authorization = buildDigestAuthorizationHeader({
         method: options.method || "GET",
         url,
         body: options.body || "",
-        challenge: auth.digest.challenge,
+        challenge: session.challenge,
         username: auth.username,
         password: auth.password,
-        count: auth.digest.count += 1,
-      }),
-    },
-  });
+        count: session.count += 1,
+      });
+      if (session.cookies.size) {
+        headers.Cookie = [...session.cookies].map((pair) => pair.join("=")).join("; ");
+      }
+    }
+    const response = await fetch(url, { ...options, headers });
+    if (session) rememberCookies(session.cookies, response);
+    return response;
+  };
 
-  const firstResponse = await (auth.digest ? authorized() : fetch(url, options));
+  const current = auth.session;
+  const firstResponse = await send(current);
 
   if (firstResponse.status !== 401) {
     return firstResponse;
   }
 
-  auth.digest = null;
-  const wwwAuthenticate = firstResponse.headers.get("www-authenticate");
-  auth.digest = { challenge: parseDigestChallenge(wwwAuthenticate), count: 0 };
-
-  return authorized();
+  if (auth.session === current) auth.session = null;
+  const session = {
+    challenge: parseDigestChallenge(firstResponse.headers.get("www-authenticate")),
+    count: 0,
+    cookies: new Map(),
+  };
+  rememberCookies(session.cookies, firstResponse);
+  const response = await send(session);
+  if (response.status !== 401) auth.session = session;
+  return response;
 }
 
 function buildSoapEnvelope(innerXml) {
@@ -1030,7 +1054,7 @@ function createEwsClient(config = {}) {
     throw new Error("EWS_REQUEST_TIMEOUT_MS must be a positive integer timeout in milliseconds.");
   }
 
-  const auth = { username, password, digest: null };
+  const auth = { username, password, session: null };
 
   async function sendSoapRequest(soapAction, soapBody, { signal } = {}) {
     const timeout = AbortSignal.timeout(requestTimeoutMs);
