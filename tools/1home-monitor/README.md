@@ -65,6 +65,10 @@ u traci filtera prikazuje stanove koji ga imaju (✓), drugi klik one koji ga
 nemaju (✗), treći ga isključuje; više tagova mora vrijediti istovremeno.
 Filter se ne pamti nakon osvježavanja stranice.
 
+Račun `pregled` uz to ima filter po statusu (ONLINE, DEGRADED, OFFLINE, BEZ
+UREĐAJA) i gumb za redoslijed po nazivu (A–Z ili Z–A). Više odabranih statusa
+prikazuje stanove s bilo kojim od njih, a filter tagova vrijedi uz to.
+
 Stan u kojem još nema uređaja prikazuje se kao **BEZ UREĐAJA** (sivo), a ne
 OFFLINE: 1Home server tada vrati grešku `byIntegration ... "null"` ili
 `byType ... "null"`, ili javi nula uređaja. Naredbeni redak takav stan ispisuje

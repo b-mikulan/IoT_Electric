@@ -121,6 +121,7 @@ main { padding: var(--sp-6); max-width: 1200px; margin: 0 auto; }
 /* tag colour is set inline (#rrggbb) with contrasting text; the name is always written */
 .tag { display: inline-flex; align-items: center; height: 20px; padding: 0 var(--sp-2); border: 1px solid;
   border-radius: 10px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.name-cell .tag { height: auto; min-height: 20px; white-space: normal; }  /* a long tag must not cover the status */
 
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2);
   padding: var(--sp-2) var(--sp-6); background: var(--surface-sunken); border-bottom: 1px solid var(--line); }
@@ -128,6 +129,7 @@ main { padding: var(--sp-6); max-width: 1200px; margin: 0 auto; }
 .filters-label, .filters-count { color: var(--muted); font-size: 14px; }
 .filter-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .filter-chip { height: 28px; border-radius: 14px; font: inherit; font-size: 13px; cursor: pointer; }
+.status-chip { background: var(--surface); color: inherit; }
 .filter-chip.has { border-width: 2px; border-color: currentColor; font-weight: 600; }
 .filter-chip.not { border: 2px dashed currentColor; font-weight: 600; }
 .filter-chip:focus-visible { outline: 2px solid var(--action); box-shadow: 0 0 0 4px var(--focus-ring); }

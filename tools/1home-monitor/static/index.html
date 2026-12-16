@@ -26,8 +26,10 @@
       <button type="button" class="btn sm" id="logout">Odjava</button>
     </div>
   </header>
-  <div class="filters" id="filters" role="group" aria-label="Filter po tagovima" hidden>
+  <div class="filters" id="filters" role="group" aria-label="Filteri i redoslijed" hidden>
+    <button type="button" class="btn sm" id="sort" hidden>Naziv A–Z</button>
     <span class="filters-label">Filter:</span>
+    <span class="filter-chips" id="status-chips" role="group" aria-label="Status"></span>
     <span class="filter-chips" id="filter-chips"></span>
     <button type="button" class="btn sm" id="filter-clear" hidden>Očisti</button>
     <span class="filters-count" id="filter-count" aria-live="polite"></span>
