@@ -395,7 +395,8 @@ class DeviceWidgetStore {
     this.#organization(() => organization.migrateOrganization(document, names, { force: true }));
   }
 
-  #changeRoom(name, target, { roomNames = [] }, deleting = false) {
+  // saveWith(isRemoved) saves the user grants together with the deleted room.
+  #changeRoom(name, target, { roomNames = [], saveWith }, deleting = false) {
     return this.#enqueue(async () => {
       this.#assertEnabled();
       const requested = roomName(name);
@@ -426,7 +427,7 @@ class DeviceWidgetStore {
       if (sourceRule) sourceRule.to = target;
       else rules.push({ from: previousName, to: target });
       if (target) registerRoom(document, target);
-      await this.#write(document);
+      await this.#write(document, saveWith && (() => saveWith((id) => roomKey(id) === previousKey)));
       this.#publish(document);
       return { previousName, room: target };
     });
@@ -454,16 +455,20 @@ class DeviceWidgetStore {
     return { document: parseDocument(raw), missing: false };
   }
 
-  async #write(document) {
+  async #write(document, alongside) {
     const temporaryPath = this.#database ? null : `${this.#filePath}.${process.pid}.${randomUUID()}.tmp`;
     try {
       organization.migrateOrganization(document);
       organization.validateOrganization(document);
       if (this.#database) {
-        this.#database.saveDocument("devices", document);
+        this.#database.transaction(() => {
+          this.#database.saveDocument("devices", document);
+          alongside?.(); // last: it also updates the accounts in memory
+        });
         return;
       }
       await this.#fs.writeFile(temporaryPath, `${JSON.stringify(document, null, 2)}\n`, { encoding: "utf8", flag: "wx" });
+      alongside?.(); // two files cannot change together: rather lose a grant than leave one for a deleted room
       await this.#fs.rename(temporaryPath, this.#filePath);
     } catch {
       throw new DeviceWidgetStoreError("Unable to save device card configuration; previous settings were retained.", 500, "DEVICE_WIDGET_FILE_WRITE_FAILED");

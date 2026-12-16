@@ -382,7 +382,7 @@ test("deleting a room removes its grants, so a later room with the same ID start
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
   const widgetsFile = path.join(directory, "widgets.json");
   await fs.writeFile(widgetsFile, JSON.stringify([{ id: "01/ES/Zones/Z1/S1/Values/RmTmp", label: "Temperatura" }]));
-  const { request } = await startDashboard(t, {
+  const { request, database } = await startDashboard(t, {
     DEMO_MODE: "false", WIDGETS_FILE: widgetsFile, MIDDLEWARE_USER: "middleware", MIDDLEWARE_PASSWORD: "test-middleware",
     DASHBOARD_ADMIN_USER: "admin", DASHBOARD_ADMIN_PASSWORD: "test-admin",
   }, { sqlite: true });
@@ -400,6 +400,20 @@ test("deleting a room removes its grants, so a later room with the same ID start
   assert.equal((await post("/api/admin/users", { previousUsername: null, username: "everywhere", password: "viewer-pass", roomIds: null })).status, 201);
   const viewer = await activateUser(request, "viewer", "viewer-pass", "viewer-personal");
 
+  // A failed delete changes nothing, whichever of the two writes fails.
+  const before = await grants();
+  for (const method of ["saveDocument", "saveUsers"]) {
+    const save = database[method];
+    database[method] = function (name, ...rest) {
+      if (method === "saveUsers" || name === "devices") throw new Error("fixture failure");
+      return save.call(this, name, ...rest);
+    };
+    assert.equal((await post("/api/rooms/delete", { name: "Ured" })).status, 500, method);
+    delete database[method];
+    assert.deepEqual(await grants(), before, method);
+    assert.equal((await request("/api/config", viewer)).status, 200, method);
+    assert.ok(database.readDocument("devices").rooms.includes("Ured"), method);
+  }
   assert.equal((await post("/api/rooms/delete", { name: "ured" })).status, 200);
   assert.equal((await request("/api/config", viewer)).status, 401, "the session held the old grants");
   assert.equal((await post("/api/rooms", { name: "Ured" })).status, 201);
