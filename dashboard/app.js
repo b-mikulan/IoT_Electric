@@ -339,8 +339,7 @@ function createApp({
     app.post("/api/admin/users/delete", requireJson, express.json({ limit: "4kb" }), (request, response) => {
       try {
         const username = request.body?.username;
-        // One transaction: a phone left behind would keep receiving alarm text. Phones go first,
-        // because users.remove() updates the in-memory accounts once its own write succeeds.
+        // One transaction: a phone left behind would keep receiving alarm text.
         if (database) database.transaction(() => { push?.store?.removeUser(username); users.remove(username); });
         else users.remove(username);
         revoke(username);

@@ -4,6 +4,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
+const { DatabaseSync } = require("node:sqlite");
 const { createRuntime } = require("../server");
 
 async function startDashboard(t, env, { sqlite = false } = {}) {
@@ -414,6 +415,17 @@ test("deleting a room removes its grants, so a later room with the same ID start
     assert.equal((await request("/api/config", viewer)).status, 200, method);
     assert.ok(database.readDocument("devices").rooms.includes("Ured"), method);
   }
+  // A reader in another connection lets both writes through and only makes COMMIT fail.
+  database.prepare("PRAGMA busy_timeout = 0").get();
+  const reader = new DatabaseSync(database.prepare("PRAGMA database_list").get().file);
+  reader.exec("BEGIN");
+  reader.prepare("SELECT count(*) FROM dashboard_users").get();
+  assert.equal((await post("/api/rooms/delete", { name: "Ured" })).status, 500);
+  assert.equal((await post("/api/admin/users/delete", { username: "everywhere" })).status, 500);
+  reader.exec("ROLLBACK");
+  reader.close();
+  assert.deepEqual(await grants(), before, "COMMIT failed");
+  assert.equal((await request("/api/config", viewer)).status, 200, "COMMIT failed");
   assert.equal((await post("/api/rooms/delete", { name: "ured" })).status, 200);
   assert.equal((await request("/api/config", viewer)).status, 401, "the session held the old grants");
   assert.equal((await post("/api/rooms", { name: "Ured" })).status, 201);

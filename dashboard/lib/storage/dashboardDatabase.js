@@ -6,6 +6,7 @@ const { DatabaseSync, backup } = require("node:sqlite");
 class DashboardDatabase {
   #db;
   #transactionActive = false;
+  #afterCommit = [];
 
   constructor(filename) {
     fs.mkdirSync(path.dirname(filename), { recursive: true });
@@ -92,16 +93,25 @@ class DashboardDatabase {
     if (this.#transactionActive) return operation();
     this.#db.exec("BEGIN IMMEDIATE");
     this.#transactionActive = true;
+    this.#afterCommit = [];
+    let result;
     try {
-      const result = operation();
+      result = operation();
       this.#db.exec("COMMIT");
-      return result;
     } catch (error) {
       try { this.#db.exec("ROLLBACK"); } catch { /* SQLite may already have rolled back the transaction. */ }
       throw error;
     } finally {
       this.#transactionActive = false;
     }
+    for (const update of this.#afterCommit) update();
+    return result;
+  }
+
+  // Memory that mirrors the database changes here: COMMIT itself can fail (e.g. a locked file).
+  onCommit(update) {
+    if (this.#transactionActive) this.#afterCommit.push(update);
+    else update();
   }
 
   readDocument(name) {
