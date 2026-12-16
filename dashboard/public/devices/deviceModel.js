@@ -1,42 +1,44 @@
 (function () {
   "use strict";
 
+  const { t } = typeof module !== "undefined" && module.exports
+    ? require("../shared/i18n") : globalThis.IoTI18n;
   const grouping = typeof module !== "undefined" && module.exports
     ? require("./widgetGrouping") : globalThis.IoTWidgetGrouping;
 
   // These names are observed EBO functions, not a rule that every writeable
   // value is a user control. Unknown functions stay available for review.
   const definitions = {
-    LtPct: ["brightnessSet", "primary", "Zadana svjetlina", true],
-    GrpPct: ["brightnessSet", "primary", "Zadana svjetlina grupe", true],
-    LtVal: ["brightnessStatus", "primary", "Očitana razina rasvjete", false],
-    BlndPos: ["positionSet", "primary", "Zadani položaj rolete", true],
-    BlndVal: ["positionStatus", "primary", "Očitani položaj rolete", false],
-    BlndSlt: ["slatSet", "primary", "Zadani kut lamela", true],
-    BlndAng: ["slatStatus", "primary", "Očitani kut lamela", false],
-    BlndSts: ["operatingState", "primary", "Stanje rolete", false],
-    BlndBtnUp: ["buttonUp", "other", "Signal tipke gore", false],
-    BlndBtnDn: ["buttonDown", "other", "Signal tipke dolje", false],
-    RmTmp: ["temperature", "primary", "Temperatura", false],
-    RmRh: ["humidity", "primary", "Vlažnost", false],
-    RmCO2: ["co2", "primary", "CO₂", false],
-    EffSpt: ["setpoint", "primary", "Zadana temperatura", true],
-    FanSpd: ["fanSpeed", "primary", "Brzina ventilatora", true],
-    OnOffMd: ["power", "primary", "Uključivanje", true],
-    SysMdCtrl: ["modeSet", "primary", "Zadani način rada", true],
-    SysMdSts: ["modeStatus", "primary", "Trenutačni način rada", false],
-    LtLvl: ["illuminance", "primary", "Osvijetljenost", false],
-    OccSts: ["occupancy", "primary", "Prisutnost", false],
-    DevSta: ["deviceStatus", "diagnostic", "Status uređaja", false],
-    IduSts: ["availability", "diagnostic", "Dostupnost jedinice", false],
-    DevErr: ["deviceFault", "diagnostic", "Greška uređaja", false],
-    EcgFlt: ["driverFault", "diagnostic", "Greška pogonske jedinice", false],
-    LtFlt: ["lightFault", "diagnostic", "Greška rasvjete", false],
-    FilAlm: ["filterAlarm", "diagnostic", "Alarm filtra", false],
-    IduAlm: ["unitAlarm", "diagnostic", "Alarm unutarnje jedinice", false],
-    LtCol: ["presentationColor", "other", "Boja prikaza", false],
-    DevCol: ["presentationColor", "other", "Boja prikaza", false],
-    ScrnCol: ["presentationColor", "other", "Boja prikaza", false],
+    LtPct: ["brightnessSet", "primary", t("Zadana svjetlina"), true],
+    GrpPct: ["brightnessSet", "primary", t("Zadana svjetlina grupe"), true],
+    LtVal: ["brightnessStatus", "primary", t("Očitana razina rasvjete"), false],
+    BlndPos: ["positionSet", "primary", t("Zadani položaj rolete"), true],
+    BlndVal: ["positionStatus", "primary", t("Očitani položaj rolete"), false],
+    BlndSlt: ["slatSet", "primary", t("Zadani kut lamela"), true],
+    BlndAng: ["slatStatus", "primary", t("Očitani kut lamela"), false],
+    BlndSts: ["operatingState", "primary", t("Stanje rolete"), false],
+    BlndBtnUp: ["buttonUp", "other", t("Signal tipke gore"), false],
+    BlndBtnDn: ["buttonDown", "other", t("Signal tipke dolje"), false],
+    RmTmp: ["temperature", "primary", t("Temperatura"), false],
+    RmRh: ["humidity", "primary", t("Vlažnost"), false],
+    RmCO2: ["co2", "primary", t("CO₂"), false],
+    EffSpt: ["setpoint", "primary", t("Zadana temperatura"), true],
+    FanSpd: ["fanSpeed", "primary", t("Brzina ventilatora"), true],
+    OnOffMd: ["power", "primary", t("Uključivanje"), true],
+    SysMdCtrl: ["modeSet", "primary", t("Zadani način rada"), true],
+    SysMdSts: ["modeStatus", "primary", t("Trenutačni način rada"), false],
+    LtLvl: ["illuminance", "primary", t("Osvijetljenost"), false],
+    OccSts: ["occupancy", "primary", t("Prisutnost"), false],
+    DevSta: ["deviceStatus", "diagnostic", t("Status uređaja"), false],
+    IduSts: ["availability", "diagnostic", t("Dostupnost jedinice"), false],
+    DevErr: ["deviceFault", "diagnostic", t("Greška uređaja"), false],
+    EcgFlt: ["driverFault", "diagnostic", t("Greška pogonske jedinice"), false],
+    LtFlt: ["lightFault", "diagnostic", t("Greška rasvjete"), false],
+    FilAlm: ["filterAlarm", "diagnostic", t("Alarm filtra"), false],
+    IduAlm: ["unitAlarm", "diagnostic", t("Alarm unutarnje jedinice"), false],
+    LtCol: ["presentationColor", "other", t("Boja prikaza"), false],
+    DevCol: ["presentationColor", "other", t("Boja prikaza"), false],
+    ScrnCol: ["presentationColor", "other", t("Boja prikaza"), false],
   };
 
   const properties = new Set([
@@ -73,7 +75,7 @@
     const unit = String(metadata.unit ?? widget.unit ?? "");
     if (id.startsWith("11/") && properties.has(tail)) return {
       role: tail, importance: "diagnostic", label: tail, command: false,
-      reason: "Pomoćno svojstvo izvornog objekta; ne predstavlja zasebnu korisničku naredbu.",
+      reason: t("Pomoćno svojstvo izvornog objekta; ne predstavlja zasebnu korisničku naredbu."),
     };
     const functionPath = /^(01|11)\//.test(id) && /\/(Values|Points|External Bindings)\//.test(id);
     const definition = functionPath && Object.hasOwn(definitions, token) ? definitions[token] : null;
@@ -82,22 +84,22 @@
       return {
         role, importance, label, command,
         reason: role === "presentationColor"
-          ? "Boja grafičkog prikaza; nije potvrđena mogućnost upravljanja RGB rasvjetom."
-          : `Uloga je prepoznata iz funkcije ${token}${description ? ` i opisa „${description}”` : ""}.`,
+          ? t("Boja grafičkog prikaza; nije potvrđena mogućnost upravljanja RGB rasvjetom.")
+          : t`Uloga je prepoznata iz funkcije ${token}${description ? t` i opisa „${description}”` : ""}.`,
       };
     }
     // Units can identify useful readings, but cannot establish a command.
-    const reading = /^(°C|°F|K)$/i.test(unit) ? ["temperature", "Temperatura"]
-      : /^(%RH|% RH)$/i.test(unit) ? ["humidity", "Vlažnost"]
-        : /^ppm$/i.test(unit) ? ["concentration", "Koncentracija (ppm)"]
-          : /^(lx|lux)$/i.test(unit) ? ["illuminance", "Osvijetljenost"] : null;
+    const reading = /^(°C|°F|K)$/i.test(unit) ? ["temperature", t("Temperatura")]
+      : /^(%RH|% RH)$/i.test(unit) ? ["humidity", t("Vlažnost")]
+        : /^ppm$/i.test(unit) ? ["concentration", t("Koncentracija (ppm)")]
+          : /^(lx|lux)$/i.test(unit) ? ["illuminance", t("Osvijetljenost")] : null;
     if (reading) return {
       role: reading[0], importance: "primary", label: reading[1], command: false,
-      reason: `Mjerna jedinica ${unit} prepoznaje očitanje; funkcija upravljanja nije potvrđena.`,
+      reason: t`Mjerna jedinica ${unit} prepoznaje očitanje; funkcija upravljanja nije potvrđena.`,
     };
     return {
       role: "unknown", importance: "other", label: widget.label || metadata.name || token || id,
-      command: false, reason: "Namjena nije potvrđena; dostupno u detaljima za ručnu provjeru.",
+      command: false, reason: t("Namjena nije potvrđena; dostupno u detaljima za ručnu provjeru."),
     };
   }
 
@@ -136,22 +138,22 @@
         control = { kind: "number", min: limits[0], max: limits[1], step: 0.5, rangeConfirmed: true, rangeSource: "dashboard-policy" };
       }
     }
-    const disabledReason = !classification.command ? "Očitanje ili pomoćni podatak; nije korisnička naredba."
-      : !serverWriteable ? "Server nije potvrdio da se vrijednost može postavljati."
-        : widget.error ? "Očitanje ima grešku."
-          : state === 2 ? "Vrijednost je forsirana (Forced)."
-            : state !== 0 ? "Stanje vrijednosti nije Good."
-              : !unitKnown ? "Mjerna jedinica naredbe nije potvrđena."
-                : !enumKnown ? "Dopuštene opcije upravljanja nisu potvrđene."
-                  : !valueKnown ? "Trenutačno očitanje nije valjana vrijednost naredbe." : null;
+    const disabledReason = !classification.command ? t("Očitanje ili pomoćni podatak; nije korisnička naredba.")
+      : !serverWriteable ? t("Server nije potvrdio da se vrijednost može postavljati.")
+        : widget.error ? t("Očitanje ima grešku.")
+          : state === 2 ? t("Vrijednost je forsirana (Forced).")
+            : state !== 0 ? t("Stanje vrijednosti nije Good.")
+              : !unitKnown ? t("Mjerna jedinica naredbe nije potvrđena.")
+                : !enumKnown ? t("Dopuštene opcije upravljanja nisu potvrđene.")
+                  : !valueKnown ? t("Trenutačno očitanje nije valjana vrijednost naredbe.") : null;
     const explicitServerPermission = hasFlag(metadata.writeable ?? metadata.writable) && flag(metadata.writeable ?? metadata.writable);
     const nativeCommand = String(widget.id || "").startsWith("01/");
     const liveControlAvailable = controlAvailable && explicitServerPermission && nativeCommand && control?.rangeConfirmed === true;
     const liveDisabledReason = disabledReason
-      || (!nativeCommand ? "Stvarno upravljanje koristi samo izvornu 01 točku; referenca se ne zapisuje."
-        : !explicitServerPermission ? "Za stvarni upis potrebna je izričita dozvola servera Writeable."
-          : control?.rangeConfirmed !== true ? "Raspon ove naredbe nije potvrđen; stvarni upis nije omogućen."
-            : !flag(widget.writable) ? "Upis nije uključen u postavkama ove točke." : null);
+      || (!nativeCommand ? t("Stvarno upravljanje koristi samo izvornu 01 točku; referenca se ne zapisuje.")
+        : !explicitServerPermission ? t("Za stvarni upis potrebna je izričita dozvola servera Writeable.")
+          : control?.rangeConfirmed !== true ? t("Raspon ove naredbe nije potvrđen; stvarni upis nije omogućen.")
+            : !flag(widget.writable) ? t("Upis nije uključen u postavkama ove točke.") : null);
     return {
       id: String(widget.id || ""), label: classification.label, configuredLabel: widget.label || metadata.name || null,
       value: widget.value, state, error: widget.error || null, unit: displayUnit, updatedAt: widget.updatedAt || null, readAt: widget.readAt || null,
@@ -218,14 +220,14 @@
 
   function displayMetric(point, id, automatic = false) {
     if (!point) return {
-      id, label: "Odabrano očitanje nije dostupno", metricLabel: "Odabrano očitanje nije dostupno",
-      value: null, state: null, error: "Točka više nije dostupna među prikazanim vrijednostima.", unit: "",
+      id, label: t("Odabrano očitanje nije dostupno"), metricLabel: t("Odabrano očitanje nije dostupno"),
+      value: null, state: null, error: t("Točka više nije dostupna među prikazanim vrijednostima."), unit: "",
       role: "unknown", importance: "other", metadata: {}, missing: true, auxiliary: [],
       command: false, control: null, controlAvailable: false, writeAllowed: false, liveControlAvailable: false,
     };
     const defaultCaptions = {
-      brightnessSet: "Očitana zadana svjetlina", brightnessStatus: "Očitana svjetlina",
-      positionSet: "Očitani zadani položaj", positionStatus: "Očitani položaj", modeStatus: "Način rada uređaja",
+      brightnessSet: t("Očitana zadana svjetlina"), brightnessStatus: t("Očitana svjetlina"),
+      positionSet: t("Očitani zadani položaj"), positionStatus: t("Očitani položaj"), modeStatus: t("Način rada uređaja"),
     };
     // A selected metric is always a display. Its source can be a command point,
     // but choosing it never adds or moves a control to another device.
@@ -266,7 +268,7 @@
       const key = room.label.normalize("NFC").toLocaleLowerCase("hr");
       if (!roomRulesByName.has(key)) return room;
       const label = roomRulesByName.get(key);
-      return label ? { ...room, label, source: `${room.source} · Naziv uređen na dashboardu` } : null;
+      return label ? { ...room, label, source: t`${room.source} · Naziv uređen na dashboardu` } : null;
     };
     const devices = new Map();
     const activePoints = new Map();
@@ -277,9 +279,9 @@
       const id = String(widget.id);
       const owner = owners.get(id);
       if (!devices.has(owner.key)) devices.set(owner.key, {
-        key: owner.key, label: owner.label, type: "generic", room: resolvedRoom(owner.key),
+        key: owner.key, label: owner.kind === "zone" ? t(owner.label) : owner.label, type: "generic", room: resolvedRoom(owner.key),
         context: owner.context, groupingKind: owner.kind, roles: {}, primary: [], diagnostics: [], other: [],
-        support: [], aliases: [], pointsCount: 0, reason: "Grupiranje po punoj putanji vlasnika točaka.",
+        support: [], aliases: [], pointsCount: 0, reason: t("Grupiranje po punoj putanji vlasnika točaka."),
       });
       const device = devices.get(owner.key);
       device.pointsCount += 1;
@@ -304,7 +306,7 @@
           point.controlAvailable = false;
           point.writeAllowed = false;
           point.liveControlAvailable = false;
-          point.reason = "Value referenca bez pronađene osnovne točke; veza nije potvrđena.";
+          point.reason = t("Value referenca bez pronađene osnovne točke; veza nije potvrđena.");
         }
       }
       visiblePoints.set(id, point);
@@ -334,7 +336,7 @@
         if (matches.length > 1) {
           point.roleAmbiguous = true;
           point.liveControlAvailable = false;
-          point.liveDisabledReason = "Više naredbenih točaka ima istu ulogu na ovoj kartici; potrebno je ručno odabrati izvor.";
+          point.liveDisabledReason = t("Više naredbenih točaka ima istu ulogu na ovoj kartici; potrebno je ručno odabrati izvor.");
         }
       }
       device.type = deviceType(device);
@@ -343,7 +345,7 @@
       device.defaultMetrics = defaultMetricIds(device);
       const settings = settingsByKey.get(device.key) || {};
       if (typeof settings.label === "string" && settings.label.trim()) device.label = settings.label.trim();
-      if (typeof settings.room === "string") device.room = settings.room.trim() ? { label: settings.room.trim(), source: "Ručno dodijeljena prostorija" } : null;
+      if (typeof settings.room === "string") device.room = settings.room.trim() ? { label: settings.room.trim(), source: t("Ručno dodijeljena prostorija") } : null;
       device.room = decoratedRoom(device.room);
       const foreignPrimary = typeof settings.primaryPointId === "string" && grouping.deriveWidgetGrouping(settings.primaryPointId).key !== device.key;
       const primaryId = typeof settings.primaryPointId === "string" && !foreignPrimary ? settings.primaryPointId : device.defaultMetrics.primaryPointId;
@@ -363,7 +365,7 @@
         device.metrics.primary.unit = settings.primaryUnit.trim();
         device.metrics.primary.unitOverridden = true;
       }
-      device.reason += " Funkcije točaka određuju tip kartice; writeable samo po sebi ne određuje namjenu.";
+      device.reason += t(" Funkcije točaka određuju tip kartice; writeable samo po sebi ne određuje namjenu.");
       delete device.groupingKind;
     }
     return [...devices.values()];
@@ -515,17 +517,17 @@
   function validateDeviceCommand(point, value) {
     const denied = (reason, code = "INVALID_DEVICE_VALUE") => ({ allowed: false, reason, code });
     if (!point?.writeAllowed || !point.liveControlAvailable || point.roleAmbiguous) {
-      return denied(point?.liveDisabledReason || "Ova točka nije dostupna za stvarno upravljanje.", "DEVICE_CONTROL_UNAVAILABLE");
+      return denied(point?.liveDisabledReason || t("Ova točka nije dostupna za stvarno upravljanje."), "DEVICE_CONTROL_UNAVAILABLE");
     }
     const control = point.control;
     if (control.options?.length) {
-      if (!["string", "number", "boolean"].includes(typeof value)) return denied("Odaberi jednu od potvrđenih opcija.");
+      if (!["string", "number", "boolean"].includes(typeof value)) return denied(t("Odaberi jednu od potvrđenih opcija."));
       const option = control.options.find((entry) => String(entry.value) === String(value));
-      return option ? { allowed: true, value: option.value } : denied("Odabrana opcija nije u popisu koji je vratio kontroler.");
+      return option ? { allowed: true, value: option.value } : denied(t("Odabrana opcija nije u popisu koji je vratio kontroler."));
     }
-    if (typeof value !== "number" || !Number.isFinite(value)) return denied("Naredba mora sadržavati konačan broj.");
+    if (typeof value !== "number" || !Number.isFinite(value)) return denied(t("Naredba mora sadržavati konačan broj."));
     if (!Number.isFinite(control.min) || !Number.isFinite(control.max) || value < control.min || value > control.max) {
-      return denied(`Vrijednost mora biti između ${control.min} i ${control.max} ${point.unit || ""}.`.trim());
+      return denied(t`Vrijednost mora biti između ${control.min} i ${control.max} ${point.unit || ""}.`.trim());
     }
     return { allowed: true, value };
   }

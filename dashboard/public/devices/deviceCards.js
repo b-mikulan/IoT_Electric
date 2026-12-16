@@ -1,6 +1,9 @@
 (function () {
   "use strict";
 
+  const { t, locale, plural } = typeof module !== "undefined" && module.exports
+    ? require("../shared/i18n") : globalThis.IoTI18n;
+
   const svgPaths = {
     light: ["M9 18h6m-5 3h4", "M8.5 14.5a6 6 0 1 1 7 0c-.9.7-1.5 1.6-1.5 3.5h-4c0-1.9-.6-2.8-1.5-3.5Z"],
     climate: ["M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"],
@@ -20,20 +23,20 @@
     down: ["m6 9 6 6 6-6"],
   };
   const roleLabels = {
-    brightnessSet: "Zadana svjetlina", brightnessStatus: "Očitana svjetlina",
-    positionSet: "Zadani položaj", positionStatus: "Očitani položaj", slatSet: "Zadani kut lamela", slatStatus: "Očitani kut lamela",
-    temperature: "Temperatura", humidity: "Vlažnost", co2: "CO₂", setpoint: "Zadana temperatura",
-    fanSpeed: "Ventilator", modeSet: "Zadani način rada", modeStatus: "Način rada uređaja", power: "Napajanje",
-    illuminance: "Osvijetljenost", occupancy: "Prisutnost",
+    brightnessSet: t("Zadana svjetlina"), brightnessStatus: t("Očitana svjetlina"),
+    positionSet: t("Zadani položaj"), positionStatus: t("Očitani položaj"), slatSet: t("Zadani kut lamela"), slatStatus: t("Očitani kut lamela"),
+    temperature: t("Temperatura"), humidity: t("Vlažnost"), co2: t("CO₂"), setpoint: t("Zadana temperatura"),
+    fanSpeed: t("Ventilator"), modeSet: t("Zadani način rada"), modeStatus: t("Način rada uređaja"), power: t("Napajanje"),
+    illuminance: t("Osvijetljenost"), occupancy: t("Prisutnost"),
   };
-  const typeLabels = { light: "Svjetlo", lightGroup: "Grupa rasvjete", climate: "Klima", blind: "Roleta", sensor: "Senzor", zone: "Pregled zone", generic: "Uređaj" };
-  const formatter = new Intl.NumberFormat("hr-HR", { maximumFractionDigits: 1 });
-  const preciseFormatter = new Intl.NumberFormat("hr-HR", { maximumFractionDigits: 3 });
+  const typeLabels = { light: t("Svjetlo"), lightGroup: t("Grupa rasvjete"), climate: t("Klima"), blind: t("Roleta"), sensor: t("Senzor"), zone: t("Pregled zone"), generic: t("Uređaj") };
+  const formatter = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  const preciseFormatter = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 });
   const CARD_BATCH_SIZE = 24;
 
   const roomId = room => room?.id || room?.label;
   const roomCaption = room => room ? [room.label, room.floorLabel].filter(Boolean).join(" · ") : "";
-  const deviceCount = count => `${count} ${count % 10 === 1 && count % 100 !== 11 ? "uređaj" : "uređaja"}`;
+  const deviceCount = count => `${count} ${plural(count, t("uređaj"), t("uređaja"), t("uređaja"))}`;
 
   // Collapsed rooms are a per-browser view preference keyed by the stable room
   // key ("room:<id>" or "unassigned"), never by the editable room name. Storage
@@ -117,14 +120,14 @@
     const label = String(option.label);
     const key = label.trim().toLowerCase();
     if (point?.role === "power" && /\/OnOffMd$/.test(point.sourceId || point.id || "")) {
-      if (String(option.value) === "0") return "Isključeno";
-      if (String(option.value) === "1") return "Uključeno";
+      if (String(option.value) === "0") return t("Isključeno");
+      if (String(option.value) === "1") return t("Uključeno");
     }
     if (["modeSet", "modeStatus"].includes(point?.role)) {
-      return ({ heat: "Grijanje", cool: "Hlađenje", fan: "Ventilator", dry: "Odvlaživanje", auto: "Automatski" })[key] || label;
+      return ({ heat: t("Grijanje"), cool: t("Hlađenje"), fan: t("Ventilator"), dry: t("Odvlaživanje"), auto: t("Automatski") })[key] || label;
     }
     if (point?.role === "fanSpeed") {
-      return ({ high: "Visoko", med: "Srednje", medium: "Srednje", low: "Nisko", auto: "Automatski" })[key] || label;
+      return ({ high: t("Visoko"), med: t("Srednje"), medium: t("Srednje"), low: t("Nisko"), auto: t("Automatski") })[key] || label;
     }
     return label;
   }
@@ -141,8 +144,8 @@
     if (value === undefined || value === null || String(value).trim() === "") return "—";
     if (point?.role === "occupancy") {
       const booleanText = String(value).toLowerCase();
-      if (booleanText === "0" || booleanText === "false") return "Bez prisutnosti";
-      if (booleanText === "1" || booleanText === "true") return "Prisutnost";
+      if (booleanText === "0" || booleanText === "false") return t("Bez prisutnosti");
+      if (booleanText === "1" || booleanText === "true") return t("Prisutnost");
     }
     const option = (point?.control?.options || point?.metadata?.enumValues || []).find((entry) => String(entry.value) === String(value));
     if (option) return enumLabel(point, option);
@@ -173,8 +176,8 @@
   }
 
   function statusName(point) {
-    if (point?.error) return "Nedostupno";
-    return ({ 0: "U redu", 1: "Nesigurno očitanje", 2: "Forsirano", 3: "Izvan mreže", 4: "Greška" })[String(point?.state)] || "Stanje nije poznato";
+    if (point?.error) return t("Nedostupno");
+    return ({ 0: t("U redu"), 1: t("Nesigurno očitanje"), 2: t("Forsirano"), 3: t("Izvan mreže"), 4: t("Greška") })[String(point?.state)] || t("Stanje nije poznato");
   }
 
   // showModeBadge: false when the page header already shows the control mode.
@@ -236,24 +239,24 @@
     container.classList.add("device-cards-section");
     container.classList.toggle("dc-view-tiles", tileView);
     const headerActions = el("div", "dc-header-actions");
-    const simulationBadge = el("span", "chip dc-simulation-badge", "Simulacija upravljanja");
-    const reset = el("button", "dc-reset", "Vrati simulaciju");
+    const simulationBadge = el("span", "chip dc-simulation-badge", t("Simulacija upravljanja"));
+    const reset = el("button", "dc-reset", t("Vrati simulaciju"));
     reset.type = "button";
     reset.hidden = true;
     reset.addEventListener("click", () => {
       drafts.clear();
       for (const card of allCards()) card.update(card.device);
       reset.hidden = true;
-      announce.textContent = "Simulacija je vraćena na trenutačna očitanja.";
+      announce.textContent = t("Simulacija je vraćena na trenutačna očitanja.");
     });
     simulationBadge.hidden = !showModeBadge;
     // In the mobile app the search stays folded behind this button (CSS shows
     // it only there). Closing clears it, so no search stays on unseen.
     const searchToggle = el("button", "dc-search-toggle");
     searchToggle.type = "button";
-    searchToggle.setAttribute("aria-label", "Pretraži uređaje");
+    searchToggle.setAttribute("aria-label", t("Pretraži uređaje"));
     searchToggle.setAttribute("aria-expanded", "false");
-    searchToggle.title = "Pretraži uređaje";
+    searchToggle.title = t("Pretraži uređaje");
     searchToggle.append(icon("search"));
     let searchOpen = false;
     searchToggle.addEventListener("click", () => {
@@ -274,12 +277,12 @@
     search.type = "search";
     search.id = "device-search";
     search.value = "";
-    search.placeholder = "Naziv, prostorija ili putanja";
-    search.setAttribute("aria-label", "Pretraži uređaje");
+    search.placeholder = t("Naziv, prostorija ili putanja");
+    search.setAttribute("aria-label", t("Pretraži uređaje"));
     search.addEventListener("input", applyFilter);
-    const searchLabel = el("label", "", "Pretraži uređaje");
+    const searchLabel = el("label", "", t("Pretraži uređaje"));
     searchLabel.setAttribute("for", search.id);
-    searchField.append(el("legend", "", "Pretraži uređaje"), search, searchLabel);
+    searchField.append(el("legend", "", t("Pretraži uređaje")), search, searchLabel);
     searchTools.append(searchField, headerActions);
     // Selection is switched by "Uredi raspored" (dashboard/editMode.js) through setSelectionMode.
     let reportedSelection = false;
@@ -293,9 +296,9 @@
     }
     const selectionActions = el("div", "dc-selection-actions");
     const selectionCount = el("span", "dc-selection-count");
-    const selectShown = el("button", "btn-small outlined dc-select-shown", "Odaberi sve rezultate");
-    const clearSelected = el("button", "btn-small outlined dc-clear-selection", "Poništi odabir");
-    const moveSelected = el("button", "btn-small filled dc-move-selection", "Premjesti u prostoriju");
+    const selectShown = el("button", "btn-small outlined dc-select-shown", t("Odaberi sve rezultate"));
+    const clearSelected = el("button", "btn-small outlined dc-clear-selection", t("Poništi odabir"));
+    const moveSelected = el("button", "btn-small filled dc-move-selection", t("Premjesti u prostoriju"));
     for (const button of [selectShown, clearSelected, moveSelected]) button.type = "button";
     selectShown.addEventListener("click", () => {
       if (!selectionMode || !roomEditingEnabled) return;
@@ -323,13 +326,13 @@
     const grid = el("div", "dc-grid");
     const loadMore = el("div", "dc-load-more");
     const loadCount = el("p", "dc-load-count");
-    const loadButton = el("button", "btn outlined dc-load-button", "Prikaži još uređaja");
+    const loadButton = el("button", "btn outlined dc-load-button", t("Prikaži još uređaja"));
     loadButton.type = "button";
     loadButton.addEventListener("click", showMore);
     loadMore.append(loadCount, loadButton);
     const empty = el("div", "dc-empty");
-    const emptyTitle = el("h3", "", "Kartice čekaju vrijednosti");
-    const emptyDescription = el("p", "", "Dodaj vrijednosti uređaja u postojeći prikaz. Njihove prepoznate funkcije pojavit će se zajedno ovdje.");
+    const emptyTitle = el("h3", "", t("Kartice čekaju vrijednosti"));
+    const emptyDescription = el("p", "", t("Dodaj vrijednosti uređaja u postojeći prikaz. Njihove prepoznate funkcije pojavit će se zajedno ovdje."));
     empty.append(icon("generic"), emptyTitle, emptyDescription);
     const sheetBackdrop = el("div", "dc-sheet-backdrop");
     sheetBackdrop.hidden = true;
@@ -434,7 +437,7 @@
       return roomId(device.room) ? `room:${roomId(device.room)}` : "unassigned";
     }
 
-    function floorLabel(key) { return floorNames.get(key) || "Kat nije određen"; }
+    function floorLabel(key) { return floorNames.get(key) || t("Kat nije određen"); }
 
     const refreshKey = target => JSON.stringify([target.scope, target.id]);
     function paintRefresh(button, target, status) {
@@ -457,16 +460,16 @@
     }
     async function startRefresh(target, label, button, status) {
       if (destroyed || typeof onRefresh !== "function" || refreshes.get(refreshKey(target))?.pending) return;
-      const state = { pending: true, message: `${label}: čekam očitanja…`, error: false, scope: target.scope, sequence: ++refreshSequence };
+      const state = { pending: true, message: t`${label}: čekam očitanja…`, error: false, scope: target.scope, sequence: ++refreshSequence };
       refreshes.set(refreshKey(target), state);
       const paint = () => { if (!destroyed) { if (button) paintRefresh(button, target, status); renderScopeActions(); } };
       paint();
       try {
         const result = await onRefresh(target);
-        state.message = `${label}: osvježeno ${new Date(result.readAt).toLocaleTimeString("hr-HR")} · ${result.pointCount} pointova${result.errorCount ? ` · ${result.errorCount} bez očitanja` : ""}.`;
+        state.message = t`${label}: osvježeno ${new Date(result.readAt).toLocaleTimeString(locale)} · ${result.pointCount} pointova${result.errorCount ? t` · ${result.errorCount} bez očitanja` : ""}.`;
         state.error = result.errorCount > 0;
       } catch (error) {
-        state.message = `${label}: osvježavanje nije uspjelo. ${error.message || error}`;
+        state.message = t`${label}: osvježavanje nije uspjelo. ${error.message || error}`;
         state.error = true;
       } finally { state.pending = false; paint(); }
     }
@@ -479,8 +482,8 @@
       const count = filteredDevices.length;
       const shown = shownCardCount;
       // Lights and sensors inside group and zone cards are devices without a card of their own.
-      const cardsText = visibleTotal !== count ? ` · kartice: ${visibleTotal}` : "";
-      summary.textContent = devices.length ? `Uređaji: ${count === devices.length ? count : `${count} od ${devices.length}`}${cardsText}${shown < visibleTotal ? ` · prikazano ${shown}` : ""}${foldedTotal ? ` · ${foldedTotal} u sklopljenim prostorijama` : ""}${connection !== "connected" ? " · Očitanja se trenutačno ne osvježavaju" : ""}` : "";
+      const cardsText = visibleTotal !== count ? t` · kartice: ${visibleTotal}` : "";
+      summary.textContent = devices.length ? t`Uređaji: ${count === devices.length ? count : t`${count} od ${devices.length}`}${cardsText}${shown < visibleTotal ? t` · prikazano ${shown}` : ""}${foldedTotal ? t` · ${foldedTotal} u sklopljenim prostorijama` : ""}${connection !== "connected" ? t(" · Očitanja se trenutačno ne osvježavaju") : ""}` : "";
     }
 
     // Lights inside their groups and sensors inside their zone: member key ->
@@ -572,7 +575,7 @@
         node.append(button);
         node.headingRefresh = button;
       }
-      const label = key.startsWith("floor:") && key !== "floor:unassigned" ? `Osvježi kat: ${text}` : `Osvježi prostoriju: ${text}`;
+      const label = key.startsWith("floor:") && key !== "floor:unassigned" ? t`Osvježi kat: ${text}` : t`Osvježi prostoriju: ${text}`;
       button.headingText = text;
       button.setAttribute("aria-label", label);
       button.title = label;
@@ -620,7 +623,7 @@
           if (counts.has(floor)) counts.set(floor, counts.get(floor) + 1);
         }
       }
-      const floors = [...counts].map(([key, count]) => ({ key, label: key === "unassigned" ? "Bez prostorije" : floorLabel(key), count }));
+      const floors = [...counts].map(([key, count]) => ({ key, label: key === "unassigned" ? t("Bez prostorije") : floorLabel(key), count }));
       const signature = JSON.stringify(floors);
       if (signature === floorsSignature) return;
       floorsSignature = signature;
@@ -669,8 +672,8 @@
       toggle.disabled = !collapsible;
       toggle.setAttribute("aria-expanded", String(!folded));
       toggle.setAttribute("aria-label", `${text} · ${deviceCount(count)}`);
-      toggle.title = !collapsible ? "Sklapanje prostorija ne vrijedi dok je pretraga aktivna."
-        : folded ? "Prikaži uređaje u prostoriji" : "Sakrij uređaje u prostoriji";
+      toggle.title = !collapsible ? t("Sklapanje prostorija ne vrijedi dok je pretraga aktivna.")
+        : folded ? t("Prikaži uređaje u prostoriji") : t("Sakrij uređaje u prostoriji");
       node.classList.toggle("dc-room-collapsed", folded);
       headingRefresh(node, key, text);
       return node;
@@ -684,17 +687,17 @@
       let lastFloor, lastRoom;
       // With no room anywhere there is no heading, so the one that carries the
       // ↻ for these devices is added when refreshing is available.
-      if (!showFloors && !showRooms && entries.length && typeof onRefresh === "function") nodes.push(heading("floor:unassigned", "dc-grid-heading-floor", "Bez prostorije"));
+      if (!showFloors && !showRooms && entries.length && typeof onRefresh === "function") nodes.push(heading("floor:unassigned", "dc-grid-heading-floor", t("Bez prostorije")));
       for (const device of entries) {
         const floorKey = headingFloorKey(device);
         const key = roomKey(device);
         if (showFloors && !floorKey) {
-          if (lastFloor !== "unassigned") nodes.push(heading("floor:unassigned", "dc-grid-heading-floor", "Bez prostorije"));
+          if (lastFloor !== "unassigned") nodes.push(heading("floor:unassigned", "dc-grid-heading-floor", t("Bez prostorije")));
           lastFloor = "unassigned";
         } else {
           if (showFloors && floorKey !== lastFloor) nodes.push(heading(`floor:${floorKey}`, "dc-grid-heading-floor", floorLabel(floorKey)));
           lastFloor = floorKey;
-          if (showRooms && key !== lastRoom) nodes.push(roomHeading(key, device.room?.label || "Bez prostorije", { folded: folded(device), count: roomCounts.get(key) || 0, collapsible }));
+          if (showRooms && key !== lastRoom) nodes.push(roomHeading(key, device.room?.label || t("Bez prostorije"), { folded: folded(device), count: roomCounts.get(key) || 0, collapsible }));
         }
         lastRoom = key;
         if (!folded(device)) nodes.push(cards.get(device.key).node);
@@ -797,18 +800,18 @@
       // and removed devices close it.
       if (openCard && (openCard.node.hidden || !topLevel.has(openCard.device.key) || cards.get(openCard.device.key) !== openCard)) closeSheet({ immediate: true });
       loadMore.hidden = shownEntries.length >= entries.length;
-      loadCount.textContent = `Prikazane kartice: ${shownDevices.length} od ${visibleTotal}`;
+      loadCount.textContent = t`Prikazane kartice: ${shownDevices.length} od ${visibleTotal}`;
       loadButton.disabled = loadMore.hidden;
-      selectShown.title = `Odaberi sve uređaje koji odgovaraju filtrima (${count}), uključujući one niže na popisu.`;
-      selectShown.textContent = `Odaberi sve rezultate (${count})`;
+      selectShown.title = t`Odaberi sve uređaje koji odgovaraju filtrima (${count}), uključujući one niže na popisu.`;
+      selectShown.textContent = t`Odaberi sve rezultate (${count})`;
       updateSummary();
-      emptyTitle.textContent = devices.length ? "Nema pronađenih uređaja" : "Kartice čekaju vrijednosti";
-      emptyDescription.textContent = devices.length ? "Promijeni pretragu." : "Dodaj vrijednosti uređaja u postojeći prikaz. Njihove prepoznate funkcije pojavit će se zajedno ovdje.";
+      emptyTitle.textContent = devices.length ? t("Nema pronađenih uređaja") : t("Kartice čekaju vrijednosti");
+      emptyDescription.textContent = devices.length ? t("Promijeni pretragu.") : t("Dodaj vrijednosti uređaja u postojeći prikaz. Njihove prepoznate funkcije pojavit će se zajedno ovdje.");
       empty.hidden = count !== 0;
       grid.hidden = count === 0;
       if (selectionMode !== reportedSelection) { reportedSelection = selectionMode; onSelectionMode?.(selectionMode); }
       selectionActions.hidden = !selectionMode || !roomEditingEnabled;
-      selectionCount.textContent = `Odabrano: ${selectedKeys.size}`;
+      selectionCount.textContent = t`Odabrano: ${selectedKeys.size}`;
       clearSelected.disabled = selectedKeys.size === 0;
       moveSelected.disabled = selectedKeys.size === 0;
       selectShown.disabled = count === 0;
@@ -822,7 +825,7 @@
       if (destroyed) return false;
       if (search.value !== "") {
         search.value = "";
-        announce.textContent = "Pretraga je obrisana.";
+        announce.textContent = t("Pretraga je obrisana.");
         applyFilter();
       }
       const index = lastEntries.findIndex((device) => (headingFloorKey(device) || "unassigned") === key);
@@ -850,7 +853,7 @@
         if (checkbox.checked) selectedKeys.add(card.device.key); else selectedKeys.delete(card.device.key);
         applyFilter();
       });
-      selectionLabel.append(checkbox, el("span", "", "Odaberi uređaj"));
+      selectionLabel.append(checkbox, el("span", "", t("Odaberi uređaj")));
       card.selection = selectionLabel;
       card.checkbox = checkbox;
       const top = el("div", "dc-card-top");
@@ -864,8 +867,8 @@
       identity.append(title, room, groupNote);
       card.setGroupNote = (parents) => {
         groupNote.hidden = parents.length === 0;
-        const text = parents.length > 1 ? `U grupama: ${parents.map((parent) => parent.label).join(", ")}`
-          : parents.length ? `${parents[0].type === "zone" ? "U zoni" : "U grupi"}: ${parents[0].label}` : "";
+        const text = parents.length > 1 ? t`U grupama: ${parents.map((parent) => parent.label).join(", ")}`
+          : parents.length ? `${parents[0].type === "zone" ? t("U zoni") : t("U grupi")}: ${parents[0].label}` : "";
         if (groupNote.textContent !== text) groupNote.textContent = text;
       };
       const settings = el("button", "dc-settings-button");
@@ -887,7 +890,7 @@
       refresh.addEventListener("click", () => void startRefresh({ scope: "device", id: card.device.key }, card.device.label, refresh, refreshStatus));
       const cardActions = el("div", "dc-card-actions");
       cardActions.append(refresh, settings);
-      const type = el("span", "dc-type-label", typeLabels[initial.type] || "Uređaj");
+      const type = el("span", "dc-type-label", typeLabels[initial.type] || t("Uređaj"));
       // Shown only while the card is a row inside a light group, where it
       // opens the room, refresh, settings and details (see deviceCards.css).
       let memberOpen = false;
@@ -972,7 +975,7 @@
       const body = el("div", "dc-card-body");
       const states = el("div", "dc-state-line");
       const details = el("details", "dc-details");
-      const detailSummary = el("summary", "", "Detalji funkcija");
+      const detailSummary = el("summary", "", t("Detalji funkcija"));
       const detailsContent = el("div", "dc-details-content");
       details.append(detailSummary, detailsContent);
       const commandStatus = el("p", "dc-command-status");
@@ -987,7 +990,7 @@
       membersPanel.hidden = true;
       card.setMembers = (nodes) => {
         membersPanel.hidden = nodes.length === 0;
-        const text = `${card.device.type === "zone" ? "Senzori u zoni" : "Svjetla u grupi"} (${nodes.length})`;
+        const text = `${card.device.type === "zone" ? t("Senzori u zoni") : t("Svjetla u grupi")} (${nodes.length})`;
         if (membersSummary.textContent !== text) membersSummary.textContent = text;
         for (let index = 0; index < nodes.length; index++) {
           if (membersList.children[index] !== nodes[index]) membersList.insertBefore(nodes[index], membersList.children[index] || null);
@@ -1006,7 +1009,7 @@
       const draftKey = (role) => `${card.device.key}\u0000${role}`;
       const simulatedValue = (role) => drafts.has(draftKey(role)) ? drafts.get(draftKey(role)) : pointFor(role)?.value;
       const pending = () => commands.get(card.device.key)?.status === "pending";
-      const actionLabel = () => demoMode ? "simulacija" : "šalje naredbu kontroleru";
+      const actionLabel = () => demoMode ? t("simulacija") : t("šalje naredbu kontroleru");
       // Drafts and commands belong to the device, so every row of it shows them.
       const updateInstances = () => { for (const instance of instancesOf(card.device.key)) instance.update(instance.device); };
       const allowed = (role) => {
@@ -1014,11 +1017,11 @@
         return canControl(card.device) && connection === "connected" && !pending() && point?.controlAvailable === true && !point?.error && Number(point?.state) === 0
           && (demoMode || point.writeAllowed === true && point.liveControlAvailable === true && typeof onWrite === "function");
       };
-      const disabledReason = (role) => pending() ? "Naredba se šalje. Pričekaj odgovor kontrolera."
-        : connection !== "connected" ? "Očitanja se trenutačno ne osvježavaju."
-          : !demoMode && typeof onWrite !== "function" ? "Slanje naredbi nije povezano."
+      const disabledReason = (role) => pending() ? t("Naredba se šalje. Pričekaj odgovor kontrolera.")
+        : connection !== "connected" ? t("Očitanja se trenutačno ne osvježavaju.")
+          : !demoMode && typeof onWrite !== "function" ? t("Slanje naredbi nije povezano.")
             : !demoMode && pointFor(role)?.liveDisabledReason ? pointFor(role).liveDisabledReason
-              : pointFor(role)?.disabledReason || "Trenutačna vrijednost nije dostupna za upravljanje.";
+              : pointFor(role)?.disabledReason || t("Trenutačna vrijednost nije dostupna za upravljanje.");
 
       function setDraft(role, value) {
         if (!allowed(role)) return;
@@ -1026,7 +1029,7 @@
         drafts.set(draftKey(role), value);
         reset.hidden = !demoMode;
         updateInstances();
-        if (demoMode) announce.textContent = `${card.device.label}: ${roleLabels[role] || "vrijednost"} simulirano ${format(pointFor(role), value)}. Kontroler nije promijenjen.`;
+        if (demoMode) announce.textContent = t`${card.device.label}: ${roleLabels[role] || t("vrijednost")} simulirano ${format(pointFor(role), value)}. Kontroler nije promijenjen.`;
       }
 
       async function commit(role, value) {
@@ -1050,7 +1053,7 @@
         } catch (error) {
           if (destroyed || commands.get(card.device.key) !== command) return;
           command.status = "error";
-          command.error = error?.message || "Nije dobiven odgovor o naredbi.";
+          command.error = error?.message || t("Nije dobiven odgovor o naredbi.");
           drafts.delete(draftKey(role));
           card.forceControlSync = role;
         }
@@ -1071,7 +1074,7 @@
           wrapper.hidden = point?.role === "modeStatus" && canControl(card.device) && Boolean(pointFor("modeSet"))
             && format(point) === format(pointFor("modeSet"), simulatedValue("modeSet"));
           renderReading(value, point);
-          caption.textContent = label || point?.metricLabel || roleLabels[point?.role] || point?.label || "Očitanje";
+          caption.textContent = label || point?.metricLabel || roleLabels[point?.role] || point?.label || t("Očitanje");
           wrapper.classList.toggle("dc-reading-warning", point?.error || [1, 2, 3, 4].includes(Number(point?.state)));
           value.title = statusName(point);
         });
@@ -1083,7 +1086,7 @@
         card.bindings.push(() => {
           const draft = drafts.has(draftKey(role));
           text.hidden = !draft;
-          text.textContent = draft ? `${demoMode ? "Simulirano" : "Odabrana vrijednost"}: ${format(pointFor(role), simulatedValue(role))}` : "";
+          text.textContent = draft ? `${demoMode ? t("Simulirano") : t("Odabrana vrijednost")}: ${format(pointFor(role), simulatedValue(role))}` : "";
         });
       }
 
@@ -1113,7 +1116,7 @@
         row.append(caption, reading);
         wrap.append(row, input);
         if (["positionSet", "slatSet"].includes(role) && Number(bounds.min) === 0 && Number(bounds.max) === 100) {
-          wrap.append(el("p", "dc-control-hint", "Raspon 0–100 %"));
+          wrap.append(el("p", "dc-control-hint", t("Raspon 0–100 %")));
         }
         simulationCopy(role, wrap);
         body.append(wrap);
@@ -1121,7 +1124,7 @@
           const current = numeric(simulatedValue(role));
           input.disabled = !allowed(role) || current === null || current < Number(input.min) || current > Number(input.max);
           input.setAttribute("aria-label", `${card.device.label}: ${label}, ${actionLabel()}`);
-          input.title = input.disabled ? disabledReason(role) : demoMode ? "Promjena služi za simulaciju." : "Naredba se šalje kada otpustiš klizač.";
+          input.title = input.disabled ? disabledReason(role) : demoMode ? t("Promjena služi za simulaciju.") : t("Naredba se šalje kada otpustiš klizač.");
           if (document.activeElement !== input || card.forceControlSync === role) input.value = String(current === null ? Number(input.min) : current);
           reading.textContent = format(pointFor(role), simulatedValue(role));
           const percent = current === null ? 0 : Math.max(0, Math.min(100, (current - Number(input.min)) / (Number(input.max) - Number(input.min)) * 100));
@@ -1166,11 +1169,11 @@
         card.bindings.push(() => {
           const number = numeric(simulatedValue(role));
           const on = number !== null && number > 0;
-          copy.textContent = `${card.device.type === "lightGroup" ? "Grupa rasvjete" : "Svjetlo"}${demoMode ? " · simulacija" : ""}`;
+          copy.textContent = `${card.device.type === "lightGroup" ? t("Grupa rasvjete") : t("Svjetlo")}${demoMode ? t(" · simulacija") : ""}`;
           button.disabled = !allowed(role) || number === null || !Number.isFinite(Number(pointFor(role)?.control?.max));
-          button.title = button.disabled ? disabledReason(role) : demoMode ? "Simulacija upravljanja svjetlom." : `Šalje zadanu svjetlinu ${on ? 0 : pointFor(role).control.max} % kontroleru.`;
+          button.title = button.disabled ? disabledReason(role) : demoMode ? t("Simulacija upravljanja svjetlom.") : t`Šalje zadanu svjetlinu ${on ? 0 : pointFor(role).control.max} % kontroleru.`;
           button.setAttribute("aria-pressed", String(on));
-          button.setAttribute("aria-label", `${card.device.label}: ${on ? "isključi" : "uključi"}, ${actionLabel()}`);
+          button.setAttribute("aria-label", `${card.device.label}: ${on ? t("isključi") : t("uključi")}, ${actionLabel()}`);
         });
       }
 
@@ -1180,7 +1183,7 @@
         if (!point || point.control?.rangeConfirmed !== true) return;
         const wrap = el("div", "dc-presets");
         wrap.setAttribute("role", "group");
-        wrap.setAttribute("aria-label", "Brze vrijednosti");
+        wrap.setAttribute("aria-label", t("Brze vrijednosti"));
         const buttons = entries.map(([value, text]) => {
           const button = el("button", "dc-preset", text);
           button.type = "button";
@@ -1198,7 +1201,7 @@
             button.disabled = !allowed(role);
             button.setAttribute("aria-pressed", String(current === value));
             button.setAttribute("aria-label", `${card.device.label}: ${text}, ${actionLabel()}`);
-            button.title = button.disabled ? disabledReason(role) : `${text}${demoMode ? " u simulaciji" : ""}`;
+            button.title = button.disabled ? disabledReason(role) : `${text}${demoMode ? t(" u simulaciji") : ""}`;
           }
         });
       }
@@ -1211,7 +1214,7 @@
         input.type = "number";
         input.step = String(pointFor(role)?.control?.step || "any");
         input.setAttribute("aria-label", `${card.device.label}: ${label}`);
-        const hint = el("p", "dc-control-hint", "Raspon nije potvrđen; unos služi samo za probu prikaza.");
+        const hint = el("p", "dc-control-hint", t("Raspon nije potvrđen; unos služi samo za probu prikaza."));
         input.addEventListener("change", () => {
           const value = numeric(input.value);
           if (value !== null) void commit(role, value);
@@ -1226,7 +1229,7 @@
           input.disabled = !allowed(role) || current === null;
           input.setAttribute("aria-label", `${card.device.label}: ${label}, ${actionLabel()}`);
           input.title = input.disabled ? disabledReason(role) : "";
-          hint.textContent = demoMode ? "Raspon nije potvrđen; unos služi samo za probu prikaza." : disabledReason(role);
+          hint.textContent = demoMode ? t("Raspon nije potvrđen; unos služi samo za probu prikaza.") : disabledReason(role);
         });
       }
 
@@ -1238,8 +1241,8 @@
         const down = el("button", "dc-step-button", "−");
         const up = el("button", "dc-step-button", "+");
         down.type = up.type = "button";
-        down.setAttribute("aria-label", `${card.device.label}: smanji zadanu temperaturu u simulaciji`);
-        up.setAttribute("aria-label", `${card.device.label}: povećaj zadanu temperaturu u simulaciji`);
+        down.setAttribute("aria-label", t`${card.device.label}: smanji zadanu temperaturu u simulaciji`);
+        up.setAttribute("aria-label", t`${card.device.label}: povećaj zadanu temperaturu u simulaciji`);
         const reading = el("output", "dc-setpoint");
         buttons.append(down, reading, up);
         wrap.append(caption, buttons);
@@ -1256,14 +1259,14 @@
         down.addEventListener("click", () => { const next = target(-1); if (next !== null) void commit(role, next); });
         up.addEventListener("click", () => { const next = target(1); if (next !== null) void commit(role, next); });
         card.bindings.push(() => {
-          caption.textContent = `${label}${demoMode ? " · simulacija" : ""}`;
-          down.setAttribute("aria-label", `${card.device.label}: smanji zadanu temperaturu, ${actionLabel()}`);
-          up.setAttribute("aria-label", `${card.device.label}: povećaj zadanu temperaturu, ${actionLabel()}`);
+          caption.textContent = `${label}${demoMode ? t(" · simulacija") : ""}`;
+          down.setAttribute("aria-label", t`${card.device.label}: smanji zadanu temperaturu, ${actionLabel()}`);
+          up.setAttribute("aria-label", t`${card.device.label}: povećaj zadanu temperaturu, ${actionLabel()}`);
           reading.textContent = format(pointFor(role), simulatedValue(role));
           down.disabled = !allowed(role) || target(-1) === null;
           up.disabled = !allowed(role) || target(1) === null;
-          down.title = down.disabled ? target(-1) === null ? "Dosegnuta je donja granica zadane temperature." : disabledReason(role) : actionLabel();
-          up.title = up.disabled ? target(1) === null ? "Dosegnuta je gornja granica zadane temperature." : disabledReason(role) : actionLabel();
+          down.title = down.disabled ? target(-1) === null ? t("Dosegnuta je donja granica zadane temperature.") : disabledReason(role) : actionLabel();
+          up.title = up.disabled ? target(1) === null ? t("Dosegnuta je gornja granica zadane temperature.") : disabledReason(role) : actionLabel();
         });
       }
 
@@ -1276,9 +1279,9 @@
         const captionText = el("span");
         caption.append(captionText);
         const input = el("select", "dc-select browser-default");
-        input.setAttribute("aria-label", `${card.device.label}: ${label}, simulacija`);
+        input.setAttribute("aria-label", t`${card.device.label}: ${label}, simulacija`);
         caption.append(input);
-        const missing = el("option", "", "Nije očitano");
+        const missing = el("option", "", t("Nije očitano"));
         missing.value = "";
         missing.disabled = true;
         input.append(missing);
@@ -1298,9 +1301,9 @@
           const current = String(simulatedValue(role) ?? "");
           const known = pointFor(role)?.control?.options?.some((entry) => String(entry.value) === current);
           if (document.activeElement !== input || card.forceControlSync === role) input.value = known ? current : "";
-          missing.textContent = current && !known ? `Očitano: ${format(pointFor(role))}` : "Nije očitano";
+          missing.textContent = current && !known ? t`Očitano: ${format(pointFor(role))}` : t("Nije očitano");
           input.disabled = !allowed(role) || !known;
-          captionText.textContent = `${label}${demoMode ? " · simulacija" : ""}`;
+          captionText.textContent = `${label}${demoMode ? t(" · simulacija") : ""}`;
           input.setAttribute("aria-label", `${card.device.label}: ${label}, ${actionLabel()}`);
           input.title = input.disabled ? disabledReason(role) : actionLabel();
         });
@@ -1316,7 +1319,7 @@
           // Pending commands and lost connection have their own status lines.
           const reason = !allowed(role) && !pending() && connection === "connected" ? disabledReason(role) : "";
           note.hidden = !reason;
-          note.textContent = reason ? `Upravljanje nije dostupno. ${reason}` : "";
+          note.textContent = reason ? t`Upravljanje nije dostupno. ${reason}` : "";
         });
       }
 
@@ -1328,35 +1331,35 @@
           if (card.device.metrics.primary) metric(() => card.device.metrics.primary, null, true);
           card.device.metrics.secondary.forEach((_, index) => metric(() => card.device.metrics.secondary[index]));
         } else if (card.device.type === "light" || card.device.type === "lightGroup") {
-          metric(roles.brightnessStatus ? "brightnessStatus" : "brightnessSet", roles.brightnessStatus ? "Očitana svjetlina" : "Očitana zadana svjetlina", true);
+          metric(roles.brightnessStatus ? "brightnessStatus" : "brightnessSet", roles.brightnessStatus ? t("Očitana svjetlina") : t("Očitana zadana svjetlina"), true);
         } else if (card.device.type === "climate") {
-          metric("temperature", "Temperatura", true);
+          metric("temperature", t("Temperatura"), true);
           metric("humidity");
           metric("co2");
-          metric("modeStatus", "Način rada uređaja");
+          metric("modeStatus", t("Način rada uređaja"));
         } else if (card.device.type === "blind") {
-          metric(roles.positionStatus ? "positionStatus" : "positionSet", roles.positionStatus ? "Očitani položaj" : "Očitani zadani položaj", true);
+          metric(roles.positionStatus ? "positionStatus" : "positionSet", roles.positionStatus ? t("Očitani položaj") : t("Očitani zadani položaj"), true);
         } else if (card.device.type === "sensor" || card.device.type === "zone") {
-          metric("illuminance", "Osvijetljenost", true);
+          metric("illuminance", t("Osvijetljenost"), true);
           metric("occupancy");
-          metric("temperature", "Temperatura", !roles.illuminance);
+          metric("temperature", t("Temperatura"), !roles.illuminance);
           metric("humidity");
           metric("co2");
         }
         if (canControl(card.device)) {
           if (card.device.type === "light" || card.device.type === "lightGroup") {
             lightToggle();
-            range("brightnessSet", demoMode ? "Svjetlina · simulacija" : "Svjetlina");
+            range("brightnessSet", demoMode ? t("Svjetlina · simulacija") : t("Svjetlina"));
             presets("brightnessSet", [[100, "100 %"], [50, "50 %"], [25, "25 %"]]);
           } else if (card.device.type === "climate") {
-            stepper("setpoint", "Zadana temperatura");
-            selection("modeSet", "Način rada");
-            selection("fanSpeed", "Ventilator");
-            selection("power", "Napajanje");
+            stepper("setpoint", t("Zadana temperatura"));
+            selection("modeSet", t("Način rada"));
+            selection("fanSpeed", t("Ventilator"));
+            selection("power", t("Napajanje"));
           } else if (card.device.type === "blind") {
-            range("positionSet", demoMode ? "Položaj · simulacija" : "Položaj");
-            if (blindTarget("up") !== null) presets("positionSet", [[0, "Otvori"], [50, "Pola"], [100, "Zatvori"]]);
-            range("slatSet", demoMode ? "Kut lamela · simulacija" : "Kut lamela");
+            range("positionSet", demoMode ? t("Položaj · simulacija") : t("Položaj"));
+            if (blindTarget("up") !== null) presets("positionSet", [[0, t("Otvori")], [50, t("Pola")], [100, t("Zatvori")]]);
+            range("slatSet", demoMode ? t("Kut lamela · simulacija") : t("Kut lamela"));
           }
           controlNote();
         }
@@ -1375,8 +1378,8 @@
               value.textContent = point?.error ? "—" : format(point);
             });
           }
-          if (!readings.length) list.append(el("p", "dc-muted", "Očitanja i svojstva dostupni su u detaljima."));
-          if (canControl(card.device)) body.append(el("p", "dc-muted", "Funkcije za upravljanje još nisu prepoznate."));
+          if (!readings.length) list.append(el("p", "dc-muted", t("Očitanja i svojstva dostupni su u detaljima.")));
+          if (canControl(card.device)) body.append(el("p", "dc-muted", t("Funkcije za upravljanje još nisu prepoznate.")));
         }
       }
 
@@ -1397,7 +1400,7 @@
           const point = pointFor(lightRole);
           const number = numeric(lightRole === "brightnessSet" ? simulatedValue(lightRole) : point?.value);
           on = number === null || point?.error ? null : number > 0;
-          text = on === null ? "Stanje nije poznato" : on ? `Uključeno · ${format(point, number)}` : "Isključeno";
+          text = on === null ? t("Stanje nije poznato") : on ? t`Uključeno · ${format(point, number)}` : t("Isključeno");
           const max = Number((roles.brightnessSet || roles.brightnessStatus)?.control?.max) || 100;
           if (on !== null) { level = number / max; levelKind = "light"; }
         } else if (device.type === "blind") {
@@ -1409,22 +1412,22 @@
             const number = numeric(value);
             return number !== null && displayUnit(target) === "%" ? `${formatter.format(Math.round(number))} %` : format(target, value);
           };
-          text = point ? `Položaj ${point.error ? "—" : tilePosition(point)}` : typeLabels.blind;
+          text = point ? t`Položaj ${point.error ? "—" : tilePosition(point)}` : typeLabels.blind;
           // A sent or simulated target shows until a reading confirms it.
-          if (roles.positionSet && drafts.has(draftKey("positionSet"))) text += ` · cilj ${tilePosition(roles.positionSet, simulatedValue("positionSet"))}`;
+          if (roles.positionSet && drafts.has(draftKey("positionSet"))) text += t` · cilj ${tilePosition(roles.positionSet, simulatedValue("positionSet"))}`;
         } else {
           big = device.metrics?.primary || (device.type === "climate" ? roles.temperature
             : roles.illuminance || roles.temperature || roles.co2 || roles.humidity || roles.occupancy) || null;
           if (!big && device.type === "generic") big = (device.primary || [])[0] || null;
-          if (device.type === "climate" && roles.setpoint) text = `Zadano ${format(roles.setpoint, simulatedValue("setpoint"))}`;
+          if (device.type === "climate" && roles.setpoint) text = t`Zadano ${format(roles.setpoint, simulatedValue("setpoint"))}`;
           else if (device.type === "climate" && roles.modeStatus) text = format(roles.modeStatus);
-          else text = big ? big.metricLabel || roleLabels[big.role] || big.label || typeLabels[device.type] : typeLabels[device.type] || "Uređaj";
+          else text = big ? big.metricLabel || roleLabels[big.role] || big.label || typeLabels[device.type] : typeLabels[device.type] || t("Uređaj");
         }
         tileValue.hidden = !big;
         if (big) renderReading(tileValue, big); else tileValue.textContent = "";
         const command = commands.get(device.key);
         const failed = command?.status === "error";
-        const stateText = command?.status === "pending" ? `${text} · šaljem…` : failed ? "Naredba nije potvrđena" : text;
+        const stateText = command?.status === "pending" ? t`${text} · šaljem…` : failed ? t("Naredba nije potvrđena") : text;
         if (tileState.textContent !== stateText) tileState.textContent = stateText;
         tileState.classList.toggle("dc-tile-state-error", failed);
         node.classList.toggle("dc-tile-on", on === true);
@@ -1434,40 +1437,40 @@
         else node.dataset.level = levelKind;
         node.style?.setProperty?.("--dc-level", shownLevel === null ? "0" : String(Math.round(shownLevel * 1000) / 1000));
         const valueText = big ? `${big.error ? "—" : format(big)}, ` : "";
-        tileOpen.setAttribute("aria-label", `${device.label}: ${valueText}${stateText}. Otvori upravljanje i detalje.`);
+        tileOpen.setAttribute("aria-label", t`${device.label}: ${valueText}${stateText}. Otvori upravljanje i detalje.`);
         const quick = Boolean(lightType && roles.brightnessSet && canControl(device));
         tileQuick.hidden = !quick;
         if (quick) {
           const number = numeric(simulatedValue("brightnessSet"));
           tileQuick.disabled = !allowed("brightnessSet") || number === null || !Number.isFinite(Number(roles.brightnessSet.control?.max));
           tileQuick.setAttribute("aria-pressed", String(on === true));
-          tileQuick.setAttribute("aria-label", `${device.label}: ${on ? "isključi" : "uključi"}, ${actionLabel()}`);
-          tileQuick.title = tileQuick.disabled ? disabledReason("brightnessSet") : `${on ? "Isključi" : "Uključi"}${demoMode ? " u simulaciji" : ""}`;
+          tileQuick.setAttribute("aria-label", `${device.label}: ${on ? t("isključi") : t("uključi")}, ${actionLabel()}`);
+          tileQuick.title = tileQuick.disabled ? disabledReason("brightnessSet") : `${on ? t("Isključi") : t("Uključi")}${demoMode ? t(" u simulaciji") : ""}`;
         }
         const blindQuick = Boolean(device.type === "blind" && roles.positionSet && canControl(device) && blindTarget("up") !== null);
         tileBlind.hidden = !blindQuick;
         if (blindQuick) {
           const blocked = !allowed("positionSet");
           for (const [button, direction] of [[tileUp, "up"], [tileDown, "down"]]) {
-            const verb = direction === "up" ? "Podigni (otvori)" : "Spusti (zatvori)";
+            const verb = direction === "up" ? t("Podigni (otvori)") : t("Spusti (zatvori)");
             button.disabled = blocked;
             button.setAttribute("aria-label", `${device.label}: ${verb.toLowerCase()}, ${actionLabel()}`);
-            button.title = blocked ? disabledReason("positionSet") : `${verb}${demoMode ? " u simulaciji" : ""}`;
+            button.title = blocked ? disabledReason("positionSet") : `${verb}${demoMode ? t(" u simulaciji") : ""}`;
           }
         }
-        const chip = { pending: "Šaljem", accepted: "Prihvaćeno", readback: "Potvrđeno", error: "Nije potvrđeno" }[command?.status] || "";
+        const chip = { pending: t("Šaljem"), accepted: t("Prihvaćeno"), readback: t("Potvrđeno"), error: t("Nije potvrđeno") }[command?.status] || "";
         sheetChip.hidden = !chip;
         if (sheetChip.textContent !== chip) sheetChip.textContent = chip;
         sheetChip.dataset.status = command?.status || "";
-        sheetClose.setAttribute("aria-label", `Zatvori ${device.label}`);
-        sheetClose.title = "Zatvori";
+        sheetClose.setAttribute("aria-label", t`Zatvori ${device.label}`);
+        sheetClose.title = t("Zatvori");
       }
 
       function renderDetails() {
         detailsContent.replaceChildren();
         if (card.device.reason) detailsContent.append(el("p", "dc-detail-reason", card.device.reason));
-        if (card.device.room?.source) detailsContent.append(el("p", "dc-detail-room-source", `Izvor prostorije: ${card.device.room.source}`));
-        const sections = [["Prikaz i upravljanje", card.device.primary], ["Dijagnostika", card.device.diagnostics], ["Pomoćna svojstva", card.device.support], ["Ostale vrijednosti", card.device.other]];
+        if (card.device.room?.source) detailsContent.append(el("p", "dc-detail-room-source", t`Izvor prostorije: ${card.device.room.source}`));
+        const sections = [[t("Prikaz i upravljanje"), card.device.primary], [t("Dijagnostika"), card.device.diagnostics], [t("Pomoćna svojstva"), card.device.support], [t("Ostale vrijednosti"), card.device.other]];
         const seen = new Set();
         for (const [label, points] of sections) {
           const unique = (points || []).filter((point) => { if (seen.has(point.id)) return false; seen.add(point.id); return true; });
@@ -1484,7 +1487,7 @@
           }
           detailsContent.append(list);
         }
-        if (card.device.aliases?.length) detailsContent.append(el("p", "dc-detail-note", `${card.device.aliases.length} grafičkih referenci spojeno je s izvornim vrijednostima.`));
+        if (card.device.aliases?.length) detailsContent.append(el("p", "dc-detail-note", t`${card.device.aliases.length} grafičkih referenci spojeno je s izvornim vrijednostima.`));
       }
 
       details.addEventListener("toggle", () => { if (details.open) renderDetails(); });
@@ -1495,19 +1498,19 @@
         if (oldIcon !== iconKey(device)) deviceIcon.replaceChildren(icon(iconKey(device)));
         if (oldType !== device.type) {
           node.className = `card-panel dc-card dc-type-${device.type}`;
-          type.textContent = typeLabels[device.type] || "Uređaj";
+          type.textContent = typeLabels[device.type] || t("Uređaj");
         }
         syncMemberOpen();
-        expand.setAttribute("aria-label", `Više o uređaju ${device.label}`);
-        expand.title = `Više o uređaju ${device.label}`;
+        expand.setAttribute("aria-label", t`Više o uređaju ${device.label}`);
+        expand.title = t`Više o uređaju ${device.label}`;
         title.textContent = device.label;
-        checkbox.setAttribute("aria-label", `Odaberi uređaj ${device.label} · ${device.key}`);
+        checkbox.setAttribute("aria-label", t`Odaberi uređaj ${device.label} · ${device.key}`);
         settings.hidden = !settingsEnabled || typeof onSettings !== "function";
-        settings.setAttribute("aria-label", `Postavke uređaja ${device.label}`);
-        settings.title = `Postavke uređaja ${device.label}`;
-        refresh.setAttribute("aria-label", `Osvježi uređaj ${device.label}`);
-        refresh.title = `Osvježi očitanja uređaja ${device.label}`;
-        room.textContent = roomCaption(device.room) || "Prostorija nije dodijeljena";
+        settings.setAttribute("aria-label", t`Postavke uređaja ${device.label}`);
+        settings.title = t`Postavke uređaja ${device.label}`;
+        refresh.setAttribute("aria-label", t`Osvježi uređaj ${device.label}`);
+        refresh.title = t`Osvježi očitanja uređaja ${device.label}`;
+        room.textContent = roomCaption(device.room) || t("Prostorija nije dodijeljena");
         room.classList.toggle("dc-room-unknown", !device.room);
         const command = commands.get(device.key);
         const commandedPoint = command && device.roles?.[command.role];
@@ -1520,21 +1523,21 @@
         const points = [...(device.primary || []), ...(device.diagnostics || []), ...Object.values(device.roles || {}), device.metrics?.primary, ...(device.metrics?.secondary || [])].filter(Boolean);
         const forced = points.some((point) => Number(point.state) === 2);
         const failed = points.some((point) => point.error || [1, 3, 4].includes(Number(point.state)));
-        if (connection !== "connected") states.append(el("span", "dc-state dc-state-warning", "Bez svježih očitanja"));
-        if (forced) states.append(el("span", "dc-state dc-state-warning", "Forsirano"));
-        if (failed) states.append(el("span", "dc-state dc-state-warning", "Provjeri stanje"));
-        if (demoMode && [...drafts.keys()].some((key) => key.startsWith(`${device.key}\u0000`))) states.append(el("span", "dc-state dc-state-simulated", "Lokalna simulacija"));
-        if (command?.status === "pending") states.append(el("span", "dc-state dc-state-pending", "Slanje naredbe"));
+        if (connection !== "connected") states.append(el("span", "dc-state dc-state-warning", t("Bez svježih očitanja")));
+        if (forced) states.append(el("span", "dc-state dc-state-warning", t("Forsirano")));
+        if (failed) states.append(el("span", "dc-state dc-state-warning", t("Provjeri stanje")));
+        if (demoMode && [...drafts.keys()].some((key) => key.startsWith(`${device.key}\u0000`))) states.append(el("span", "dc-state dc-state-simulated", t("Lokalna simulacija")));
+        if (command?.status === "pending") states.append(el("span", "dc-state dc-state-pending", t("Slanje naredbe")));
         states.hidden = !states.childElementCount;
         node.setAttribute("aria-busy", String(command?.status === "pending"));
         commandStatus.hidden = !command;
         commandStatus.classList.toggle("dc-command-error", command?.status === "error");
         if (command) {
-          const target = `${roleLabels[command.role] || "Vrijednost"}: ${format(commandedPoint, command.value)}`;
-          commandStatus.textContent = command.status === "pending" ? `Šaljem naredbu. ${target}.`
-            : command.status === "accepted" ? `Naredba je prihvaćena. ${target}. Čekam novo očitanje zadane vrijednosti.`
-              : command.status === "readback" ? `Zadana vrijednost potvrđena je novim očitanjem. ${target}.`
-                : `Slanje nije potvrđeno: ${command.error} Provjeri očitanja prije novog pokušaja.`;
+          const target = `${roleLabels[command.role] || t("Vrijednost")}: ${format(commandedPoint, command.value)}`;
+          commandStatus.textContent = command.status === "pending" ? t`Šaljem naredbu. ${target}.`
+            : command.status === "accepted" ? t`Naredba je prihvaćena. ${target}. Čekam novo očitanje zadane vrijednosti.`
+              : command.status === "readback" ? t`Zadana vrijednost potvrđena je novim očitanjem. ${target}.`
+                : t`Slanje nije potvrđeno: ${command.error} Provjeri očitanja prije novog pokušaja.`;
         } else commandStatus.textContent = "";
         renderTile();
         if (details.open) renderDetails();
@@ -1557,9 +1560,9 @@
       latestReadAt = readAt !== undefined ? readAt : syncedAt;
       connection = typeof status === "string" ? status : status?.status || status?.state || "idle";
       const hasControl = !readOnly || controlDeviceKeys.size > 0;
-      simulationBadge.textContent = !hasControl ? "Samo pregled" : demoMode ? "Simulacija upravljanja" : "Stvarno upravljanje";
+      simulationBadge.textContent = !hasControl ? t("Samo pregled") : demoMode ? t("Simulacija upravljanja") : t("Stvarno upravljanje");
       simulationBadge.classList.toggle("dc-live-badge", hasControl && !demoMode);
-      simulationBadge.title = !hasControl ? "" : demoMode ? "Kontrole mijenjaju samo lokalnu simulaciju." : "Aktivne kontrole mijenjaju stvarne uređaje u zgradi.";
+      simulationBadge.title = !hasControl ? "" : demoMode ? t("Kontrole mijenjaju samo lokalnu simulaciju.") : t("Aktivne kontrole mijenjaju stvarne uređaje u zgradi.");
       const warningTexts = (Array.isArray(warnings) ? warnings : []).filter((warning) => typeof warning === "string" && warning.trim());
       readWarning.hidden = warningTexts.length === 0;
       readWarning.textContent = warningTexts[0] || "";

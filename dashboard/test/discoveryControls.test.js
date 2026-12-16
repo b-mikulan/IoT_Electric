@@ -42,7 +42,7 @@ function setup({ editable = true, canAdd = true } = {}) {
   const requests = [];
   const context = vm.createContext({
     document: { querySelector: node, createElement: () => new Element() },
-    IoTWidgetGrouping: grouping,
+    IoTI18n: require("../public/shared/i18n"), IoTWidgetGrouping: grouping,
     fetch: (url, options) => {
       if (url === "/api/config") return new Promise(() => {});
       requests.push({ url, body: JSON.parse(options.body) });

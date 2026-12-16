@@ -47,7 +47,7 @@ function setup(widgets) {
   };
   const context = vm.createContext({
     document: { querySelector: node, createElement: (tag) => new Element(tag) },
-    IoTWidgetGrouping: grouping,
+    IoTI18n: require("../public/shared/i18n"), IoTWidgetGrouping: grouping,
     IoTDeviceModel: deviceModel,
     fetch: () => new Promise(() => {}),
     requestAnimationFrame: (callback) => callback(),

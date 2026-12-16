@@ -43,7 +43,7 @@ function pushUi({ userAgent = appAgent, settings, devices = [], fail, queue, tes
     if (url === "/api/push/test") return { ok: true, status: 200, json: async () => testResult };
     return { ok: true, status: 200, json: async () => ({ removed: true }) };
   };
-  const context = vm.createContext({ document, navigator: { userAgent }, fetch, Date, Number, JSON });
+  const context = vm.createContext({ IoTI18n: require("../public/shared/i18n"), document, navigator: { userAgent }, fetch, Date, Number, JSON });
   vm.runInContext(fs.readFileSync(path.join(publicDirectory, "shared/pushSettings.js"), "utf8"), context);
   return { el: id => nodes.get(`push-${id}`), calls };
 }
@@ -182,7 +182,7 @@ function adminSystem(respond) {
     window: { addEventListener: noop, location: {} }, CustomEvent: class {}, EventSource: class { addEventListener() {} close() {} },
     setInterval: () => 0, clearInterval: noop, Date, Map, Promise, Number,
     IoTDashboardSettings: { create: () => ({ setSettings: noop, setPolling: noop, open: noop }) },
-    IoTAdmin: { request: async (url, body) => { requests.push({ url, body }); return respond(url); } },
+    IoTI18n: require("../public/shared/i18n"), IoTAdmin: { request: async (url, body) => { requests.push({ url, body }); return respond(url); } },
   });
   vm.runInContext(fs.readFileSync(path.join(publicDirectory, "admin/adminSystem.js"), "utf8"), context);
   return { node, requests };

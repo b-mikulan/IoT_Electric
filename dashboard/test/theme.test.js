@@ -125,7 +125,7 @@ function loadTheme({ stored, storedSidebar, systemDark = false, storageThrows = 
   };
   const setTimeout = (callback, ms) => timers.push({ callback, ms });
   Object.assign(window, windowExtra);
-  vm.runInNewContext(themeScript, { window, document, CustomEvent, setTimeout, clearTimeout() {} });
+  vm.runInNewContext(themeScript, { IoTI18n: require("../public/shared/i18n"), window, document, CustomEvent, setTimeout, clearTimeout() {} });
   const runTimers = () => { for (const timer of timers.splice(0)) timer.callback(); };
   return { root: document.documentElement, theme: window.IoTTheme, store, events, classes, classLog, timers, runTimers };
 }

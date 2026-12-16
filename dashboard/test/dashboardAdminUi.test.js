@@ -43,7 +43,7 @@ function adminUi() {
   Object.defineProperty(document, "activeElement", { get: () => activeElement });
   const window = new Element();
   window.confirm = () => true;
-  const context = vm.createContext({ document, window, Option: class extends Element {
+  const context = vm.createContext({ IoTI18n: require("../public/shared/i18n"), document, window, Option: class extends Element {
     constructor(text, value) { super("option"); this.textContent = text; this.value = value; }
   }, CustomEvent: class { constructor(type, options = {}) { this.type = type; this.detail = options.detail; } } });
   vm.runInContext(fs.readFileSync(path.join(__dirname, "../public/admin/adminApi.js"), "utf8"), context);

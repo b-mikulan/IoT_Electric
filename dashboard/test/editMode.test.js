@@ -16,7 +16,7 @@ class Element {
 
 function load(availability = { rooms: true, visibility: true }) {
   const window = {};
-  vm.runInNewContext(script, { window });
+  vm.runInNewContext(script, { IoTI18n: require("../public/shared/i18n"), window });
   const toggle = new Element({ textContent: "Uredi raspored" });
   const bar = new Element();
   const opened = [];

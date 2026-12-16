@@ -48,7 +48,7 @@ async function boot(config, hash = "") {
     navigator: { onLine: true },
     location: { hash, replace() {} },
     document: { querySelector: node, createElement: (tag) => new Element(tag) },
-    IoTWidgetGrouping: grouping, IoTDeviceModel: deviceModel,
+    IoTI18n: require("../public/shared/i18n"), IoTWidgetGrouping: grouping, IoTDeviceModel: deviceModel,
     IoTDeviceCards: { create: (options) => { view.callbacks = options; return view; } },
     Option: function Option(label, value) { const option = new Element("option"); option.textContent = label; option.value = value; return option; },
     EventSource: class { constructor() { this.readyState = 1; } addEventListener() {} },

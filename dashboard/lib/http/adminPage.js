@@ -1,5 +1,6 @@
 const { renderSections } = require("./pageTemplates");
 const { readPartial } = require("./staticAssets");
+const { localizePage } = require("./language");
 
 // The admin page is always an admin's, so its sidebar shows the whole admin group.
 function sidebar() {
@@ -7,13 +8,14 @@ function sidebar() {
 }
 
 function sendAdminPage(response) {
-  return response.set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'").send(`<!doctype html>
+  return response.set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'").send(localizePage(response.req, `<!doctype html>
 <html lang="hr">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Administracija · IoT Electric</title>
     <link rel="icon" href="/favicon.svg">
+    <script src="/i18n.js"></script>
     <script src="/theme.js"></script>
     <script src="/sidebar.js" defer></script>
     <script src="/mySettings.js" defer></script>
@@ -245,7 +247,7 @@ ${renderSections(readPartial("sidebar-toggle"))}          <h1>Administracija</h1
     </div>
     </div>
   </body>
-</html>`);
+</html>`));
 }
 
 module.exports = { sendAdminPage };

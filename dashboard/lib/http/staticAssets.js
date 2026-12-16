@@ -2,6 +2,7 @@ const express = require("express");
 const fs = require("node:fs");
 const path = require("node:path");
 const { composePage } = require("./pageTemplates");
+const { localizePage } = require("./language");
 
 const publicDirectory = path.join(__dirname, "../../public");
 const pagesDirectory = path.join(publicDirectory, "pages");
@@ -15,7 +16,7 @@ const assetsByFolder = {
   admin: ["admin.css", "adminApi.js", "adminUsers.js", "adminSystem.js", "adminOrganization.js", "adminCatalog.js"],
   dashboard: ["app.js", "dashboard.css", "editMode.js"],
   devices: ["deviceCards.css", "deviceCards.js", "deviceModel.js", "widgetGrouping.js"],
-  shared: ["dashboardSettings.css", "dashboardSettings.js", "dashboardTheme.css", "favicon.svg", "mySettings.js", "pushSettings.js", "sidebar.js", "styles.css", "theme.js"],
+  shared: ["dashboardSettings.css", "dashboardSettings.js", "dashboardTheme.css", "en.js", "favicon.svg", "i18n.js", "mySettings.js", "pushSettings.js", "sidebar.js", "styles.css", "theme.js"],
   transfer: ["transfer.css", "transfer.js"],
   trends: ["trends.css", "trends.js"],
 };
@@ -80,7 +81,7 @@ function createStaticAssets() {
     const admin = session?.role === "admin";
     const flags = new Set([...(session ? ["signedIn"] : []), ...(admin ? ["admin"] : []), ...(admin || !session ? ["manage"] : [])]);
     const page = composePage(fs.readFileSync(path.join(pagesDirectory, name), "utf8"), readPartial, flags);
-    return response.set("Cache-Control", "private, max-age=0").type("html").send(page);
+    return response.set("Cache-Control", "private, max-age=0").type("html").send(localizePage(request, page));
   });
   router.use(express.static(pagesDirectory));
   return router;

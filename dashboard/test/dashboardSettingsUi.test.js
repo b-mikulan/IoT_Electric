@@ -38,7 +38,7 @@ function load({ pauseBar = true, admin = false } = {}) {
   document.querySelectorAll = () => [];
   document.body = { insertAdjacentHTML() {} };
   document.currentScript = null;
-  const context = { document, window: {}, fetch: () => new Promise(() => {}), requestAnimationFrame: () => {}, globalThis: null };
+  const context = { IoTI18n: require("../public/shared/i18n"), document, window: {}, fetch: () => new Promise(() => {}), requestAnimationFrame: () => {}, globalThis: null };
   context.globalThis = context;
   vm.runInNewContext(script, context);
   const view = context.IoTDashboardSettings.create();

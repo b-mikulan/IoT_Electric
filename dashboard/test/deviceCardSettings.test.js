@@ -97,6 +97,7 @@ function setup({ saved = [], enabled = true, editable = true, technical = true }
     getDevices() { return models.slice(); },
   };
   const context = vm.createContext({
+    IoTI18n: require("../public/shared/i18n"),
     console: Object.fromEntries(["error", "warn", "info"].map(level => [level, (...args) => logs.push({ level, args: json(args) })])),
     navigator: { onLine: true },
     document: { querySelector: (selector) => !technical && ["#widget-grid", "#widget-template", "#empty-state", "#control-panel", "#write-form", "#write-widget", "#write-value", "#write-value-label", "#write-submit", "#write-status"].includes(selector) ? null : node(selector), createElement: (tag) => new Element(tag) },

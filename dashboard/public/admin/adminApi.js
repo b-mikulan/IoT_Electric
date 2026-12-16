@@ -1,16 +1,17 @@
 (function () {
   "use strict";
+  const { t } = globalThis.IoTI18n;
   async function request(url, body) {
     const response = await fetch(url, body === undefined ? { cache: "no-store" } : {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
     });
     if (response.status === 401) {
       window.location.replace("/login");
-      throw new Error("Prijava je istekla. Prijavi se ponovno.");
+      throw new Error(t("Prijava je istekla. Prijavi se ponovno."));
     }
     if (response.status === 204) return null;
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || "Zahtjev nije uspio. Pokušaj ponovno.");
+    if (!response.ok) throw new Error(t(data.error) || t("Zahtjev nije uspio. Pokušaj ponovno."));
     return data;
   }
   function searchText(value) {

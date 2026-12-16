@@ -1,5 +1,6 @@
 (function () {
   "use strict";
+  const { t, html } = globalThis.IoTI18n;
   const markup = `
     <dialog id="general-settings-dialog" class="discovery-dialog general-settings-dialog" aria-labelledby="general-settings-title">
       <div class="general-settings-shell">
@@ -36,7 +37,7 @@
     </dialog>`;
 
   function create({ onPolling } = {}) {
-    document.body.insertAdjacentHTML("beforeend", markup);
+    document.body.insertAdjacentHTML("beforeend", html(markup));
     const dialog = document.querySelector("#general-settings-dialog");
     const form = dialog.querySelector("form");
     const open = document.querySelector("#general-settings-open");
@@ -58,7 +59,7 @@
       settings = { ...payload.settings };
       persisted = payload.persisted === true;
       save.disabled = false;
-      dialog.querySelector("[data-settings-persistence]").textContent = persisted ? "Sprema se na serveru." : "Vrijedi do restarta servisa.";
+      dialog.querySelector("[data-settings-persistence]").textContent = persisted ? t("Sprema se na serveru.") : t("Vrijedi do restarta servisa.");
       if (force || !dirty) {
         field("interval").value = String(settings.intervalMs / 1000);
         field("afterWriteScope").value = settings.afterWriteScope;
@@ -68,35 +69,35 @@
         dirty = false;
       }
       const interval = document.querySelector("#poll-interval");
-      if (interval) interval.textContent = `Interval: ${settings.intervalMs / 1000} s`;
+      if (interval) interval.textContent = t`Interval: ${settings.intervalMs / 1000} s`;
     }
 
     function setPolling(next) {
       if (!next) return;
       polling = { ...polling, catalogScan: false, ...next };
-      const label = polling.catalogScan ? "Skeniranje zgrade je aktivno" : polling.paused ? "Nastavi osvježavanje" : "Pauziraj osvježavanje";
+      const label = polling.catalogScan ? t("Skeniranje zgrade je aktivno") : polling.paused ? t("Nastavi osvježavanje") : t("Pauziraj osvježavanje");
       if (quickPause) {
         quickPause.disabled = busy || !settings || polling.catalogScan;
         quickPause.setAttribute("aria-label", label);
         quickPause.setAttribute("title", label);
         quickPause.setAttribute("aria-pressed", String(polling.paused));
         quickPause.classList.toggle("is-paused", polling.paused);
-        quickPause.querySelector("span").textContent = polling.catalogScan ? "Skeniranje" : polling.paused ? "Nastavi" : "Pauziraj";
+        quickPause.querySelector("span").textContent = polling.catalogScan ? t("Skeniranje") : polling.paused ? t("Nastavi") : t("Pauziraj");
       }
-      pause.textContent = polling.paused ? "Nastavi osvježavanje" : "Pauziraj osvježavanje";
+      pause.textContent = polling.paused ? t("Nastavi osvježavanje") : t("Pauziraj osvježavanje");
       pause.disabled = busy || !settings || polling.catalogScan;
       refresh.disabled = busy || polling.active || !settings || polling.catalogScan;
-      refresh.textContent = polling.active ? "Osvježavanje u tijeku…" : "Osvježi sve sada";
+      refresh.textContent = polling.active ? t("Osvježavanje u tijeku…") : t("Osvježi sve sada");
       dialog.querySelector(".general-refresh-panel").classList.toggle("is-paused", polling.paused);
-      dialog.querySelector("[data-polling-status]").textContent = polling.catalogScan ? "Skeniranje zgrade je aktivno. Očitanja i upravljanje su privremeno pauzirani." : polling.active
-        ? polling.paused && polling.scope === "all" && !polling.manual ? "Zaustavljam nakon trenutačnog zahtjeva…" : polling.scope === "partial" ? "Provjeravam odabrane uređaje…" : "Provjeravam sve pointove…"
-        : polling.paused ? "Automatsko osvježavanje je pauzirano." : "Automatsko osvježavanje je uključeno.";
+      dialog.querySelector("[data-polling-status]").textContent = polling.catalogScan ? t("Skeniranje zgrade je aktivno. Očitanja i upravljanje su privremeno pauzirani.") : polling.active
+        ? polling.paused && polling.scope === "all" && !polling.manual ? t("Zaustavljam nakon trenutačnog zahtjeva…") : polling.scope === "partial" ? t("Provjeravam odabrane uređaje…") : t("Provjeravam sve pointove…")
+        : polling.paused ? t("Automatsko osvježavanje je pauzirano.") : t("Automatsko osvježavanje je uključeno.");
       // The amber bar under the page header; the admin page has none and shows the state itself.
       const showBar = polling.paused && !polling.catalogScan;
       const bar = document.querySelector("#pause-bar");
       if (bar) bar.hidden = !showBar;
       const announce = document.querySelector("#pause-announce");
-      const message = showBar ? "Osvježavanje je pauzirano." : "";
+      const message = showBar ? t("Osvježavanje je pauzirano.") : "";
       if (announce && announce.textContent !== message) announce.textContent = message;
       onPolling?.(polling);
     }
@@ -106,7 +107,7 @@
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || "Promjena nije uspjela.");
+      if (!response.ok) throw new Error(t(payload.error) || t("Promjena nije uspjela."));
       return payload;
     }
 
@@ -135,7 +136,7 @@
     refresh.addEventListener("click", async () => {
       if (busy || polling.active) return;
       busy = true; setPolling(polling); notify("");
-      try { const payload = await request("/api/dashboard/refresh", {}); setPolling(payload.polling); notify("Pokrenuta je provjera cijele zgrade."); }
+      try { const payload = await request("/api/dashboard/refresh", {}); setPolling(payload.polling); notify(t("Pokrenuta je provjera cijele zgrade.")); }
       catch (error) { notify(error.message, true); }
       finally { busy = false; setPolling(polling); }
     });
@@ -151,7 +152,7 @@
           timeoutMs: Math.round(Number(field("timeout").value) * 1000),
           afterWriteScope: field("afterWriteScope").value,
         });
-        setSettings(payload, true); notify(payload.persisted ? "Postavke su spremljene." : "Postavke su primijenjene do restarta servisa.");
+        setSettings(payload, true); notify(payload.persisted ? t("Postavke su spremljene.") : t("Postavke su primijenjene do restarta servisa."));
       } catch (error) { notify(error.message, true); }
       finally { busy = false; save.disabled = false; setPolling(polling); }
     });
@@ -163,7 +164,7 @@
   if (document.currentScript?.hasAttribute("data-standalone")) {
     fetch("/api/dashboard/settings", { cache: "no-store" }).then(response => {
       if (response.status === 403 || response.status === 401) return null;
-      if (!response.ok) throw new Error("Postavke nisu dostupne.");
+      if (!response.ok) throw new Error(t("Postavke nisu dostupne."));
       return response.json();
     }).then(payload => {
       if (!payload) return;

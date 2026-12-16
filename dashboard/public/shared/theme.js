@@ -15,9 +15,10 @@
 // before the first paint, so the page does not jump when the sidebar narrows.
 (function () {
   "use strict";
+  const { t } = globalThis.IoTI18n;
   const storageKey = "iotElectric.dashboard.theme";
   const choices = ["light", "dark", "system"];
-  const labels = { light: "Svijetla tema", dark: "Tamna tema", system: "Tema sustava" };
+  const labels = { light: t("Svijetla tema"), dark: t("Tamna tema"), system: t("Tema sustava") };
   const icons = {
     light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
     dark: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/>',
@@ -115,7 +116,7 @@
     const group = document.createElement("div");
     group.className = "theme-switch";
     group.setAttribute("role", "group");
-    group.setAttribute("aria-label", "Tema");
+    group.setAttribute("aria-label", t("Tema"));
     for (const option of choices) {
       const button = document.createElement("button");
       button.type = "button";
@@ -138,8 +139,8 @@
     const link = document.createElement("a");
     link.className = "app-back";
     link.href = appHome;
-    link.setAttribute("aria-label", "Natrag na početnu");
-    link.title = "Početna";
+    link.setAttribute("aria-label", t("Natrag na početnu"));
+    link.title = t("Početna");
     link.innerHTML = backIcon;
     return link;
   }
@@ -149,8 +150,8 @@
     const link = document.createElement("a");
     link.className = "sidebar-home";
     link.href = appHome;
-    link.title = "Početni ekran aplikacije";
-    link.innerHTML = `${backIcon}<span>Početni ekran</span>`;
+    link.title = t("Početni ekran aplikacije");
+    link.innerHTML = `${backIcon}<span>${t("Početni ekran")}</span>`;
     return link;
   }
 
@@ -167,7 +168,7 @@
     bar.className = "app-bar";
     const title = document.createElement("span");
     title.className = "app-bar-title";
-    title.textContent = "Dashboard";
+    title.textContent = t("Dashboard");
     const host = document.createElement("span");
     host.className = "app-bar-host";
     host.textContent = window.location?.host || "";

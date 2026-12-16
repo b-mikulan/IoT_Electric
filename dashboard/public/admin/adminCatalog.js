@@ -1,8 +1,9 @@
 (function () {
   "use strict";
+  const { t, locale } = globalThis.IoTI18n;
   const { request } = globalThis.IoTAdmin;
   const get = name => document.getElementById(`catalog-${name}`);
-  const states = { starting: "Priprema", running: "Skeniranje", stopping: "Pauziranje", indexing: "Spremanje kataloga", paused: "Pauzirano", interrupted: "Prekinuto", partial: "Potrebna provjera", failed: "Greška", completed: "Završeno" };
+  const states = { starting: t("Priprema"), running: t("Skeniranje"), stopping: t("Pauziranje"), indexing: t("Spremanje kataloga"), paused: t("Pauzirano"), interrupted: t("Prekinuto"), partial: t("Potrebna provjera"), failed: t("Greška"), completed: t("Završeno") };
   const maxSelection = 1000;
   const selectedDevices = new Set();
   let data = { jobs: [], enabled: false, busy: false }, selected = "", busy = false, refreshing = false, offset = 0, search = "", browserKey = "", deviceRequest = 0;
@@ -30,10 +31,10 @@
     const full = selectedDevices.size >= maxSelection;
     get("import").disabled = !enabled || selectedDevices.size === 0;
     const summary = get("selected");
-    let message = `Odabrano uređaja: ${selectedDevices.size}.`;
-    if (data.busy) message += " Dodavanje je dostupno kad skeniranje stane.";
-    else if (!data.importEnabled || !job()?.importable) message += " Dodavanje iz ove snimke nije dostupno.";
-    else if (full) message += ` Dosegnut je limit od ${maxSelection} uređaja po dodavanju.`;
+    let message = t`Odabrano uređaja: ${selectedDevices.size}.`;
+    if (data.busy) message += t(" Dodavanje je dostupno kad skeniranje stane.");
+    else if (!data.importEnabled || !job()?.importable) message += t(" Dodavanje iz ove snimke nije dostupno.");
+    else if (full) message += t` Dosegnut je limit od ${maxSelection} uređaja po dodavanju.`;
     if (summary.textContent !== message) summary.textContent = message;
     let hasSelected = false;
     let hasUnselected = false;
@@ -71,11 +72,11 @@
     get("devices").replaceChildren();
     selectionControls();
     get("prev").disabled = get("next").disabled = true;
-    get("devices-status").textContent = "Učitavam uređaje…";
+    get("devices-status").textContent = t("Učitavam uređaje…");
     try {
       const page = await request(`/api/admin/catalog/${current.id}/devices?search=${encodeURIComponent(search)}&offset=${offset}`);
       if (version !== deviceRequest || selected !== current.id) return;
-      get("devices-status").textContent = page.total ? `Prikaz ${offset + 1}–${offset + page.items.length} od ${page.total} uređaja.` : "Nema uređaja za odabranu pretragu.";
+      get("devices-status").textContent = page.total ? t`Prikaz ${offset + 1}–${offset + page.items.length} od ${page.total} uređaja.` : t("Nema uređaja za odabranu pretragu.");
       for (const device of page.items) {
         const row = node("article", undefined, "organization-item");
         const label = node("label", undefined, "admin-checkbox");
@@ -90,8 +91,8 @@
         label.append(checkbox, node("strong", device.label || device.key));
         const heading = node("div", undefined, "catalog-device-heading");
         heading.append(label);
-        if (device.onDashboard === true) heading.append(node("span", "Na dashboardu", "catalog-device-badge"));
-        row.append(heading, node("p", `${device.type} · ${device.room_label || "Bez prepoznate prostorije"}`, "admin-hint"), node("code", device.key));
+        if (device.onDashboard === true) heading.append(node("span", t("Na dashboardu"), "catalog-device-badge"));
+        row.append(heading, node("p", `${device.type} · ${device.room_label || t("Bez prepoznate prostorije")}`, "admin-hint"), node("code", device.key));
         get("devices").append(row);
       }
       selectionControls();
@@ -102,7 +103,7 @@
   function render() {
     get("history").hidden = !data.jobs.length;
     const options = data.jobs.map(item => {
-      const option = node("option", `${new Date(item.createdAt).toLocaleString("hr-HR")} · ${states[item.state] || item.state}`);
+      const option = node("option", `${new Date(item.createdAt).toLocaleString(locale)} · ${states[item.state] || item.state}`);
       option.value = item.id; return option;
     });
     get("job").replaceChildren(...options);
@@ -122,15 +123,15 @@
     }
     controls();
     if (!current) return;
-    get("message").textContent = `${states[current.state] || current.state}: ${current.message}`;
-    get("scope").textContent = `${current.profile === "full" ? "Sve dostupne grane" : "Uređaji i točke"} · ${current.root || "Cijela dostupna zgrada"}`;
+    get("message").textContent = `${states[current.state] || current.state}: ${t(current.message)}`;
+    get("scope").textContent = `${current.profile === "full" ? t("Sve dostupne grane") : t("Uređaji i točke")} · ${current.root || t("Cijela dostupna zgrada")}`;
     const summary = current.summary || {}, counts = summary.states || {};
-    const pairs = [["Zahtjevi u ovom pokretanju", `${current.requests || 0}${current.maxRequests ? ` / ${current.maxRequests}` : ""}`], ["Spremljene stranice", summary.pages || 0], ["Grane na čekanju", counts.pending || 0], ["Greške / nepotpune grane", (counts.error || 0) + (counts.partial || 0) + (counts.unknown || 0)], ["Preskočene grane", counts.pruned || 0]];
-    if (current.catalog) pairs.push(["Uređaji u katalogu", current.catalog.devices], ["Točke u katalogu", current.catalog.points]);
+    const pairs = [[t("Zahtjevi u ovom pokretanju"), `${current.requests || 0}${current.maxRequests ? ` / ${current.maxRequests}` : ""}`], [t("Spremljene stranice"), summary.pages || 0], [t("Grane na čekanju"), counts.pending || 0], [t("Greške / nepotpune grane"), (counts.error || 0) + (counts.partial || 0) + (counts.unknown || 0)], [t("Preskočene grane"), counts.pruned || 0]];
+    if (current.catalog) pairs.push([t("Uređaji u katalogu"), current.catalog.devices], [t("Točke u katalogu"), current.catalog.points]);
     get("counts").replaceChildren(...pairs.map(([label, value]) => { const div = node("div"); div.append(node("dt", label), node("dd", String(value))); return div; }));
-    get("coverage").textContent = summary.completenessConfirmed ? "Potpunost dostupnog obuhvata je potvrđena." : "Ukupan broj grana unaprijed nije poznat. Potpunost cijele zgrade nije potvrđena; provjeri preskočene i neuspjele grane.";
+    get("coverage").textContent = summary.completenessConfirmed ? t("Potpunost dostupnog obuhvata je potvrđena.") : t("Ukupan broj grana unaprijed nije poznat. Potpunost cijele zgrade nije potvrđena; provjeri preskočene i neuspjele grane.");
     get("downloads").replaceChildren(...(current.files || []).map(file => {
-      const link = node("a", `Preuzmi ${file}`, "admin-text-button");
+      const link = node("a", t`Preuzmi ${file}`, "admin-text-button");
       link.href = `/api/admin/catalog/${current.id}/files/${encodeURIComponent(file)}`; return link;
     }));
   }
@@ -142,7 +143,7 @@
       const previousKey = browserKey;
       render();
       if (updateDevices && browserKey && browserKey === previousKey) void devices();
-      status(!data.enabled ? "Skeniranje nije dostupno u demo načinu ili bez backend vjerodajnica." : data.busy ? "Skeniranje je aktivno. Očitanja i upravljanje su privremeno pauzirani." : "Spremno. Odaberi novi sken ili nastavi spremljeni napredak.");
+      status(!data.enabled ? t("Skeniranje nije dostupno u demo načinu ili bez backend vjerodajnica.") : data.busy ? t("Skeniranje je aktivno. Očitanja i upravljanje su privremeno pauzirani.") : t("Spremno. Odaberi novi sken ili nastavi spremljeni napredak."));
     } catch (error) { status(error.message, true); }
     finally { refreshing = false; }
   }
@@ -166,11 +167,11 @@
     const deviceKeys = [...selectedDevices];
     busy = true;
     controls();
-    importStatus("Dodajem mjerne točke odabranih uređaja…");
+    importStatus(t("Dodajem mjerne točke odabranih uređaja…"));
     try {
       const result = await request(`/api/admin/catalog/${id}/import`, { deviceKeys });
       selectedDevices.clear();
-      importStatus(`Dodano točaka: ${result.added}. Preskočeno postojećih točaka: ${result.skipped}.`, "success");
+      importStatus(t`Dodano točaka: ${result.added}. Preskočeno postojećih točaka: ${result.skipped}.`, "success");
       if (selected === id && browserKey) await devices();
     } catch (error) { importStatus(error.message, "error"); }
     finally { busy = false; controls(); }

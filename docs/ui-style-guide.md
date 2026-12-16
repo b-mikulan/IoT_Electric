@@ -202,7 +202,7 @@ Sve stranice osim logina imaju isti izbornik s lijeve strane: `partials/sidebar.
 - **Raspored.** `<div class="app-layout">` drži izbornik (`nav.app-sidebar`, `aria-label="Glavna navigacija"`) i `<div class="app-main">` sa zaglavljem, sadržajem i podnožjem. Širina je `--sidebar-w` (264 px), sklopljen `--sidebar-w-collapsed` (72 px).
 - **Grupe.** Zgrada (Uređaji, Tehnički prikaz), Uvid (Trendovi, Alarmi) i Administracija. Administraciju server šalje samo administratoru; bez prijave u njoj je samo Prijenos postavki. Naziv grupe je mala sivo-bijela oznaka s crtom do ruba, ne naslov.
 - **Aktivna stavka** ima `aria-current="page"`, svjetliju podlogu i okomitu oznaku `--sidebar-action` uz lijevi rub. Stranicu označava server prema zastavici stranice. Kad više stavki vodi na istu stranicu (Trendovi i Alarmi, odjeljci administracije), `sidebar.js` među njima bira stavku prema odjeljku do kojeg je stranica skrolana: aktivan je zadnji odjeljak čiji je vrh prešao gornjih 30 % prozora, a skriveni odjeljci se preskaču. Na dnu stranice to je odjeljak iz `#` u adresi ako se vidi, inače zadnji odjeljak. Kad se po skrolanju ne može odlučiti, odlučuje `#` u adresi.
-- **Dno izbornika.** Moje postavke, zatim uloga i gumb Odjava. Moje postavke otvaraju dijalog `#my-settings-dialog` (u `sidebar.html`, iza `nav`, ponašanje u `shared/mySettings.js`) s odjeljcima Tema (ne u aplikaciji), Prikaz uređaja (Kartice ili Pločice, `aria-pressed`) i Obavijesti (gumb Moje obavijesti, samo gdje su dostupne).
+- **Dno izbornika.** Prekidač jezika, Moje postavke, zatim uloga i gumb Odjava. Moje postavke otvaraju dijalog `#my-settings-dialog` (u `sidebar.html`, iza `nav`, ponašanje u `shared/mySettings.js`) s odjeljcima Tema (ne u aplikaciji), Prikaz uređaja (Kartice ili Pločice, `aria-pressed`) i Obavijesti (gumb Moje obavijesti, samo gdje su dostupne).
 - **Sklapanje (desktop).** Gumb pored branda sklapa izbornik na ikone; nazivi ostaju dostupni čitačima zaslona i u `title`. Izbor se pamti u `localStorage` (`iotElectric.dashboard.sidebar`), a `theme.js` ga primijeni prije prvog iscrtavanja.
 - **Ladica (ispod 760 px i u mobilnoj aplikaciji).** Gumb `#sidebar-open` na početku zaglavlja otvara izbornik preko stranice; ostatak stranice je `inert` dok je otvoren. Gumb ✕ u izborniku, Esc, dodir pozadine ili odabir stavke ga zatvaraju i vraćaju fokus na gumb; stavka koja vodi na dio iste stranice (Alarmi, odjeljci administracije) prebacuje fokus na taj odjeljak. U mobilnoj aplikaciji zaglavlje ima samo gumb ladice (44 px), a put natrag na početni ekran aplikacije je prvi red ladice („‹ Početni ekran”, `theme.js`). Dijalozi stranice stoje izvan `.app-main`, pa dijalog otvoren iz ladice (Moje postavke, Moje obavijesti) radi, a Esc tada zatvara samo dijalog.
 - **Prečaci katova.** Ispod Uređaja, samo na glavnoj stranici i samo kad zgrada ima barem dva kata. Klik ne filtrira: briše pretragu ako je aktivna, učita kartice do kata i fokusira naslov kata.
@@ -235,6 +235,7 @@ Brand je u izborniku, ne u zaglavlju.
 
 Pravila:
 
+- **Prekidač jezika** (`HR | EN`, `.lang-switch`) prvi je element na dnu bočnog izbornika, a na prijavi i postavljanju lozinke stoji ispod panela. U sklopljenom izborniku gumbi su jedan iznad drugog. Dodaje ga `i18n.js`, pa ga ne pišite u HTML. Odabrani jezik ima `aria-pressed="true"`; klik na drugi sprema izbor i ponovno učitava stranicu.
 - **Prekidač teme** (svijetla, tamna, sustav) stoji u dijalogu Moje postavke (`.my-settings-theme`). Na stranicama bez izbornika zadnji je element u `.page-header-actions`, a na prijavi i postavljanju lozinke ispod panela. Dodaje ga `theme.js`, pa ga ne pišite u HTML. Odabrana opcija je ispunjena i ima `aria-pressed="true"`.
 - **Naslov i radnje stranice su u traci**, a ne ispod nje. Nema zasebnog bloka `.intro` u sadržaju.
 - **Statusni redak** se sam skriva kad su mu sva djeca skrivena.
@@ -319,7 +320,12 @@ Pravila:
 
 ## Tekst
 
-- **Jezik.** Sve sučelje je na hrvatskom, uključujući `aria-label`, `title` i poruke grešaka.
+- **Jezik.** Sučelje se piše na hrvatskom, uključujući `aria-label`, `title` i poruke grešaka, a korisnik ga može prebaciti na engleski. Hrvatski tekst je ključ, engleski je u `shared/en.js`:
+  - U JavaScriptu: `t("Spremi")`, a s vrijednostima `` t`Pronađeno: ${n}.` `` (ključ `Pronađeno: {0}.`). Množina ide kroz `plural(n, t("uređaj"), t("uređaja"), t("uređaja"))`, a datumi i brojevi s `locale`.
+  - Poruka servera ostaje na hrvatskom, a preglednik je prikazuje s `t(payload.error)`.
+  - U HTML-u pišite samo hrvatski; server prevodi cijeli tekst elementa i atribute `title`, `placeholder`, `aria-label`.
+  - Kroz `t` ne idu nazivi koje upisuje korisnik ni opisi s kontrolera. Vrijednosti koje se šalju serveru ili uspoređuju ostaju neprevedene.
+  - `dashboard/test/i18n.test.js` pada ako tekst nema engleski prijevod ili ako je prijevod višak.
 - **Pisanje velikih slova.** Rečenični stil: "Dodaj korisnika", ne "Dodaj Korisnika" ni "DODAJ KORISNIKA".
 - **Nazivi radnji** su jednaki kroz cijeli tok. Ako gumb kaže "Spremi", poruka kaže "Spremljeno".
 - **Poruke grešaka** kažu što se dogodilo i što napraviti, bez isprika i bez nejasnih fraza. Primjer: "Kontroler nije odgovorio. Provjeri vezu pa pokušaj ponovno."
@@ -354,6 +360,7 @@ Ovo je minimum za svaku promjenu, ne dodatak:
   | --- | --- |
   | `shared/styles.css` | Tokeni (svijetli i tamni), bočni izbornik, zaglavlje, gumbi, dijalozi, login, globalni fokus i kretanje |
   | `shared/sidebar.js` | Sklapanje izbornika, ladica, prečaci katova i lampica alarma |
+  | `shared/i18n.js`, `shared/en.js` | Prijevod tekstova, prekidač jezika i engleski rječnik |
   | `shared/theme.js` | Izbor teme, prekidač teme i događaj `iot-themechange` |
   | `shared/dashboardTheme.css` | Mapiranje Materialize varijabli za stranice s temom (`.app-theme`) |
   | Stranični CSS (`dashboard/`, `admin/`, `trends/`, `transfer/`, `devices/`) | Samo raspored i komponente te stranice |
@@ -362,6 +369,7 @@ Ovo je minimum za svaku promjenu, ne dodatak:
 - **Materialize.** Materialize čita `--md-sys-color-*-light` i `--btn-*` varijable, koje su u `:root` mapirane na naše tokene. Stilizirajte preko tokena, a ne nadjačavanjem pojedinih Materialize klasa, osim kad nema druge mogućnosti.
 - **Što ne smijete mijenjati.** ID-jevi, `data-*` atributi, ARIA atributi i klase koje koristi JavaScript ne mijenjaju se radi stila. Dodajte novu klasu umjesto da preimenujete postojeću.
 - **Specifičnost.** Držite je niskom. Za iznimke koristite `:where()`; `!important` samo uz komentar zašto.
+- **Jezik prije ostalih skripti.** Svaka nova stranica učitava `<script src="/i18n.js"></script>` u `<head>`, prije `theme.js`, a server je šalje kroz `localizePage` (`lib/http/language.js`). Izbor je u kolačiću `iot_dashboard_lang`.
 - **Tema prije iscrtavanja.** Svaka nova stranica učitava `<script src="/theme.js"></script>` u `<head>`, bez `defer`, prije prvog stylesheeta. CSP ne dopušta inline skripte. Izbor se pamti u `localStorage` (`iotElectric.dashboard.theme`), a kod mora raditi i kad pohrana nije dostupna.
 
 ## Što izbjegavati
@@ -380,7 +388,7 @@ Ovo je minimum za svaku promjenu, ne dodatak:
 ## Provjera prije commita
 
 1. Pokrenite dashboard s `DEMO_MODE=true` i privremenom bazom (`DASHBOARD_DB_FILE`), nikad na produkcijskoj bazi.
-2. Pregledajte svaku izmijenjenu stranicu na desktopu (1440 px) i na mobitelu (375 px), u svijetloj i tamnoj temi: nema horizontalnog pomicanja, zaglavlje se ispravno slaže.
+2. Pregledajte svaku izmijenjenu stranicu na desktopu (1440 px) i na mobitelu (375 px), u svijetloj i tamnoj temi te na oba jezika: nema horizontalnog pomicanja, zaglavlje se ispravno slaže.
 3. Prođite tipkovnicom (Tab) kroz izmijenjeni dio i provjerite vidljiv fokus.
 4. Provjerite stanja: povezano, pauzirano, prekid veze, demo, onemogućeno, greška i otvoreni dijalozi.
 5. Pokrenite `npm run test:dashboard`.

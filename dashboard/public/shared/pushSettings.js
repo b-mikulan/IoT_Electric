@@ -2,6 +2,7 @@
 // Only shown inside the Android app (same user-agent test as theme.js); the API does not check it.
 (function () {
   "use strict";
+  const { t } = globalThis.IoTI18n;
   const element = id => document.getElementById(id);
   const open = element("push-open");
   if (!open) return;
@@ -21,7 +22,7 @@
     });
     const data = await response.json().catch(() => ({}));
     if (response.status === 503 && data.code === "PUSH_NOT_CONFIGURED") return null;
-    if (!response.ok) throw new Error(data.error || "Zahtjev nije uspio. Pokušaj ponovno.");
+    if (!response.ok) throw new Error(t(data.error) || t("Zahtjev nije uspio. Pokušaj ponovno."));
     return data;
   }
   function say(message, isError = false) {
@@ -36,26 +37,26 @@
   }
   function ago(value) {
     const minutes = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 60000));
-    if (!Number.isFinite(minutes)) return "nepoznato";
-    if (minutes < 1) return "upravo";
-    if (minutes < 60) return `prije ${minutes} min`;
-    return minutes < 2880 ? `prije ${Math.round(minutes / 60)} h` : `prije ${Math.round(minutes / 1440)} d`;
+    if (!Number.isFinite(minutes)) return t("nepoznato");
+    if (minutes < 1) return t("upravo");
+    if (minutes < 60) return t`prije ${minutes} min`;
+    return minutes < 2880 ? t`prije ${Math.round(minutes / 60)} h` : t`prije ${Math.round(minutes / 1440)} d`;
   }
   function renderDevices(devices) {
     const rows = devices.map(device => {
       const row = document.createElement("li");
       row.className = "push-device";
-      const remove = text("button", "Ukloni", "btn-flat");
+      const remove = text("button", t("Ukloni"), "btn-flat");
       remove.type = "button";
-      remove.setAttribute("aria-label", `Ukloni telefon ${device.label}`);
+      remove.setAttribute("aria-label", t`Ukloni telefon ${device.label}`);
       remove.addEventListener("click", async () => {
         try { await call("/api/push/devices/remove", { id: device.id }); await load(); } catch (error) { say(error.message, true); }
       });
-      row.append(text("span", `${device.label} · zadnje javljanje ${ago(device.lastSeenAt)}`), remove);
-      if (!device.notificationsAllowed) row.append(text("p", "Telefon nije dopustio obavijesti.", "settings-context"));
+      row.append(text("span", t`${device.label} · zadnje javljanje ${ago(device.lastSeenAt)}`), remove);
+      if (!device.notificationsAllowed) row.append(text("p", t("Telefon nije dopustio obavijesti."), "settings-context"));
       return row;
     });
-    element("push-devices").replaceChildren(...(rows.length ? rows : [text("li", "Prijavi se u Android aplikaciji IoT Electric.", "settings-context")]));
+    element("push-devices").replaceChildren(...(rows.length ? rows : [text("li", t("Prijavi se u Android aplikaciji IoT Electric."), "settings-context")]));
   }
   function render(data) {
     const configured = data?.configured === true;
@@ -115,15 +116,15 @@
         maxPriority: priority === "" ? null : Number(priority),
         notifyNormal: element("push-normal").checked,
       });
-      say("Postavke su spremljene.");
+      say(t("Postavke su spremljene."));
     } catch (error) { say(error.message, true); }
   });
   element("push-test").addEventListener("click", async () => {
     try {
       const result = await call("/api/push/test", {});
       const { sent = 0, total = 0 } = result || {};
-      if (total) say(`Poslano na ${sent} od ${total} telefona.`, sent < total);
-      else say("Probna obavijest nije poslana: nijedan telefon nije registriran.", true);
+      if (total) say(t`Poslano na ${sent} od ${total} telefona.`, sent < total);
+      else say(t("Probna obavijest nije poslana: nijedan telefon nije registriran."), true);
     } catch (error) { say(error.message, true); }
   });
 })();

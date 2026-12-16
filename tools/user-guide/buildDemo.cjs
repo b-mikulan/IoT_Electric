@@ -19,7 +19,7 @@ function inject(name, content, anchor) {
 const css = read('dashboard/public/devices/deviceCards.css') + '\n' + read('tools/user-guide/demo.css');
 inject('styles', `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">\n<style>\n${css}\n</style>`, '</head>');
 inject('playground', read('tools/user-guide/demo.html'), '    <section class="section" id="pocetak">');
-const sources = ['widgetGrouping', 'deviceModel', 'deviceCards'].map(name => read(`dashboard/public/devices/${name}.js`));
+const sources = ['shared/i18n', 'devices/widgetGrouping', 'devices/deviceModel', 'devices/deviceCards'].map(name => read(`dashboard/public/${name}.js`));
 const fixture = JSON.stringify(JSON.parse(read('tools/user-guide/fixture.json'))).replace(/</g, '\\u003c');
 const script = sources.join('\n;\n') + '\n;\n' + read('tools/user-guide/demo.js');
 inject('scripts', `<script type="application/json" id="guide-demo-data">${fixture}</script>\n<script>\n${script.replace(/<\/script/gi, '<\\/script')}\n</script>`, '</body>');

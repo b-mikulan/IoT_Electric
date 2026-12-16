@@ -3,6 +3,7 @@ const express = require("express");
 const { normalizeUsername, validPassword, verifyPassword } = require("./dashboardUsers");
 const { sendEvent } = require("../http/eventStream");
 const { sendAdminPage } = require("../http/adminPage");
+const { localizePage } = require("../http/language");
 
 const cookieName = "iot_dashboard_session";
 const sessionDuration = 12 * 60 * 60 * 1000;
@@ -21,13 +22,14 @@ const userPostEndpoints = new Set(["/api/devices/write", "/api/dashboard/refresh
   "/api/push/devices", "/api/push/settings", "/api/push/devices/remove", "/api/push/test"]);
 
 function sendPage(response, title, content, status = 200, script = "") {
-  return response.status(status).set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; form-action 'self'").send(`<!doctype html>
+  return response.status(status).set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; form-action 'self'").send(localizePage(response.req, `<!doctype html>
 <html lang="hr">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>${title} · IoT Electric</title>
     <link rel="icon" href="/favicon.svg">
+    <script src="/i18n.js"></script>
     <script src="/theme.js"></script>
     <link rel="stylesheet" href="/styles.css">
     ${script}
@@ -35,7 +37,7 @@ function sendPage(response, title, content, status = 200, script = "") {
   <body class="dashboard-auth-page">
     <main class="dashboard-auth-panel">${content}</main>
   </body>
-</html>`);
+</html>`));
 }
 
 // "Zapamti me": opt-in longer session, ticked by default in the mobile app.
@@ -146,7 +148,7 @@ function createDashboardAuth(env, users, { onLogout } = {}) {
 
   const isDataRequest = request => /^\/(?:api|events)(?:\/|$)/i.test(request.path);
 
-  router.get(["/health", "/ready", "/styles.css", "/theme.js", "/favicon.svg"], (request, response, next) => next("router"));
+  router.get(["/health", "/ready", "/styles.css", "/i18n.js", "/en.js", "/theme.js", "/favicon.svg"], (request, response, next) => next("router"));
   // The sign-in page uses the bundled font in the mobile app.
   router.get(/^\/fonts\/barlow-[a-z-]+-\d{3}-normal\.woff2$/, (request, response, next) => next("router"));
 

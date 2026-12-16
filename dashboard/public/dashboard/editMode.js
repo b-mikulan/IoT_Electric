@@ -3,6 +3,7 @@
 // tools and says which of them this installation offers.
 (function () {
   "use strict";
+  const { t } = globalThis.IoTI18n;
 
   // tools: [{ button, available: () => boolean, open: () => void }]
   function create({ toggle, bar, tools, onEnd }) {
@@ -12,7 +13,7 @@
     function show(next) {
       on = next;
       bar.hidden = !on;
-      toggle.textContent = on ? "Gotovo" : "Uredi raspored";
+      toggle.textContent = on ? t("Gotovo") : t("Uredi raspored");
       toggle.setAttribute("aria-pressed", String(on));
     }
     function end() {

@@ -4,6 +4,7 @@
 // collapsed sidebar before the first paint; this file only changes it.
 (function () {
   "use strict";
+  const { t } = globalThis.IoTI18n;
   const storageKey = "iotElectric.dashboard.sidebar";
   const noop = () => {};
   const root = document.documentElement;
@@ -17,7 +18,7 @@
   function showCollapsed() {
     if (!collapse) return;
     const collapsed = root.dataset.sidebar === "collapsed";
-    const label = collapsed ? "Prikaži izbornik" : "Sakrij izbornik";
+    const label = collapsed ? t("Prikaži izbornik") : t("Sakrij izbornik");
     collapse.setAttribute("aria-expanded", String(!collapsed));
     collapse.setAttribute("aria-label", label);
     collapse.title = label;

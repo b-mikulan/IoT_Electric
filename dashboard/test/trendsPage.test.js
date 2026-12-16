@@ -16,7 +16,7 @@ function loadPage(hash) {
   const fetch = (url) => { requests.push(url); return new Promise(() => {}); };
   const DataTable = stub();
   vm.runInNewContext(script, {
-    window, location, fetch, DataTable, document: stub(), matchMedia: () => stub(), Chart: stub(), Intl, Date, AbortSignal, JSON, Set, Map, Number, String,
+    IoTI18n: require("../public/shared/i18n"), window, location, fetch, DataTable, document: stub(), matchMedia: () => stub(), Chart: stub(), Intl, Date, AbortSignal, JSON, Set, Map, Number, String,
   });
   return { requests, location, fire: (type) => (listeners[type] || []).forEach((listener) => listener()) };
 }

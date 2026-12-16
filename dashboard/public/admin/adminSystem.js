@@ -1,5 +1,6 @@
 (function () {
   "use strict";
+  const { t, locale, plural } = globalThis.IoTI18n;
   const { request } = globalThis.IoTAdmin;
   const element = id => document.getElementById(id);
   const faults = new Map();
@@ -12,27 +13,27 @@
   }
   const settings = globalThis.IoTDashboardSettings.create({
     onPolling(state) {
-      element("admin-polling-status").textContent = state.catalogScan ? "Skeniranje zgrade · očitanja i upravljanje su pauzirani" : state.active ? "Osvježavanje u tijeku"
-        : state.paused ? "Automatsko osvježavanje je pauzirano" : "Automatsko osvježavanje je uključeno";
+      element("admin-polling-status").textContent = state.catalogScan ? t("Skeniranje zgrade · očitanja i upravljanje su pauzirani") : state.active ? t("Osvježavanje u tijeku")
+        : state.paused ? t("Automatsko osvježavanje je pauzirano") : t("Automatsko osvježavanje je uključeno");
       if (!state.active) void loadHealth();
     },
   });
   async function loadHealth() {
     try {
       const data = await request("/health");
-      element("admin-source").textContent = ({ demo: "Demo", connected: "Povezano", starting: "Pokretanje" })[data.source] || "Nije povezano";
-      element("admin-health-status").textContent = data.source === "demo" ? "Demo podaci · nema veze sa stvarnim uređajima."
-        : data.source === "connected" ? "Veza s izvorom podataka je uspostavljena."
-          : "Izvor podataka trenutačno nije povezan. Provjeri vezu i postavke servisa.";
+      element("admin-source").textContent = ({ demo: "Demo", connected: t("Povezano"), starting: t("Pokretanje") })[data.source] || t("Nije povezano");
+      element("admin-health-status").textContent = data.source === "demo" ? t("Demo podaci · nema veze sa stvarnim uređajima.")
+        : data.source === "connected" ? t("Veza s izvorom podataka je uspostavljena.")
+          : t("Izvor podataka trenutačno nije povezan. Provjeri vezu i postavke servisa.");
       element("admin-health-status").classList.toggle("is-error", !["demo", "connected", "starting"].includes(data.source));
       const date = data.lastSync && new Date(data.lastSync);
-      element("admin-last-sync").textContent = date && Number.isFinite(date.getTime()) ? date.toLocaleString("hr-HR") : "Još nema očitanja";
+      element("admin-last-sync").textContent = date && Number.isFinite(date.getTime()) ? date.toLocaleString(locale) : t("Još nema očitanja");
       report("health", null);
     } catch (error) {
-      element("admin-source").textContent = "Nedostupno";
-      element("admin-health-status").textContent = "Status izvora podataka nije dostupan.";
-      element("admin-last-sync").textContent = "Nije dostupno";
-      report("health", `Status sustava nije dostupan. ${error.message}`);
+      element("admin-source").textContent = t("Nedostupno");
+      element("admin-health-status").textContent = t("Status izvora podataka nije dostupan.");
+      element("admin-last-sync").textContent = t("Nije dostupno");
+      report("health", t`Status sustava nije dostupan. ${error.message}`);
     }
   }
   async function loadSessions() {
@@ -48,7 +49,7 @@
       if (generation !== sessionRequest) return;
       element("admin-session-count").textContent = "—";
       document.dispatchEvent(new CustomEvent("admin-sessions-updated", { detail: null }));
-      report("sessions", `Aktivne sesije nisu dostupne. ${error.message}`);
+      report("sessions", t`Aktivne sesije nisu dostupne. ${error.message}`);
     }
   }
   async function loadSettings() {
@@ -60,48 +61,48 @@
       element("admin-visibility-link").hidden = data.capabilities.widgetEditingEnabled !== true;
       element("admin-discovery-link").hidden = data.capabilities.discoveryEnabled !== true;
       report("settings", null);
-    } catch (error) { report("settings", `Postavke nisu dostupne. ${error.message}`); }
+    } catch (error) { report("settings", t`Postavke nisu dostupne. ${error.message}`); }
   }
   async function loadTransfer() {
     try {
       const data = await request("/api/dashboard-transfer/status");
       element("admin-transfer-link").hidden = !data.enabled;
       report("transfer", null);
-    } catch (error) { report("transfer", `Prijenos postavki nije dostupan. ${error.message}`); }
+    } catch (error) { report("transfer", t`Prijenos postavki nije dostupan. ${error.message}`); }
   }
-  const pointText = count => `${count} ${count % 10 === 1 && count % 100 !== 11 ? "točka" : count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 12 || count % 100 > 14) ? "točke" : "točaka"}`;
+  const pointText = count => `${count} ${plural(count, t("točka"), t("točke"), t("točaka"))}`;
   let demoMode = false;
   async function loadInstallation() {
     try {
       const data = await request("/api/admin/system");
       demoMode = data.demoMode;
-      element("install-dashboard-version").textContent = data.dashboardVersion || "Nepoznata (lokalni build)";
+      element("install-dashboard-version").textContent = data.dashboardVersion || t("Nepoznata (lokalni build)");
       const middleware = data.middleware;
-      element("install-middleware").textContent = data.demoMode ? "Demo način · ne koristi se"
-        : middleware.reachable ? `Dostupan · verzija ${middleware.version || "nepoznata"}` : middleware.error || "Nije dostupan";
+      element("install-middleware").textContent = data.demoMode ? t("Demo način · ne koristi se")
+        : middleware.reachable ? t`Dostupan · verzija ${middleware.version || t("nepoznata")}` : t(middleware.error) || t("Nije dostupan");
       element("install-middleware").classList.toggle("is-error", !data.demoMode && !middleware.reachable);
-      element("install-points").textContent = data.demoMode ? "Demo podaci"
-        : data.pointCount ? pointText(data.pointCount) : "Još nema točaka. Dodaj ih kroz Dodavanje mjernih točaka.";
+      element("install-points").textContent = data.demoMode ? t("Demo podaci")
+        : data.pointCount ? pointText(data.pointCount) : t("Još nema točaka. Dodaj ih kroz Dodavanje mjernih točaka.");
       const warning = element("install-version-warning");
       warning.hidden = !data.versionMismatch;
-      warning.textContent = data.versionMismatch ? `Dashboard (${data.dashboardVersion}) i middleware (${middleware.version}) imaju različite verzije. Postavi isti IMAGE_TAG za oba servisa.` : "";
+      warning.textContent = data.versionMismatch ? t`Dashboard (${data.dashboardVersion}) i middleware (${middleware.version}) imaju različite verzije. Postavi isti IMAGE_TAG za oba servisa.` : "";
       const hints = element("install-hints");
-      hints.replaceChildren(...data.hints.map(text => Object.assign(document.createElement("li"), { textContent: text })));
+      hints.replaceChildren(...data.hints.map(text => Object.assign(document.createElement("li"), { textContent: t(text) })));
       hints.hidden = data.hints.length === 0;
       element("install-controller-check").disabled = data.demoMode;
       element("install-backup").hidden = !data.backupAvailable;
       report("installation", null);
-    } catch (error) { report("installation", `Stanje instalacije nije dostupno. ${error.message}`); }
+    } catch (error) { report("installation", t`Stanje instalacije nije dostupno. ${error.message}`); }
   }
   element("install-controller-check").addEventListener("click", async () => {
     const button = element("install-controller-check");
     const status = element("install-controller-status");
     button.disabled = true;
     status.classList.remove("is-error", "is-success");
-    status.textContent = "Provjeravam vezu s kontrolerom…";
+    status.textContent = t("Provjeravam vezu s kontrolerom…");
     try {
       const result = await request("/api/admin/system/controller-check", {});
-      status.textContent = result.message;
+      status.textContent = t(result.message);
       status.classList.toggle("is-success", result.state === "connected");
       status.classList.toggle("is-error", !["connected", "demo"].includes(result.state));
     } catch (error) {
@@ -137,30 +138,30 @@
     const fieldset = document.createElement("fieldset");
     fieldset.className = "admin-push-types";
     const legend = document.createElement("legend");
-    legend.textContent = "Sustavi";
-    fieldset.append(legend, label(all, "Svi sustavi"), ...boxes.map(box => label(box, box.value)));
+    legend.textContent = t("Sustavi");
+    fieldset.append(legend, label(all, t("Svi sustavi")), ...boxes.map(box => label(box, box.value)));
     const priority = input("number", "priority");
     Object.assign(priority, { min: "0", max: "1000", step: "1", inputMode: "numeric", value: filter.maxPriority ?? "" });
     priority.setAttribute("aria-describedby", id("hint"));
     const priorityLabel = document.createElement("label");
     priorityLabel.htmlFor = priority.id;
-    priorityLabel.textContent = "Javi alarme s prioritetom do";
+    priorityLabel.textContent = t("Javi alarme s prioritetom do");
     const hint = document.createElement("div");
     hint.id = id("hint"); hint.className = "admin-push-hint";
-    hint.textContent = "Manji broj = hitnije. Prazno polje javlja sve prioritete.";
+    hint.textContent = t("Manji broj = hitnije. Prazno polje javlja sve prioritete.");
     const normal = input("checkbox", "normal");
     normal.checked = filter.notifyNormal;
-    const test = button("Pošalji probnu obavijest", "button");
-    const save = button("Spremi", "submit");
-    test.setAttribute("aria-label", `Pošalji probnu obavijest korisniku ${username}`);
-    save.setAttribute("aria-label", `Spremi postavke obavijesti korisnika ${username}`);
+    const test = button(t("Pošalji probnu obavijest"), "button");
+    const save = button(t("Spremi"), "submit");
+    test.setAttribute("aria-label", t`Pošalji probnu obavijest korisniku ${username}`);
+    save.setAttribute("aria-label", t`Spremi postavke obavijesti korisnika ${username}`);
     const status = document.createElement("div");
     status.className = "admin-status"; status.setAttribute("role", "status"); status.setAttribute("aria-live", "polite");
     const say = (message, isError = false) => { status.textContent = message; status.classList.toggle("is-error", isError); };
-    if (!configured) say("Push obavijesti nisu postavljene na serveru.", true);
+    if (!configured) say(t("Push obavijesti nisu postavljene na serveru."), true);
     const form = document.createElement("form");
     form.className = "admin-push-form";
-    form.append(label(enabled, "Uključeno"), fieldset, priorityLabel, priority, hint, label(normal, "Javi i kad se alarm vrati u normalu"), test, save, status);
+    form.append(label(enabled, t("Uključeno")), fieldset, priorityLabel, priority, hint, label(normal, t("Javi i kad se alarm vrati u normalu")), test, save, status);
     form.addEventListener("submit", async event => {
       event.preventDefault();
       if (save.disabled) return;
@@ -172,7 +173,7 @@
           types: all.checked ? [] : boxes.filter(box => box.checked).map(box => box.value),
           maxPriority: value === "" ? null : Number(value), notifyNormal: normal.checked,
         });
-        say("Postavke su spremljene.");
+        say(t("Postavke su spremljene."));
       } catch (error) { say(error.message, true); }
       finally { save.disabled = !configured; }
     });
@@ -180,15 +181,15 @@
       test.disabled = true;
       try {
         const { sent = 0, total = 0 } = await request("/api/admin/push/test", { username });
-        if (total) say(`Poslano na ${sent} od ${total} telefona.`, sent < total);
-        else say("Probna obavijest nije poslana: nijedan telefon nije registriran.", true);
+        if (total) say(t`Poslano na ${sent} od ${total} telefona.`, sent < total);
+        else say(t("Probna obavijest nije poslana: nijedan telefon nije registriran."), true);
       } catch (error) { say(error.message, true); }
       finally { test.disabled = !configured; }
     });
     const details = document.createElement("details");
     const summary = document.createElement("summary");
-    summary.textContent = "Postavke obavijesti";
-    summary.setAttribute("aria-label", `Postavke obavijesti korisnika ${username}`);
+    summary.textContent = t("Postavke obavijesti");
+    summary.setAttribute("aria-label", t`Postavke obavijesti korisnika ${username}`);
     details.append(summary, form);
     return details;
   }
@@ -200,24 +201,24 @@
       const rows = [...byUser].sort(([a], [b]) => a.localeCompare(b, "hr")).map(([username, phones], index) => {
         const block = document.createElement("div");
         const heading = document.createElement("h3");
-        heading.textContent = `${username} · telefona: ${phones.length}`;
+        heading.textContent = t`${username} · telefona: ${phones.length}`;
         block.append(heading, ...phones.map(device => {
           const row = document.createElement("p");
           const remove = document.createElement("button");
-          remove.type = "button"; remove.className = "admin-button secondary"; remove.textContent = "Ukloni";
-          remove.setAttribute("aria-label", `Ukloni telefon ${device.label} korisnika ${username}`);
+          remove.type = "button"; remove.className = "admin-button secondary"; remove.textContent = t("Ukloni");
+          remove.setAttribute("aria-label", t`Ukloni telefon ${device.label} korisnika ${username}`);
           remove.addEventListener("click", async () => {
             try { await request("/api/push/devices/remove", { id: device.id }); await loadPush(); }
             catch (error) { element("admin-push-status").textContent = error.message; }
           });
           const seen = new Date(device.lastSeenAt);
-          row.append(`${device.label} · zadnje javljanje ${Number.isFinite(seen.getTime()) ? seen.toLocaleString("hr-HR") : "nepoznato"} `, remove);
+          row.append(t`${device.label} · zadnje javljanje ${Number.isFinite(seen.getTime()) ? seen.toLocaleString(locale) : t("nepoznato")} `, remove);
           return row;
         }), pushSettingsForm(username, index, { configured, types, filter: filters[username] ?? { enabled: false, types: [], maxPriority: null, notifyNormal: false } }));
         return block;
       });
       element("admin-push-devices").replaceChildren(...rows);
-      element("admin-push-status").textContent = rows.length ? "" : "Nijedan telefon nije registriran.";
+      element("admin-push-status").textContent = rows.length ? "" : t("Nijedan telefon nije registriran.");
       element("push").hidden = false;
       document.dispatchEvent(new CustomEvent("admin-push-updated", { detail: { phones: Object.fromEntries([...byUser].map(([name, list]) => [name, list.length])) } }));
     } catch {
@@ -235,7 +236,7 @@
   events.addEventListener("dashboard-imported", () => window.location.reload());
   events.addEventListener("session-ended", () => { events.close(); window.location.replace("/login"); });
   events.addEventListener("open", () => report("events", null));
-  events.addEventListener("error", () => report("events", "Živa veza je prekinuta. Pokušavam se ponovno povezati."));
+  events.addEventListener("error", () => report("events", t("Živa veza je prekinuta. Pokušavam se ponovno povezati.")));
   const refresh = () => { if (!document.hidden) void Promise.all([loadHealth(), loadSessions()]); };
   const timer = setInterval(refresh, 30_000);
   document.addEventListener("visibilitychange", refresh);

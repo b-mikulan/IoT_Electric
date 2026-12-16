@@ -255,7 +255,7 @@ test("groups the observed 55 functions, 34 Value references and 63 auxiliary pro
 });
 
 test("browser and server use the same pure model and do not mutate snapshots", () => {
-  const context = vm.createContext({});
+  const context = vm.createContext({ IoTI18n: require("../public/shared/i18n") });
   vm.runInContext(fs.readFileSync(require.resolve("../public/devices/widgetGrouping"), "utf8"), context);
   vm.runInContext(fs.readFileSync(require.resolve("../public/devices/deviceModel"), "utf8"), context);
   const values = [point(light, "LtPct"), point(light, "LtVal")];

@@ -71,7 +71,7 @@ function load({ storageThrows = false, withSidebar = true, openDialog = false, l
     localStorage, location: { hash }, innerHeight: page.height, get scrollY() { return view.scrollY; }, matchMedia: () => ({ matches: false, addEventListener() {} }),
     addEventListener(type, listener) { (windowListeners[type] ||= []).push(listener); },
   };
-  vm.runInNewContext(script, { window, document });
+  vm.runInNewContext(script, { IoTI18n: require("../public/shared/i18n"), window, document });
   const key = (name) => { for (const listener of document.listeners.keydown || []) listener({ key: name }); };
   const goTo = (next) => { window.location.hash = next; for (const listener of windowListeners.hashchange || []) listener({}); };
   const marked = () => linkNodes.filter(link => link.getAttribute("aria-current") === "page").map(link => link.pathname + link.hash);
