@@ -26,7 +26,9 @@ test("a decimal too large for an exact number stays text", () => {
   const read = (value) => parseGetValuesResponse(valuesXml(value)).values[0].value;
   const large = ["9007199254740993.0", "12345678901234567890.12", `${"9".repeat(400)}.5`];
   assert.deepEqual(large.map(read), large);
-  assert.equal(read("21.0"), 21);
+  const lostFraction = ["9007199254740991.1", "4503599627370496.5", "0.99999999999999999"];
+  assert.deepEqual(lostFraction.map(read), lostFraction);
+  assert.deepEqual(["21.0", "-0.50", "4503599627370495.5"].map(read), [21, -0.5, 4503599627370495.5]);
 });
 
 test("a non-SOAP error reply is reported by its HTTP status", async (t) => {
