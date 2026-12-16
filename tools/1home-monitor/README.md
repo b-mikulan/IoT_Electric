@@ -75,7 +75,7 @@ OFFLINE: 1Home server tada vrati grešku `byIntegration ... "null"` ili
 kao `[ONLINE ] A407 - BEZ UREĐAJA` i ne računa ga kao grešku. Stan je ONLINE samo
 ako su svi uređaji online i nijedan nije prijavljen kao offline. Odgovor bez
 broja ili stanja uređaja bilježi se kao OFFLINE s porukom
-„Nepotpun odgovor servera”.
+„Nepotpun ili proturječan odgovor servera”.
 
 URL i ključ se nakon spremanja više ne mogu pročitati, ni na stranici ni kroz
 API. U bazi su šifrirani, a iz poruka grešaka se maskiraju (`***`). Kod

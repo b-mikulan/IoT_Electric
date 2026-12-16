@@ -89,7 +89,8 @@ function telemetryScalar(value) {
   if (text === "false") return false;
   if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text)) {
     const number = Number(text);
-    if (Number.isFinite(number) && (!Number.isInteger(number) || Number.isSafeInteger(number))) return number;
+    const lostFraction = Number.isInteger(number) && /^[+-]?\d*\.\d*[1-9]\d*$/.test(text);
+    if (Number.isFinite(number) && !lostFraction && (!Number.isInteger(number) || Number.isSafeInteger(number))) return number;
   }
   return value;
 }

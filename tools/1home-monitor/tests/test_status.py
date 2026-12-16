@@ -74,14 +74,17 @@ class ProbeTest(unittest.TestCase):
         self.assertEqual(asyncio.run(tool.probe({"url": "u"})), (tool.summarize(OVERVIEW), OVERVIEW, None))
 
     def test_answer_without_device_count_is_an_error(self):
-        for answer in ({}, {"devices": {"total": 3}}, {"devices": {"total": 3, "byStatus": {}}}):
+        for answer in ({}, {"devices": {"total": 3}}, {"devices": {"total": 3, "byStatus": {}}},
+                       {"devices": {"total": 3, "byStatus": {"online": 4}}},
+                       {"devices": {"total": 3, "byStatus": {"online": 2, "offline": 2}}},
+                       {"devices": {"total": 0, "byStatus": {"online": 1}}}):
             async def incomplete(server):
                 return answer
             tool.fetch_overview = incomplete
             summary, overview, err = asyncio.run(tool.probe({"url": "u"}))
             with self.subTest(answer):
                 self.assertEqual((summary, overview), (None, None))
-                self.assertIn("nema broja", err)
+                self.assertEqual(err, tool.INCOMPLETE)
 
     def test_null_device_lists_mean_no_devices(self):
         for field, empty in (("byIntegration", True), ("byType", True), ("byStatus", False)):
@@ -142,7 +145,7 @@ class ProbeTest(unittest.TestCase):
             return {}
         code, text = self.run_cli([{"name": "A", "url": "https://a.example/mcp"}], incomplete)
         self.assertEqual(code, 1)
-        self.assertIn("[OFFLINE] A: Nepotpun odgovor", text)
+        self.assertIn("[OFFLINE] A: Nepotpun", text)
 
     def test_cli_bad_entry_does_not_stop_the_others(self):
         async def ok(server):

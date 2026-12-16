@@ -275,12 +275,18 @@ function renderTagOptions() {
   if (!tags.length) $("#tag-options").append(el("li", "Još nema spremljenih tagova.", "hint"));
 }
 
+// the dialog may be closed or opened for another flat before the request fails
+function tagError(cid, e) {
+  if (tagging === cid) $("#tags-error").textContent = e.message;
+  else alert(`Tagovi za ${items.find((c) => c.id === cid)?.name ?? "obrisani stan"}: ${e.message}`);
+}
+
 async function setTag(cid, tid, on) {
   $("#tags-error").textContent = "";
   try {
     await api(`/api/connections/${cid}/tags/${tid}`, { method: on ? "PUT" : "DELETE" });
   } catch (e) {
-    $("#tags-error").textContent = e.message;
+    tagError(cid, e);
   }
   await refresh();
   renderTagOptions();
@@ -313,7 +319,7 @@ $("#new-tag-form").addEventListener("submit", async (event) => {
     saved = tagging === cid && form.name.value === sent;  // keep what was typed meanwhile
     if (saved) form.name.value = "";
   } catch (e) {
-    $("#tags-error").textContent = e.message;
+    tagError(cid, e);
   } finally {
     submit.disabled = false;
   }

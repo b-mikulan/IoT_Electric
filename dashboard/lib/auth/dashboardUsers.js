@@ -188,7 +188,8 @@ class DashboardUsers {
     } finally {
       if (temporary) { try { fs.unlinkSync(temporary); } catch {} }
     }
-    this.#users = users;
+    if (this.#database) this.#database.onCommit(() => { this.#users = users; });
+    else this.#users = users;
   }
 }
 

@@ -463,7 +463,7 @@ class DeviceWidgetStore {
       if (this.#database) {
         this.#database.transaction(() => {
           this.#database.saveDocument("devices", document);
-          alongside?.(); // last: it also updates the accounts in memory
+          alongside?.();
         });
         return;
       }
