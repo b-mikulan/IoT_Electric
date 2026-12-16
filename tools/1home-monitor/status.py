@@ -19,7 +19,7 @@ from mcp.shared._httpx_utils import create_mcp_http_client
 
 TIMEOUT_S = 20
 TOOL = "system_overview"  # the only tool this code may call: A403 keys can also control devices
-INCOMPLETE = "Nepotpun odgovor servera: nema broja ili stanja uređaja."
+INCOMPLETE = "Nepotpun ili proturječan odgovor servera: broj i stanja uređaja nedostaju ili se ne slažu."
 # A 1Home server with no devices sends null instead of empty lists and then fails its own output schema.
 # The error names only the first null list it meets, and that changes from call to call.
 NO_DEVICES = re.compile(r'/properties/devices/properties/(byIntegration|byType): .*has type "null", want "array"')
@@ -34,15 +34,15 @@ def summarize(overview: dict) -> dict:
         for p in overview.get("problems", [])
         if p.get("area") == "devices" and "offline" in p.get("message", "")
     ]
-    total, online = devices.get("total"), by_status.get("online", 0)
-    if total and not by_status:
+    total, online, not_online = devices.get("total"), by_status.get("online", 0), by_status.get("offline", 0)
+    if total is not None and (total and not by_status or online + not_online > total):
         total = None
     return {
         "name": overview.get("system", {}).get("name", "?"),
-        "total": total,  # None: the answer has no device count or no states
+        "total": total,  # None: the device count or states are missing or contradict each other
         "online": online,
         # a healthy server leaves "offline" out, so every device not counted as online is offline
-        "offline_count": max(by_status.get("offline", 0), (total or 0) - online, len(offline)),
+        "offline_count": max(not_online, (total or 0) - online, len(offline)),
         "offline_devices": offline,
         "knx": [f'{g["name"]}={g["state"]}' for g in overview.get("knx", {}).get("gateways", [])],
     }
