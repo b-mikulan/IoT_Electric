@@ -62,7 +62,7 @@ const parser = new XMLParser({
   numberParseOptions: { hex: false, leadingZeros: false, eNotation: false },
   // The library keeps a decimal as text when JavaScript prints it with fewer digits.
   tagValueProcessor: (name, text) =>
-    name === "Value" && /^-?(?:0|[1-9]\d*)\.\d+$/.test(text) ? Number(text) : text,
+    name === "Value" && /^-?(?:0|[1-9]\d*)\.\d+$/.test(text) ? telemetryScalar(text) : text,
 });
 
 // IDs, continuation tokens and metadata values are strings, even when numeric.

@@ -857,14 +857,13 @@ function createApp({
   for (const action of ["rename", "delete"]) {
     app.post(`/api/rooms/${action}`, requireJson, express.json({ limit: "4kb" }), async (request, response) => {
       try {
-        if (action === "delete" && dashboardAuth && typeof request.body?.name === "string") {
-          // Grants go first: if the delete then fails, users lose access to a room that still exists, never the reverse.
-          const key = request.body.name.trim().normalize("NFC").toLocaleLowerCase("hr");
-          for (const username of dashboardAuth.users.removeRoomGrants(id => id.normalize("NFC").toLocaleLowerCase("hr") === key)) dashboardAuth.revoke(username);
-        }
+        let affected = [];
         const result = action === "rename"
           ? await deviceWidgetStore.renameRoom(request.body?.name, request.body?.newName, deviceSettingsContext())
-          : await deviceWidgetStore.deleteRoom(request.body?.name, deviceSettingsContext());
+          : await deviceWidgetStore.deleteRoom(request.body?.name, {
+            ...deviceSettingsContext(), saveWith: isRemoved => { affected = dashboardAuth?.users.removeRoomGrants(isRemoved) ?? []; },
+          });
+        for (const username of affected) dashboardAuth.revoke(username);
         const state = { devices: deviceWidgetStore.devices, rooms: deviceWidgetStore.rooms, roomRules: deviceWidgetStore.roomRules, ...organizationState() };
         broadcast("device-settings", state);
         return response.json({ ...result, ...state });

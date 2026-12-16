@@ -22,6 +22,13 @@ test("a decimal with more digits than JavaScript prints is still a number", () =
   assert.equal(items.GetItemsItems.ValueItem.Value, 50.001762390136719);
 });
 
+test("a decimal too large for an exact number stays text", () => {
+  const read = (value) => parseGetValuesResponse(valuesXml(value)).values[0].value;
+  const large = ["9007199254740993.0", "12345678901234567890.12", `${"9".repeat(400)}.5`];
+  assert.deepEqual(large.map(read), large);
+  assert.equal(read("21.0"), 21);
+});
+
 test("a non-SOAP error reply is reported by its HTTP status", async (t) => {
   t.mock.method(globalThis, "fetch", async () => new Response("<html>Unauthorized</html>", { status: 401, headers: challenge }));
   await assert.rejects(client().getValues(["a"]), (error) => error.status === 401 && /EWS request failed: 401/.test(error.message));

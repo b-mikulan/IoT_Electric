@@ -43,6 +43,16 @@ class SummarizeTest(unittest.TestCase):
         # no device count is not the same as zero devices
         self.assertEqual((s["total"], s["offline_count"], s["offline_devices"]), (None, 0, []))
 
+    def test_ok_needs_every_device_online(self):
+        def offline(total, by_status, problems=()):
+            return tool.summarize({"devices": {"total": total, "byStatus": by_status}, "problems": list(problems)})["offline_count"]
+        problem = {"area": "devices", "message": "device is offline (knx)", "name": "Move"}
+        self.assertEqual(offline(39, {"online": 39}), 0)  # a healthy server leaves "offline" out
+        self.assertEqual(offline(3, {"offline": 3}), 3)
+        self.assertEqual(offline(3, {"online": 2}), 1)
+        self.assertEqual(offline(3, {"online": 2}, [problem]), 1)
+        self.assertEqual(offline(3, {"online": 3}, [problem]), 1)
+
 
 class ProbeTest(unittest.TestCase):
     def setUp(self):
@@ -64,12 +74,14 @@ class ProbeTest(unittest.TestCase):
         self.assertEqual(asyncio.run(tool.probe({"url": "u"})), (tool.summarize(OVERVIEW), OVERVIEW, None))
 
     def test_answer_without_device_count_is_an_error(self):
-        async def incomplete(server):
-            return {}
-        tool.fetch_overview = incomplete
-        summary, overview, err = asyncio.run(tool.probe({"url": "u"}))
-        self.assertEqual((summary, overview), (None, None))
-        self.assertIn("nema broja uređaja", err)
+        for answer in ({}, {"devices": {"total": 3}}, {"devices": {"total": 3, "byStatus": {}}}):
+            async def incomplete(server):
+                return answer
+            tool.fetch_overview = incomplete
+            summary, overview, err = asyncio.run(tool.probe({"url": "u"}))
+            with self.subTest(answer):
+                self.assertEqual((summary, overview), (None, None))
+                self.assertIn("nema broja", err)
 
     def test_null_device_lists_mean_no_devices(self):
         for field, empty in (("byIntegration", True), ("byType", True), ("byStatus", False)):
