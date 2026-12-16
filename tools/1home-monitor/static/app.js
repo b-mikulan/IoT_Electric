@@ -6,6 +6,8 @@ const NO_DEVICES = "Server radi, ali u njemu još nema uređaja.";
 const PRESETS = ["#2e7d46", "#1c5d99", "#6b3fa0", "#b7790a", "#c2362b", "#00838f", "#ad1457", "#5a646a"];
 const open = new Set();
 const filters = new Map();  // tag id -> "has" | "not"; not remembered across reloads
+const statuses = new Set();  // shown statuses, empty = all
+let descending = false;
 let items = [];
 let tags = [];
 let tagging = null;  // connection id whose tags dialog is open
@@ -148,13 +150,18 @@ function renderRow(c) {
 }
 
 function matches(c) {
-  return [...filters].every(([id, mode]) => c.tags.includes(id) === (mode === "has"));
+  return (!statuses.size || statuses.has(c.last?.status)) && [...filters].every(([id, mode]) => c.tags.includes(id) === (mode === "has"));
 }
 
 function renderFilters() {
   const known = new Set(tags.map((t) => t.id));
   for (const id of filters.keys()) if (!known.has(id)) filters.delete(id);
-  $("#filters").hidden = tags.length === 0;
+  $("#filters").hidden = tags.length === 0 && !viewer;
+  for (const b of $("#status-chips").children) {
+    const on = statuses.has(b.dataset.status);
+    b.classList.toggle("has", on);
+    b.setAttribute("aria-pressed", String(on));
+  }
   $("#filter-chips").replaceChildren(...tags.map((t) => {
     const mode = filters.get(t.id);
     const b = tagChip(t, "button");
@@ -172,17 +179,18 @@ function renderFilters() {
     });
     return b;
   }));
-  $("#filter-clear").hidden = filters.size === 0;
+  $("#filter-clear").hidden = !filters.size && !statuses.size;
 }
 
 function renderList() {
   renderFilters();
   const shown = items.filter(matches);
+  if (viewer) shown.sort((a, b) => a.name.localeCompare(b.name, "hr", { numeric: true }) * (descending ? -1 : 1));
   $("#list").replaceChildren(...shown.map(renderRow));
   $("#empty").hidden = shown.length > 0;
   $("#empty").textContent = items.length ? "Nijedan stan ne odgovara filteru."
     : viewer ? "Još nema konekcija." : "Još nema konekcija. Dodaj prvu gumbom „+ Dodaj”.";
-  $("#filter-count").textContent = filters.size ? `Prikazano ${shown.length} od ${items.length}` : "";
+  $("#filter-count").textContent = filters.size || statuses.size ? `Prikazano ${shown.length} od ${items.length}` : "";
 }
 
 let refreshSeq = 0;
@@ -379,7 +387,27 @@ $("#manage-tags").addEventListener("click", () => {
 });
 $("#manage-done").addEventListener("click", () => $("#manage-dialog").close());
 
-$("#filter-clear").addEventListener("click", () => { filters.clear(); renderList(); });
+$("#filter-clear").addEventListener("click", () => { filters.clear(); statuses.clear(); renderList(); });
+
+$("#sort").addEventListener("click", () => {
+  descending = !descending;
+  $("#sort").textContent = descending ? "Naziv Z–A" : "Naziv A–Z";
+  renderList();
+});
+
+function addStatusFilters() {
+  for (const [status, text] of Object.entries(STATE_TEXT)) {
+    const b = el("button", text, "tag filter-chip status-chip");
+    b.type = "button";
+    b.dataset.status = status;
+    b.addEventListener("click", () => {
+      statuses.has(status) ? statuses.delete(status) : statuses.add(status);
+      renderList();
+    });
+    $("#status-chips").append(b);
+  }
+  $("#sort").hidden = false;
+}
 
 $("#logout").addEventListener("click", async () => {
   try {
@@ -402,6 +430,8 @@ async function start() {
   if (!viewer) {
     $("#manage-tags").hidden = false;
     $("#add").hidden = false;
+  } else {
+    addStatusFilters();
   }
   await refresh();
 }
