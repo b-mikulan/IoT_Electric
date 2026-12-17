@@ -5,6 +5,7 @@ const NO_DEVICES = "Server radi, ali u njemu još nema uređaja.";
 // suggested starting colours for a new tag; any colour can be picked
 const PRESETS = ["#2e7d46", "#1c5d99", "#6b3fa0", "#b7790a", "#c2362b", "#00838f", "#ad1457", "#5a646a"];
 const open = new Set();
+const openHistory = new Set();  // flats whose check history is expanded inside the details
 const filters = new Map();  // tag id -> "has" | "not"; not remembered across reloads
 const statuses = new Set();  // shown statuses, empty = all
 let descending = false;
@@ -40,11 +41,29 @@ function el(tag, text, cls) {
   return node;
 }
 
+// one line for overview.automations or overview.scenes; older servers may lack fields
+function activity(label, a) {
+  const p = el("p", `${label}: ${a.enabled ?? "?"} od ${a.total ?? "?"} uključeno · zadnja 24 h: `
+    + `pokretanja ${a.lastDayRuns ?? "?"}, `);
+  p.append(el("span", `greške ${a.lastDayErrors ?? "?"}`, a.lastDayErrors > 0 ? "bad" : null));
+  if (a.lastHourErrors > 0) p.append(el("span", ` (zadnji sat: ${a.lastHourErrors})`, "bad"));
+  return p;
+}
+
 async function renderDetails(c, box) {
   box.replaceChildren(el("p", "Učitavanje…"));
   const data = await api(`/api/connections/${c.id}/checks`);
-  const problems = (data.overview && data.overview.problems) || [];
-  const parts = [el("h3", "Problemi (zadnji uspješni pregled)")];
+  const ov = data.overview;
+  const problems = (ov && ov.problems) || [];
+  const parts = [];
+  if (ov) {
+    const sys = ov.system || {};
+    parts.push(el("h3", "Sustav (zadnji uspješni pregled)"), el("p", [`Verzija ${sys.version || "?"}`, sys.product,
+      sys.upSince && `radi od ${fmtTime(sys.upSince)}`].filter(Boolean).join(" · ")));
+    if (ov.automations) parts.push(activity("Automatizacije", ov.automations));
+    if (ov.scenes) parts.push(activity("Scene", ov.scenes));
+  }
+  parts.push(el("h3", "Problemi"));
   if (problems.length) {
     const ul = el("ul");
     for (const p of problems) ul.append(el("li", `${p.name || "?"}: ${p.message || ""} (${p.area || "?"})`));
@@ -53,7 +72,19 @@ async function renderDetails(c, box) {
     parts.push(el("p", data.checks[0]?.status === "empty" ? NO_DEVICES
       : data.overview ? "Nema prijavljenih problema." : "Još nema uspješnog pregleda."));
   }
-  parts.push(el("h3", "Povijest"));
+  const toggle = el("button", `Povijest provjera (${data.checks.length})`, "btn sm history-btn");
+  toggle.type = "button";
+  const history = el("div");
+  const showHistory = (on) => {
+    history.hidden = !on;
+    toggle.setAttribute("aria-expanded", String(on));
+  };
+  showHistory(openHistory.has(c.id));
+  toggle.addEventListener("click", () => {
+    openHistory.has(c.id) ? openHistory.delete(c.id) : openHistory.add(c.id);
+    showHistory(openHistory.has(c.id));
+  });
+  parts.push(toggle, history);
   const table = el("table");
   const head = table.createTHead().insertRow();
   for (const h of ["Vrijeme", "Status", "Uređaji", "KNX", "Detalji"]) head.append(el("th", h));
@@ -66,7 +97,7 @@ async function renderDetails(c, box) {
     row.insertCell().textContent = ch.knx.join(", ") || "—";
     row.insertCell().textContent = ch.error || (ch.offline_devices.length ? `offline: ${ch.offline_devices.join(", ")}` : "");
   }
-  parts.push(data.checks.length ? table : el("p", "Još nema provjera."));
+  history.append(data.checks.length ? table : el("p", "Još nema provjera."));
   box.replaceChildren(...parts);
 }
 

@@ -52,7 +52,10 @@ stranici se može:
 - pokrenuti provjera svih konekcija ili samo jedne,
 - dodati, preimenovati i obrisati konekciju,
 - zamijeniti URL ili ključ konekcije,
-- otvoriti povijest i probleme pojedine konekcije.
+- klikom na stan otvoriti njegove detalje iz zadnjeg uspješnog pregleda:
+  verziju 1Home OS-a, model, od kada server radi, automatizacije i scene s
+  brojem pokretanja i grešaka u zadnja 24 sata te probleme; povijest provjera
+  otvara se tek gumbom „Povijest provjera”,
 - prebaciti stranicu u svijetlu ili tamnu temu ili pratiti sustav (izbor se pamti u pregledniku),
 - označiti stan obojenim tagovima (npr. „naš router”, „program ažuriran”) i
   filtrirati po njima.
