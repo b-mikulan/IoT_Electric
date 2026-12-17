@@ -147,7 +147,8 @@ def create_app(store: Store, checker: Checker, allowed_hosts: list[str], interva
         cid = request.path_params["id"]
         if not exists(cid):
             return Response(status_code=404)
-        return JSONResponse({"checks": store.checks(cid), "overview": store.last_overview(cid)})
+        overview, at = store.last_overview(cid) or (None, None)
+        return JSONResponse({"checks": store.checks(cid), "overview": overview, "overview_at": at})
 
     async def check_all(request):
         checker.start()

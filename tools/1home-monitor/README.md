@@ -54,8 +54,11 @@ stranici se može:
 - zamijeniti URL ili ključ konekcije,
 - klikom na stan otvoriti njegove detalje iz zadnjeg uspješnog pregleda:
   verziju 1Home OS-a, model, od kada server radi, automatizacije i scene s
-  brojem pokretanja i grešaka u zadnja 24 sata te probleme; povijest provjera
-  otvara se tek gumbom „Povijest provjera”,
+  brojem pokretanja i grešaka u 24 sata prije tog pregleda te probleme.
+  Uz uređaje istog naziva prikazuje se početak njihova ID-a. Ako zadnja
+  provjera nije uspjela, uz vrijeme spremljenog pregleda stoji upozorenje.
+  Kad server prijavi da nema uređaja, stariji pregled više se ne prikazuje.
+  Gumb „Povijest provjera” otvara do 100 zadnjih provjera.
 - prebaciti stranicu u svijetlu ili tamnu temu ili pratiti sustav (izbor se pamti u pregledniku),
 - označiti stan obojenim tagovima (npr. „naš router”, „program ažuriran”) i
   filtrirati po njima.
@@ -215,7 +218,11 @@ Offline, bez servera i ključeva:
 
 ```
 .venv\Scripts\python -m unittest discover -s tests -t . -v
+node --test tests/overview.test.js
 ```
+
+Testovi prikaza detalja koriste Node.js 24 i pokreću se i kroz
+`npm run test:tools` iz korijena repozitorija.
 
 ## Ograničenja
 

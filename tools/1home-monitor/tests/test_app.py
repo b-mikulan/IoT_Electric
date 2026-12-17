@@ -110,8 +110,29 @@ class AppTest(unittest.TestCase):
         data = self.client.get(f"/api/connections/{cid}/checks").json()
         self.assertEqual(data["checks"][0]["status"], "ok")
         self.assertEqual(data["overview"], {"system": {"name": "x"}, "problems": []})
+        self.assertEqual(data["overview_at"], data["checks"][0]["finished_at"])
         self.assertIsNotNone(self.client.get("/api/status").json()["last_full"])
         self.assertFalse(self.client.get("/api/connections").json()[0]["running"])
+
+    def test_overview_time_belongs_to_the_snapshot_not_the_latest_attempt(self):
+        cid = self.create()
+        url = f"/api/connections/{cid}/checks"
+        self.assertEqual(self.client.get(url).json(), {"checks": [], "overview": None, "overview_at": None})
+
+        def record(day, status, overview=None):
+            at = f"2026-01-{day:02d}T12:00:00+00:00"
+            self.store.record_check(cid, {"started_at": at, "finished_at": at, "status": status, "overview": overview})
+            return at
+
+        snapshot = {"automations": {"lastDayErrors": 3}}
+        first = record(1, "degraded", snapshot)
+        record(2, "offline")
+        data = self.client.get(url).json()
+        self.assertEqual((data["overview"], data["overview_at"]), (snapshot, first))
+        record(3, "empty")
+        data = self.client.get(url).json()
+        self.assertEqual((data["overview"], data["overview_at"]), (None, None))
+        self.assertEqual(len(data["checks"]), 3)
 
     def test_bad_host_403(self):
         self.assertEqual(self.client.get("/api/status", headers={"Host": "evil.example"}).status_code, 403)
