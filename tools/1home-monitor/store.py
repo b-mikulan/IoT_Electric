@@ -186,12 +186,15 @@ class Store:
         ).fetchall()
         return [self._check(r) for r in rows]
 
-    def last_overview(self, connection_id: int) -> dict | None:
+    def last_overview(self, connection_id: int) -> tuple[dict, str] | None:
+        # An empty server may return no overview. It still supersedes older data.
         row = self._db.execute(
-            "SELECT overview FROM checks WHERE connection_id = ? AND overview IS NOT NULL ORDER BY id DESC LIMIT 1",
+            """SELECT overview, finished_at FROM checks
+               WHERE connection_id = ? AND (overview IS NOT NULL OR status = 'empty')
+               ORDER BY id DESC LIMIT 1""",
             (connection_id,),
         ).fetchone()
-        return json.loads(row[0]) if row else None
+        return (json.loads(row["overview"]), row["finished_at"]) if row and row["overview"] is not None else None
 
     def prune(self, days: int = 30) -> int:
         cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()

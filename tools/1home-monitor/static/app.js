@@ -5,6 +5,7 @@ const NO_DEVICES = "Server radi, ali u njemu još nema uređaja.";
 // suggested starting colours for a new tag; any colour can be picked
 const PRESETS = ["#2e7d46", "#1c5d99", "#6b3fa0", "#b7790a", "#c2362b", "#00838f", "#ad1457", "#5a646a"];
 const open = new Set();
+const openHistory = new Set();  // flats whose check history is expanded inside the details
 const filters = new Map();  // tag id -> "has" | "not"; not remembered across reloads
 const statuses = new Set();  // shown statuses, empty = all
 let descending = false;
@@ -40,34 +41,174 @@ function el(tag, text, cls) {
   return node;
 }
 
-async function renderDetails(c, box) {
-  box.replaceChildren(el("p", "Učitavanje…"));
-  const data = await api(`/api/connections/${c.id}/checks`);
-  const problems = (data.overview && data.overview.problems) || [];
-  const parts = [el("h3", "Problemi (zadnji uspješni pregled)")];
-  if (problems.length) {
-    const ul = el("ul");
-    for (const p of problems) ul.append(el("li", `${p.name || "?"}: ${p.message || ""} (${p.area || "?"})`));
-    parts.push(ul);
-  } else {
-    parts.push(el("p", data.checks[0]?.status === "empty" ? NO_DEVICES
-      : data.overview ? "Nema prijavljenih problema." : "Još nema uspješnog pregleda."));
+function fullTime(iso) {
+  const d = new Date(iso);
+  return iso && Number.isFinite(d.getTime())
+    ? d.toLocaleString("hr-HR", { dateStyle: "medium", timeStyle: "short" }) : "—";
+}
+
+function serverFacts(sys, at) {
+  const facts = el("dl", null, "server-facts");
+  for (const [label, value] of [
+    ["Zadnji uspješni pregled", fullTime(at)],
+    ["Model servera", sys.product],
+    ["Verzija", sys.version],
+    ["Radi od", fullTime(sys.upSince)],
+  ]) {
+    const field = el("div");
+    field.append(el("dt", label), el("dd", value || "—"));
+    facts.append(field);
   }
-  parts.push(el("h3", "Povijest"));
+  return facts;
+}
+
+function overviewTable(cls, label, headers, rows) {
+  const table = el("table", null, cls);
+  table.setAttribute("aria-label", label);
+  const head = el("thead"), tr = el("tr"), body = el("tbody");
+  for (const header of headers) {
+    const th = el("th", header);
+    th.scope = "col";
+    tr.append(th);
+  }
+  head.append(tr);
+  body.append(...rows);
+  table.append(head, body);
+  return table;
+}
+
+// The time windows end at the snapshot, even when today's check failed.
+function activityTable(ov) {
+  const headers = ["Vrsta", "Uključeno", "Pokretanja", "Greške"];
+  const rows = [];
+  for (const [label, a] of [["Automatizacije", ov.automations], ["Scene", ov.scenes]]) {
+    if (!a) continue;
+    const row = el("tr"), name = el("th", label);
+    name.scope = "row";
+    const errors = el("td", a.lastDayErrors ?? "—", a.lastDayErrors > 0 ? "bad" : null);
+    if (a.lastHourErrors > 0) {
+      errors.append(el("small", `${a.lastHourErrors} u satu prije pregleda`, "bad"));
+    }
+    const cells = [el("td", `${a.enabled ?? "—"} / ${a.total ?? "—"}`), el("td", a.lastDayRuns ?? "—"), errors];
+    cells.forEach((cell, i) => { cell.dataset.label = headers[i + 1]; });
+    row.append(name, ...cells);
+    rows.push(row);
+  }
+  return overviewTable("activity", "Aktivnost u 24 h prije pregleda", headers, rows);
+}
+
+const AREAS = new Map([
+  ["devices", "Uređaji"], ["automations", "Automatizacije"], ["scenes", "Scene"],
+  ["knx", "KNX"], ["matter", "Matter"],
+]);
+
+function problemTable(problems) {
+  const rows = problems.map(p => {
+    const row = el("tr"), name = el("th", p.name || "—");
+    name.scope = "row";
+    if (p.id != null && p.id !== "") {
+      const id = el("code", String(p.id).slice(0, 8));
+      id.title = String(p.id);
+      name.append(id);
+    }
+    const level = el("td", null, "level");
+    if (p.severity === "error") level.append(el("span", "Greška", "bad"));
+    else if (p.severity === "warning") level.append(el("span", "Upozorenje", "warning"));
+    else level.textContent = p.severity || "—";
+    const message = p.message === "device is offline (knx)" ? "Uređaj je izvan mreže (KNX)" : p.message;
+    row.append(name, el("td", AREAS.get(p.area) || p.area || "—", "area"), el("td", message || "—"), level);
+    return row;
+  });
+  return overviewTable("problems", "Problemi", ["Naziv", "Područje", "Opis", "Razina"], rows);
+}
+
+function overviewParts({ overview: ov, overview_at: at, checks }) {
+  const status = checks[0]?.status;
+  if (!ov) return [el("p", status === "empty" ? NO_DEVICES : "Nema dostupnog pregleda.")];
+
+  const parts = [serverFacts(ov.system || {}, at || ov.serverTime)];
+  if (status === "offline") {
+    parts.push(el("p", "Zadnja provjera nije uspjela. Prikazani podaci i greške odnose se na raniji pregled.", "stale"));
+  }
+  if (ov.automations || ov.scenes) {
+    const heading = el("h3", "Aktivnost");
+    heading.append(el("span", "24 h prije pregleda"));
+    parts.push(heading, activityTable(ov));
+  }
+  const problems = Array.isArray(ov.problems) ? ov.problems : [];
+  const heading = el("h3", "Problemi");
+  const count = problems.length + (ov.moreProblems || 0);
+  if (count) heading.append(el("span", count, "count"));
+  parts.push(heading);
+  if (problems.length) {
+    parts.push(problemTable(problems));
+  } else if (!ov.moreProblems) {
+    parts.push(el("p", status === "empty" ? NO_DEVICES : "Nema prijavljenih problema."));
+  }
+  if (ov.moreProblems > 0) parts.push(el("p", `Dodatnih problema izvan popisa: ${ov.moreProblems}.`, "hint"));
+  return parts;
+}
+
+function offlineSummary(names) {
+  const counts = new Map();
+  for (const name of names) counts.set(name, (counts.get(name) || 0) + 1);
+  return [...counts].map(([name, n]) => n > 1 ? `${name} × ${n}` : name).join(", ");
+}
+
+async function renderDetails(c, box) {
+  const overview = $(".overview", box);
+  const toggle = $(".history-btn", box);
+  const history = $(".check-history", box);
+  const key = c.last ? `${c.last.id}/${c.last.finished_at}` : "none";
+  if (box.dataset.check === key) return;
+  box.dataset.check = key;
+  overview.replaceChildren(el("p", "Učitavanje…"));
+  if (!c.last) {
+    toggle.hidden = history.hidden = true;
+    history.replaceChildren();
+  }
+  let data;
+  try {
+    data = await api(`/api/connections/${c.id}/checks`);
+  } catch (e) {
+    if (box.dataset.check !== key) return;
+    delete box.dataset.check; // retry on the next refresh
+    overview.replaceChildren(el("p", e.message, "error"));
+    toggle.hidden = history.hidden = true;
+    return;
+  }
+  if (box.dataset.check !== key) return;
+  overview.replaceChildren(...overviewParts(data));
+  toggle.hidden = false;
+  toggle.textContent = `Povijest provjera (${data.checks.length})`;
+  history.replaceChildren();
+  const showHistory = (on) => {
+    history.hidden = !on;
+    toggle.setAttribute("aria-expanded", String(on));
+    if (on && !history.hasChildNodes()) history.append(historyTable(data.checks));
+  };
+  showHistory(openHistory.has(c.id));
+  toggle.onclick = () => {
+    openHistory.has(c.id) ? openHistory.delete(c.id) : openHistory.add(c.id);
+    showHistory(openHistory.has(c.id));
+  };
+}
+
+function historyTable(checks) {
+  if (!checks.length) return el("p", "Još nema provjera.");
   const table = el("table");
   const head = table.createTHead().insertRow();
   for (const h of ["Vrijeme", "Status", "Uređaji", "KNX", "Detalji"]) head.append(el("th", h));
   const body = table.createTBody();
-  for (const ch of data.checks) {
+  for (const ch of checks) {
     const row = body.insertRow();
     row.insertCell().textContent = fmtTime(ch.finished_at);
     row.insertCell().textContent = STATE_TEXT[ch.status] || ch.status;
     row.insertCell().textContent = ch.total == null ? "—" : `${ch.online}/${ch.total}`;
     row.insertCell().textContent = ch.knx.join(", ") || "—";
-    row.insertCell().textContent = ch.error || (ch.offline_devices.length ? `offline: ${ch.offline_devices.join(", ")}` : "");
+    row.insertCell().textContent = ch.error || (ch.offline_devices.length ? `offline: ${offlineSummary(ch.offline_devices)}` : "");
   }
-  parts.push(data.checks.length ? table : el("p", "Još nema provjera."));
-  box.replaceChildren(...parts);
+  return table;
 }
 
 // white or black text, whichever contrasts more with the tag colour (WCAG luminance)
@@ -95,22 +236,22 @@ async function createTag(form) {
   return api("/api/tags", { method: "POST", body: JSON.stringify({ name: form.name.value, color: form.color.value }) });
 }
 
-function renderRow(c) {
-  const li = $("#row").content.firstElementChild.cloneNode(true);
+function renderRow(c, li = $("#row").content.firstElementChild.cloneNode(true)) {
+  li.dataset.id = String(c.id);
   const last = c.last;
-  li.classList.add(last ? last.status : "none");
+  li.className = `row ${last ? last.status : "none"}`;
   $(".name", li).textContent = c.name;
   const byId = new Map(tags.map((t) => [t.id, t]));
-  $(".tags", li).append(...c.tags.filter((id) => byId.has(id)).map((id) => tagChip(byId.get(id))));
+  $(".tags", li).replaceChildren(...c.tags.filter((id) => byId.has(id)).map((id) => tagChip(byId.get(id))));
   $(".state", li).textContent = c.running ? "PROVJERA…" : last ? STATE_TEXT[last.status] : "NIJE PROVJERENO";
   $(".devices", li).textContent = last && last.total != null ? `${last.online}/${last.total} uređaja` : "";
   $(".knx", li).textContent = last && last.knx.length ? `KNX ${last.knx.join(", ")}` : "";
   $(".time", li).textContent = last ? fmtTime(last.finished_at) : "";
   const hist = $(".history", li);
-  for (const s of [...c.recent].reverse()) hist.append(el("i", null, s));
+  hist.replaceChildren(...[...c.recent].reverse().map(s => el("i", null, s)));
   $(".sub", li).textContent = !last ? "" : last.error ? last.error
     : last.status === "empty" ? NO_DEVICES
-    : last.offline_devices.length ? `offline: ${last.offline_devices.join(", ")}` : "";
+    : last.offline_devices.length ? `offline: ${offlineSummary(last.offline_devices)}` : "";
 
   const summary = $(".summary", li);
   const details = $(".details", li);
@@ -120,32 +261,33 @@ function renderRow(c) {
   const show = (on) => {
     details.hidden = !on;
     summary.setAttribute("aria-expanded", String(on));
-    if (on) renderDetails(c, details).catch((e) => details.replaceChildren(el("p", e.message, "error")));
+    if (on) void renderDetails(c, details);
   };
-  if (open.has(c.id)) show(true);
-  summary.addEventListener("click", () => {
+  show(open.has(c.id));
+  summary.onclick = () => {
     open.has(c.id) ? open.delete(c.id) : open.add(c.id);
     show(open.has(c.id));
-  });
+  };
 
   const check = $(".check", li);
   check.disabled = c.running;
   check.setAttribute("aria-label", `Provjeri ${c.name}`);
-  check.addEventListener("click", () => run(() => api(`/api/connections/${c.id}/check`, { method: "POST" })));
+  check.onclick = () => run(() => api(`/api/connections/${c.id}/check`, { method: "POST" }));
   if (viewer) {
     for (const button of li.querySelectorAll(".tags-btn, .edit, .delete")) button.remove();
     return li;
   }
   const tagsBtn = $(".tags-btn", li);
   tagsBtn.setAttribute("aria-label", `Tagovi za ${c.name}`);
-  tagsBtn.addEventListener("click", () => openTags(c.id));
-  $(".edit", li).addEventListener("click", () => openDialog(c));
-  $(".delete", li).addEventListener("click", () => {
+  tagsBtn.onclick = () => openTags(c.id);
+  $(".edit", li).onclick = () => openDialog(c);
+  $(".delete", li).onclick = () => {
     if (confirm(`Obrisati konekciju „${c.name}” i njenu povijest? Ovo se ne može poništiti.`)) {
       open.delete(c.id);
+      openHistory.delete(c.id);
       run(() => api(`/api/connections/${c.id}`, { method: "DELETE" }));
     }
-  });
+  };
   return li;
 }
 
@@ -186,7 +328,14 @@ function renderList() {
   renderFilters();
   const shown = items.filter(matches);
   if (viewer) shown.sort((a, b) => a.name.localeCompare(b.name, "hr", { numeric: true }) * (descending ? -1 : 1));
-  $("#list").replaceChildren(...shown.map(renderRow));
+  // Keep the focused control and the open history in place across polling cycles.
+  const list = $("#list");
+  const rows = new Map([...list.children].map(row => [Number(row.dataset.id), row]));
+  for (const [index, c] of shown.entries()) {
+    const row = renderRow(c, rows.get(c.id));
+    if (list.children[index] !== row) list.insertBefore(row, list.children[index] || null);
+  }
+  while (list.children.length > shown.length) list.lastElementChild.remove();
   $("#empty").hidden = shown.length > 0;
   $("#empty").textContent = items.length ? "Nijedan stan ne odgovara filteru."
     : viewer ? "Još nema konekcija." : "Još nema konekcija. Dodaj prvu gumbom „+ Dodaj”.";

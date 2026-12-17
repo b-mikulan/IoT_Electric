@@ -89,9 +89,21 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(len(self.store.checks(self.id)), 1)
 
     def test_last_overview(self):
+        success = result(days_ago=7)
+        self.store.record_check(self.id, success)
+        for _ in range(101):
+            self.store.record_check(self.id, {**result("offline"), "overview": None, "error": "E: x"})
+        self.assertEqual(self.store.last_overview(self.id), ({"x": 1}, success["finished_at"]))
+
+    def test_empty_check_supersedes_old_overview_even_after_an_outage(self):
         self.store.record_check(self.id, result())
+        self.store.record_check(self.id, {**result("empty"), "online": 0, "total": 0, "overview": None})
+        self.assertIsNone(self.store.last_overview(self.id))
         self.store.record_check(self.id, {**result("offline"), "overview": None, "error": "E: x"})
-        self.assertEqual(self.store.last_overview(self.id), {"x": 1})
+        self.assertIsNone(self.store.last_overview(self.id))
+        recovered = result()
+        self.store.record_check(self.id, recovered)
+        self.assertEqual(self.store.last_overview(self.id), ({"x": 1}, recovered["finished_at"]))
 
     def test_wrong_key_fails(self):
         other = Store(self.path, Fernet.generate_key().decode())

@@ -16,7 +16,7 @@
     "test:dashboard": "npm test --prefix dashboard",
     "test:mobile": "node --test \"mobile/test/*.test.js\"",
     "test:middleware": "node --test test/middlewareAuth.test.js test/generatedCredentials.test.js test/caCertificates.test.js test/routes.test.js test/containerItems.test.js test/ewsClient.test.js",
-    "test:tools": "node --test test/knxExtractor.test.js test/stackSetup.test.js test/widgetGroupingPreview.test.js test/buildingCatalog.test.js"
+    "test:tools": "node --test test/knxExtractor.test.js test/stackSetup.test.js test/widgetGroupingPreview.test.js test/buildingCatalog.test.js tools/1home-monitor/tests/overview.test.js"
   },
   "dependencies": {
     "dotenv": "^17.4.2",
