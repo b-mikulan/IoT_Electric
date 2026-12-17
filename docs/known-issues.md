@@ -1,8 +1,7 @@
 # Known issues left open
 
-Findings from the repository audit of 2026-11-16 that were reviewed and
-deliberately not changed. Each entry says what the behaviour is, why it may
-matter later, and the smallest fix if the decision changes.
+Open findings from the repository audit of 2026-11-16 and subsequent release
+reviews. Each entry describes the behaviour, its impact and a possible fix.
 
 ## 1. Trends and alarms are not limited by room
 
@@ -79,3 +78,30 @@ matter later, and the smallest fix if the decision changes.
   the same validation and tests as `/api/values/write` first.
 - **If this changes:** Delete the functions, the test route and its Swagger
   entry.
+
+## 12. EWS can round large decimal values during XML parsing (P3)
+
+- **Confirmed in** `v0.20.2` in `middleware/ewsClient.js` (`tagValueProcessor`
+  and `telemetryScalar`).
+- **Behaviour** — For `<Value>1000000000000000100.0</Value>`, `telemetryScalar`
+  preserves the original text because the integer exceeds JavaScript's safe
+  range. When the processor returns that same string, `fast-xml-parser` tries
+  numeric conversion again. The resulting number represents
+  `1000000000000000128`, even though it prints as `1000000000000000100`.
+- **Suggested fix** — For decimal `Value` elements that `telemetryScalar` leaves
+  as text, return `null` from `tagValueProcessor` to skip automatic conversion.
+  In `test/ewsClient.test.js`, verify that `parseGetValuesResponse` returns the
+  exact input string for this example and still returns a number for `21.0`.
+
+## 13. 1Home Monitor ignores offline devices when the total is zero (P3)
+
+- **Confirmed in** `v0.20.2` in `tools/1home-monitor/status.py` and
+  `tools/1home-monitor/checker.py`.
+- **Behaviour** — If `devices.total` is `0` and `byStatus` is empty, the checker
+  records `empty` and the CLI reports `BEZ UREĐAJA` with exit code 0 even when
+  `problems` lists an offline device. This can hide a device outage.
+- **Suggested fix** — In `summarize()`, treat a zero total with a nonempty
+  list of offline devices as contradictory so `probe()` returns `INCOMPLETE`.
+  Cover both cases in the checker and CLI tests. A contradictory report
+  should produce `offline` and exit code 1. A genuinely empty server should
+  still produce `empty` and exit code 0.

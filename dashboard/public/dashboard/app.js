@@ -2560,6 +2560,9 @@ async function boot() {
     void refreshDeviceMetadata();
 
     const events = new EventSource("/events");
+    // Cached pages would hold an HTTP connection and restore stale readings and language.
+    window.addEventListener("pagehide", () => events.close());
+    window.addEventListener("pageshow", event => { if (event.persisted) window.location.reload(); });
     events.addEventListener("session-ended", () => {
       events.close();
       window.location.replace("/login");

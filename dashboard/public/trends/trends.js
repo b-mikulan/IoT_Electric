@@ -146,7 +146,7 @@
     Chart.defaults.color = chartMuted;
     chart = new Chart($("history-chart"), {
       type: "line", data: { datasets: [{ label: unit && unit !== "none" ? t`Vrijednost (${unit})` : t("Vrijednost"), data: points, borderColor: chartInk, backgroundColor: chartInk, borderWidth: 1.5, pointRadius: points.length > 200 ? 0 : 2, spanGaps: false }] },
-      options: { responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
+      options: { locale, responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
         scales: { x: { type: "linear", grid: { color: chartGrid }, ticks: { color: chartMuted, maxTicksLimit: innerWidth < 600 ? 3 : 6, maxRotation: 0, callback: (value) => formatTime(new Date(value).toISOString()) }, title: { display: true, text: t("Vrijeme"), color: chartMuted } }, y: { grid: { color: chartGrid }, ticks: { color: chartMuted } } },
         plugins: { legend: { labels: { color: chartInk } }, tooltip: { callbacks: { title: (items) => items.length ? formatTime(new Date(items[0].parsed.x).toISOString()) : "" } } },
       },
@@ -189,7 +189,10 @@
         suffix = t(" Kontroler je ponovio oznaku nastavka; pokreni novi dohvat za preostale podatke.");
       }
       if (kind === "history") drawChart(current.rows, result.unit);
-      status(`${kind}-status`, t`Dohvaćeno ${current.rows.length} ${kind === "history" ? t("vrijednosti") : t("alarma")}.${suffix}`);
+      const count = current.rows.length.toLocaleString(locale);
+      status(`${kind}-status`, kind === "history"
+        ? t`Dohvaćene vrijednosti: ${count}.${suffix}`
+        : t`Dohvaćeni alarmi: ${count}.${suffix}`);
     } catch (error) {
       status(`${kind}-status`, `${error.message} ${current.rows.length ? t`Prikazano je ${current.rows.length} prethodno dohvaćenih redaka; dohvat nije potpun.` : ""}`, true);
     } finally {

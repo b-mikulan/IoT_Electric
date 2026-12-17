@@ -1,6 +1,5 @@
-// "Moje postavke": the theme, cards or tiles and the phone notifications, all
-// per browser. The dialog sits in the sidebar partial; theme.js puts its switch
-// into .my-settings-theme and pushSettings.js runs the notifications entry.
+// "Moje postavke" lives in the sidebar partial. i18n.js and theme.js mount
+// their switches here and pushSettings.js runs the notifications entry.
 (function () {
   "use strict";
   // Same key and default as readCardView in devices/deviceCards.js, which also

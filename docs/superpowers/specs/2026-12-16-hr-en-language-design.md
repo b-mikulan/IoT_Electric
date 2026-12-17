@@ -4,7 +4,7 @@
 
 ## Ponašanje
 
-- Prekidač `HR | EN` je na dnu bočnog izbornika svake stranice i ispod panela na prijavi i postavljanju lozinke. U sklopljenom izborniku oba gumba ostaju vidljiva.
+- U dijalogu **Moje postavke → Jezik** korisnik bira **Hrvatski** ili **English**. Na prijavi i postavljanju lozinke prekidač `HR | EN` ostaje ispod panela.
 - Klik sprema izbor i ponovno učitava stranicu. Nespremljene izmjene korisnika u administraciji i dalje traže potvrdu preglednika.
 - Izbor je kolačić `iot_dashboard_lang` (godinu dana, po pregledniku), pa server odmah šalje stranicu na pravom jeziku, i prije prijave.
 - Prevode se sve stranice, poruke o greškama, datumi i brojevi (`hr-HR` / `en-GB`).

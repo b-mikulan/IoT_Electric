@@ -100,12 +100,14 @@ function setup({ saved = [], enabled = true, editable = true, technical = true }
     IoTI18n: require("../public/shared/i18n"),
     console: Object.fromEntries(["error", "warn", "info"].map(level => [level, (...args) => logs.push({ level, args: json(args) })])),
     navigator: { onLine: true },
+    window: new Element("window"),
     document: { querySelector: (selector) => !technical && ["#widget-grid", "#widget-template", "#empty-state", "#control-panel", "#write-form", "#write-widget", "#write-value", "#write-value-label", "#write-submit", "#write-status"].includes(selector) ? null : node(selector), createElement: (tag) => new Element(tag) },
     IoTWidgetGrouping: grouping, IoTDeviceModel: deviceModel,
     IoTDeviceCards: { create: options => { view.callbacks = options; return view; } },
     Option: function Option(label, value) { const option = new Element("option"); option.textContent = label; option.value = value; return option; },
     EventSource: class {
       constructor(url) { this.url = url; this.readyState = 1; this.listeners = new Map(); eventSources.push(this); }
+      close() { this.readyState = 2; }
       addEventListener(name, callback) { this.listeners.set(name, callback); }
       emit(name, payload) { this.listeners.get(name)?.({ data: JSON.stringify(payload) }); }
     },
@@ -138,6 +140,21 @@ function setup({ saved = [], enabled = true, editable = true, technical = true }
     saved: () => json(run("[...deviceSettingsByKey.values()]")),
   };
 }
+
+test("leaving frees the live stream and browser history restores the current language and readings", async () => {
+  const f = setup({ technical: false });
+  let reloads = 0;
+  const { window } = f.context;
+  window.location = { reload() { reloads++; } };
+  f.boot({ readOnly: true });
+  await flush();
+  window.listeners.get("pageshow")({ persisted: false });
+  assert.equal(reloads, 0);
+  window.listeners.get("pagehide")();
+  assert.equal(f.eventSources[0].readyState, 2);
+  window.listeners.get("pageshow")({ persisted: true });
+  assert.equal(reloads, 1);
+});
 
 test("manual refresh callback checks the server receipt and reports HTTP failures without changing full freshness", async () => {
   const f = setup({ technical: false }); f.boot({ readOnly: true, deviceSettingsEnabled: false, widgetEditingEnabled: false }); await flush();

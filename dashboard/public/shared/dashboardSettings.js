@@ -162,6 +162,8 @@
 
   globalThis.IoTDashboardSettings = { create };
   if (document.currentScript?.hasAttribute("data-standalone")) {
+    // Back/Forward must restore the current language even without access to the settings stream.
+    window.addEventListener("pageshow", event => { if (event.persisted) window.location.reload(); });
     fetch("/api/dashboard/settings", { cache: "no-store" }).then(response => {
       if (response.status === 403 || response.status === 401) return null;
       if (!response.ok) throw new Error(t("Postavke nisu dostupne."));
@@ -172,6 +174,7 @@
       view.setSettings(payload);
       view.setPolling(payload.polling);
       const events = new EventSource("/api/dashboard/events");
+      window.addEventListener("pagehide", () => events.close());
       events.addEventListener("dashboard-settings", event => view.setSettings(JSON.parse(event.data)));
       events.addEventListener("polling", event => view.setPolling(JSON.parse(event.data)));
       events.addEventListener("dashboard-imported", () => window.location.reload());

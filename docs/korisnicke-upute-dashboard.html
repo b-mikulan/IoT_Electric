@@ -549,7 +549,8 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
       </ol>
       <p>Nakon što administrator resetira lozinku, ponovite isti postupak. Ako ste lozinku već postavili, prijava vas vodi izravno na dashboard. U zaglavlju su status veze i vrijeme zadnje uspješne provjere. Lijevo je bočni izbornik s uređajima, tehničkim prikazom, trendovima i alarmima; na mobitelu ga otvara gumb s tri crte na početku zaglavlja. Za kraj rada pritisnite <b>Odjava</b> na dnu izbornika.</p>
       <h3>Svijetla ili tamna tema</h3>
-      <p>Na dnu bočnog izbornika pritisnite <b>Moje postavke</b>. Tamo su vaši izbori za ovaj preglednik: tema, <b>Kartice / Pločice</b> i, u mobilnoj aplikaciji, <b>Moje obavijesti</b>. Na prijavi je izbor teme ispod obrasca. Tema ima tri male ikone: sunce za <b>svijetlu temu</b>, mjesec za <b>tamnu temu</b> i zaslon za <b>temu sustava</b>, koja prati postavku računala ili mobitela. Odabrana ikona je ispunjena. Izbor se pamti samo u tom pregledniku i ne mijenja prikaz drugim korisnicima. Boje stanja (zelena, jantarna i crvena) i oznake poput <b>Demo podaci</b> znače isto u obje teme.</p>
+      <p>Na dnu bočnog izbornika pritisnite <b>Moje postavke</b>. U odjeljku <b>Jezik</b> odaberite <b>Hrvatski</b> ili <b>English</b>. Stranica će se ponovno učitati. Za povratak na hrvatski odaberite <b>My settings → Language → Hrvatski</b>. Na prijavi i pri postavljanju lozinke jezik možete promijeniti gumbima <b>HR</b> i <b>EN</b> ispod obrasca.</p>
+      <p>U istom dijalogu možete odabrati temu, <b>Kartice / Pločice</b> i, u mobilnoj aplikaciji, <b>Moje obavijesti</b>. Na prijavi je izbor teme ispod obrasca. Tema ima tri male ikone: sunce za <b>svijetlu temu</b>, mjesec za <b>tamnu temu</b> i zaslon za <b>temu sustava</b>, koja prati postavku računala ili mobitela. Odabrana ikona je ispunjena. Izbor se pamti samo u tom pregledniku i ne mijenja prikaz drugim korisnicima. Boje stanja (zelena, jantarna i crvena) i oznake poput <b>Demo podaci</b> znače isto u obje teme.</p>
       <div class="callout"><strong>Što vam je dostupno ovisi o računu.</strong><p>Korisnički račun može pregledavati i osvježavati očitanja iz dodijeljenih prostorija. Ako je dodijeljeno pravo upravljanja, korisnik može slati naredbe uređajima u toj prostoriji. Trendovi i alarmi dostupni su svim prijavljenim korisnicima za cijelu zgradu. Administratorski račun ima i pristup konfiguraciji i <a href="#administracija">upravljanju korisnicima</a>.</p></div>
       <p>Očitanja se osvježavaju automatski. Nakon prijave slijedite ove korake za snalaženje u prikazu.</p><div class="quick-grid"><div class="quick"><span class="number">1</span><strong>Provjerite vezu</strong><p>Pogledajte status u zaglavlju i vrijeme „Zadnja uspješna provjera”. Kod prekida veze ostaju vidljiva posljednja očitanja.</p></div><div class="quick"><span class="number">2</span><strong>Pronađite uređaj</strong><p>Upišite naziv ili otvorite odabir kata i prostorije. Po potrebi odaberite i vrstu uređaja.</p></div><div class="quick"><span class="number">3</span><strong>Pregledajte očitanja</strong><p>Otvorite karticu uređaja i pogledajte vrijednosti. Ako imate pravo upravljanja uređajem, možete koristiti dostupne kontrole i pratiti povratnu poruku.</p></div></div><div class="callout amber"><strong>Gumbi za upravljanje šalju stvarne naredbe.</strong><p>Kad u zaglavlju uz <b>Podaci uživo</b> piše <b>Stvarno upravljanje</b>, promjena kontrole utječe na opremu u zgradi. Prikaz označen kao <b>Demo podaci</b> ili <b>Simulacija upravljanja</b> služi isprobavanju.</p></div><p>Izborom <b>Kartice / Pločice</b> u <b>Moje postavke</b> uređaje možete prikazati kao manje pločice, što je preglednije na mobitelu. Pločica pokazuje stanje uređaja, a kod svjetala kojima smijete upravljati okrugli gumb uključuje ili isključuje svjetlo. Rolete imaju gumbe za podizanje i spuštanje do kraja. Dodir na pločicu otvara sve kontrole i detalje uređaja. Za svjetla i rolete tamo su veliki klizač i gumbi za brze vrijednosti, a oznaka uz naziv pokazuje šalje li se naredba i je li potvrđena. Panel se zatvara povlačenjem ručice na vrhu prema dolje, tipkom Esc, gumbom ✕ ili dodirom izvan panela. Izbor prikaza pamti se u tom pregledniku.</p><p class="inline-note">Na mobitelu se kartice slažu jedna ispod druge. Neki gumbi imaju samo ikonu: zupčanik otvara postavke, a kružne strelice pokraj njega osvježavaju očitanja uređaja.</p></section>
 
@@ -771,10 +772,10 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
     else location.replace(location.href);
   }
 
-  // At the bottom of the sidebar, or under the panel on the sign-in pages.
+  // Show full language names in My settings and compact buttons below the sign-in panel.
   function mount() {
-    const footer = document.querySelector(".sidebar-footer");
-    const host = footer || (document.querySelector(".dashboard-auth-panel") && document.body);
+    const settings = document.querySelector("#my-settings-language-section");
+    const host = settings || (document.querySelector(".dashboard-auth-panel") && document.body);
     if (!host || document.querySelector(".lang-switch")) return;
     const group = document.createElement("div");
     group.className = "lang-switch";
@@ -785,15 +786,14 @@ ul.room-registry-list { max-height: 270px; overflow-y: auto; margin: 0; padding:
       button.type = "button";
       button.className = "lang-option";
       button.lang = lang;
-      button.textContent = lang.toUpperCase();
+      button.textContent = settings ? name : lang.toUpperCase();
       button.title = name;
       button.setAttribute("aria-label", name);
       button.setAttribute("aria-pressed", String(lang === i18n.lang));
       button.addEventListener("click", () => choose(lang));
       group.append(button);
     }
-    if (footer) footer.prepend(group);
-    else host.append(group);
+    host.append(group);
   }
   if (!globalThis.document?.addEventListener) return;
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount, { once: true });

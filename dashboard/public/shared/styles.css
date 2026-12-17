@@ -688,7 +688,6 @@ body:has(#pause-bar:not([hidden])) .app-header { border-bottom-color: var(--warn
   }
   :root[data-sidebar="collapsed"]:not([data-app="mobile"]) :is(.sidebar-top, .sidebar-account) { flex-direction: column; }
   :root[data-sidebar="collapsed"]:not([data-app="mobile"]) .sidebar-link { justify-content: center; padding: 0; }
-  :root[data-sidebar="collapsed"]:not([data-app="mobile"]) .sidebar-footer .lang-switch { flex-direction: column; margin-inline: auto; }
   :root[data-sidebar="collapsed"]:not([data-app="mobile"]) .sidebar-group { padding: var(--sp-3) var(--sp-2); font-size: 0; }
   :root[data-sidebar="collapsed"]:not([data-app="mobile"]) .sidebar-floors { display: none; }
   :root[data-sidebar="collapsed"]:not([data-app="mobile"]) .sidebar-alarm { position: absolute; top: 9px; right: 12px; }
@@ -1072,15 +1071,13 @@ h1 {
   background: var(--action);
 }
 
-/* HR | EN, added by i18n.js: at the bottom of the sidebar (always anthracite) or under the sign-in panel. */
+/* Compact language switch below the sign-in panel. */
 .lang-switch { display: flex; width: fit-content; margin-inline: auto; gap: 2px; padding: 2px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); }
 .lang-option { min-width: var(--control-h-sm); min-height: var(--control-h-sm); margin: 0; padding: 0; border: 0; border-radius: 2px; color: var(--muted); background: transparent; font: 600 var(--fs-sm)/1 var(--font-ui); cursor: pointer; }
 .lang-option:is(:hover, :focus) { color: var(--action-strong); background: var(--action-tint); }
 .lang-option[aria-pressed="true"] { color: var(--on-action); background: var(--action); }
-.sidebar-footer .lang-switch { margin-inline: var(--sp-2) auto; border-color: rgba(255, 255, 255, .3); background: transparent; }
-.sidebar-footer .lang-option { color: rgba(255, 255, 255, .86); background: transparent; }
-.sidebar-footer .lang-option:is(:hover, :focus) { color: #fff; background: rgba(255, 255, 255, .12); }
-.sidebar-footer .lang-option[aria-pressed="true"] { color: #fff; background: rgba(255, 255, 255, .22); }
+.my-settings-section .lang-switch { margin-inline: 0; }
+.my-settings-section .lang-option { padding-inline: var(--sp-3); }
 
 /* Moje postavke: per-browser choices, in the dialog opened from the sidebar footer. */
 .my-settings-section { display: grid; gap: var(--sp-2); padding-block: var(--sp-3); border-top: 1px solid var(--line-soft); }

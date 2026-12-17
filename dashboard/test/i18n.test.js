@@ -109,6 +109,14 @@ test("the cookie switches every page, and anything else stays Croatian", async (
 
     const translated = await load("iot_dashboard_lang=en");
     assert.match(translated, /<html lang="en"/, page);
+    for (const [markup, title] of [[croatian, "Jezik"], [translated, "Language"]]) {
+      const dialog = /<dialog id="my-settings-dialog"[^>]*>([\s\S]*?)<\/dialog>/.exec(markup)?.[1];
+      assert.equal(markup.split('id="my-settings-language-section"').length - 1, page === "/login" ? 0 : 1, page);
+      if (page !== "/login") {
+        assert.ok(dialog?.includes('id="my-settings-language-section"'), page);
+        assert.ok(dialog.includes('<h3 id="my-settings-language-title">' + title + '</h3>'), page);
+      }
+    }
     assert.ok(translated.indexOf('src="/en.js"') > 0 && translated.indexOf('src="/en.js"') < translated.indexOf('src="/i18n.js"'), page);
     assert.doesNotMatch(translated.replace(/<!--[\s\S]*?-->/g, ""), /[čćžšđ]/i, page);
   }
@@ -133,8 +141,8 @@ test("the cookie switches every page, and anything else stays Croatian", async (
   // Reverse: a key must still be somewhere in the sources.
   const everything = [...scriptsIn("lib"), ...scriptsIn("public"), "app.js"].map(read).join("\n").replace(/\\"/g, '"').replace(/\s+/g, " ");
   const unused = Object.keys(messages).filter((key) => !needed.has(key) && !pageTexts.includes(key) && !key.split(/\{\d\}/).every((part) => everything.includes(part.trim())));
-  // Composed by the server from a title, a kind or a label; Jezik is in i18n.js.
-  const composed = /^Jezik$|· IoT Electric$|^Jedina (zona|grupa rasvjete) u istoj prostoriji|^Neispravno polje: /;
+  // Composed by the server from a title, a kind or a label.
+  const composed = /· IoT Electric$|^Jedina (zona|grupa rasvjete) u istoj prostoriji|^Neispravno polje: /;
   assert.deepEqual(unused.filter((key) => !composed.test(key)), [], "English texts nothing uses");
 });
 
@@ -172,17 +180,18 @@ test("server messages with values arrive in English", () => {
 
 test("the switch marks the current language, stores the other and loads the page again", () => {
   const load = (lang, href) => {
-    const made = [], calls = [];
-    const footer = { prepend(node) { this.node = node; } };
-    const element = () => {
-      const node = { attributes: {}, children: [], setAttribute(name, value) { this.attributes[name] = value; }, append(child) { this.children.push(child); }, addEventListener(type, run) { this[type] = run; } };
-      made.push(node);
-      return node;
-    };
-    const document = { documentElement: { lang }, readyState: "complete", addEventListener() {}, createElement: element, querySelector: (selector) => (selector === ".sidebar-footer" ? footer : null) };
+    const calls = [];
+    const element = () => ({ attributes: {}, children: [], setAttribute(name, value) { this.attributes[name] = value; }, append(child) { this.children.push(child); }, addEventListener(type, run) { this[type] = run; } });
+    const body = element(), settings = element();
+    const login = href.endsWith("/login");
+    const hosts = login ? { ".dashboard-auth-panel": element() } : { "#my-settings-language-section": settings, ".sidebar-footer": element() };
+    const document = { body, documentElement: { lang }, readyState: "complete", addEventListener() {}, createElement: element, querySelector: selector => hosts[selector] || null };
     const location = { href, reload: () => calls.push("reload"), replace: (url) => calls.push(url) };
     vm.runInNewContext(read("public/shared/i18n.js"), { document, location, IoTEnglish: messages });
-    return { buttons: footer.node.children, calls, document };
+    const [group] = (login ? body : settings).children;
+    assert.equal(group.attributes["aria-label"], lang === "en" ? "Language" : "Jezik");
+    assert.equal(hosts[".sidebar-footer"]?.children.length ?? 0, 0);
+    return { buttons: group.children, calls, document };
   };
   const { buttons, calls, document } = load("hr", "http://x/login");
   assert.deepEqual(buttons.map((button) => [button.textContent, button.attributes["aria-pressed"]]), [["HR", "true"], ["EN", "false"]]);
@@ -193,7 +202,9 @@ test("the switch marks the current language, stores the other and loads the page
   assert.deepEqual(calls, ["http://x/login"]);
 
   const anchored = load("en", "http://x/admin#users");
+  assert.deepEqual(anchored.buttons.map(button => [button.lang, button.textContent]), [["hr", "Hrvatski"], ["en", "English"]]);
   assert.deepEqual(anchored.buttons.map((button) => button.attributes["aria-pressed"]), ["false", "true"]);
   anchored.buttons[0].click();
+  assert.match(anchored.document.cookie, /^iot_dashboard_lang=hr;/);
   assert.deepEqual(anchored.calls, ["reload"], "the same address with an anchor would only scroll");
 });

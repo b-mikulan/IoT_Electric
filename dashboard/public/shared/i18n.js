@@ -82,10 +82,10 @@
     else location.replace(location.href);
   }
 
-  // At the bottom of the sidebar, or under the panel on the sign-in pages.
+  // Show full language names in My settings and compact buttons below the sign-in panel.
   function mount() {
-    const footer = document.querySelector(".sidebar-footer");
-    const host = footer || (document.querySelector(".dashboard-auth-panel") && document.body);
+    const settings = document.querySelector("#my-settings-language-section");
+    const host = settings || (document.querySelector(".dashboard-auth-panel") && document.body);
     if (!host || document.querySelector(".lang-switch")) return;
     const group = document.createElement("div");
     group.className = "lang-switch";
@@ -96,15 +96,14 @@
       button.type = "button";
       button.className = "lang-option";
       button.lang = lang;
-      button.textContent = lang.toUpperCase();
+      button.textContent = settings ? name : lang.toUpperCase();
       button.title = name;
       button.setAttribute("aria-label", name);
       button.setAttribute("aria-pressed", String(lang === i18n.lang));
       button.addEventListener("click", () => choose(lang));
       group.append(button);
     }
-    if (footer) footer.prepend(group);
-    else host.append(group);
+    host.append(group);
   }
   if (!globalThis.document?.addEventListener) return;
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount, { once: true });
