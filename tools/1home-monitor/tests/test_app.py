@@ -94,6 +94,22 @@ class AppTest(unittest.TestCase):
         self.assertEqual(self.client.get("/api/connections").json()[0]["name"], "Novi")
         self.assertEqual(self.client.patch(f"/api/connections/{cid}", json={"name": ""}).status_code, 400)
 
+    def test_network_flags_allow_unknown_and_keep_history(self):
+        data = {"name": "Demo", "url": URL, "resident_internet": True, "our_router": False}
+        cid = self.client.post("/api/connections", json=data).json()["id"]
+        self.store.record_check(cid, {"started_at": "start", "finished_at": "end", "status": "ok"})
+        path = f"/api/connections/{cid}"
+        flat = self.client.get("/api/connections").json()[0]
+        self.assertIs(flat["resident_internet"], True)
+        self.assertIs(flat["our_router"], False)
+        for invalid in [0, "false", 1, []]:
+            self.assertEqual(self.client.patch(path, json={"our_router": invalid}).status_code, 400)
+        self.assertEqual(self.client.patch(path, json={"resident_internet": None}).status_code, 204)
+        current = self.client.get("/api/connections").json()[0]
+        self.assertIsNone(current["resident_internet"])
+        self.assertIs(current["our_router"], False)
+        self.assertEqual(current["last"], flat["last"])
+
     def test_delete_then_404(self):
         cid = self.create()
         self.assertEqual(self.client.delete(f"/api/connections/{cid}").status_code, 204)

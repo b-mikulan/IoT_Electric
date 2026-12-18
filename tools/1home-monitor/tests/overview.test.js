@@ -27,6 +27,23 @@ function load() {
   return page;
 }
 
+test("limited view combines server availability with include and exclude tag filters", () => {
+  const page = load();
+  vm.runInContext('limited = true; statuses.add("ok"); filters.set(7, "has"); filters.set(8, "not")', page);
+  const flat = { online: true, tags: [7] };
+  assert.equal(page.matches(flat), true);
+  assert.equal(page.matches({ ...flat, tags: [7, 8] }), false);
+  assert.equal(page.matches({ ...flat, tags: [] }), false);
+  assert.equal(page.matches({ ...flat, online: false }), false);
+  assert.equal(page.matches({ ...flat, online: null }), false);
+  vm.runInContext("statuses.clear(); filters.clear()", page);
+  assert.equal(page.matches({ ...flat, online: null }), true);
+  assert.equal(page.rowStatus({ online: false }), "offline");
+  assert.equal(page.rowStatus({ online: null }), undefined);
+  vm.runInContext("limited = false", page);
+  assert.equal(page.rowStatus({ last: { status: "degraded" } }), "degraded");
+});
+
 test("offline details date the saved snapshot and distinguish identical device names", () => {
   const page = load();
   const parts = page.overviewParts({

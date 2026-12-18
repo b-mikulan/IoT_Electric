@@ -22,7 +22,7 @@ from auth import GuardMiddleware, Login
 from checker import Checker
 from https_server import public_https
 from status import quiet_client_logs
-from store import Store
+from store import NETWORK_FIELDS, Store
 
 STATIC = Path(__file__).with_name("static")
 KEY_HINT = ('MONITOR_SECRET_KEY nije postavljen. Generiraj ga s:\n'
@@ -76,6 +76,13 @@ def _token(value) -> str | None:
     return value.strip() or None
 
 
+def _network(data: dict) -> dict:
+    values = {key: data[key] for key in NETWORK_FIELDS if key in data}
+    if any(v is not None and not isinstance(v, bool) for v in values.values()):
+        raise BadRequest("Za podatke o mreži odaberi Da, Ne ili Nepoznato.")
+    return values
+
+
 def _tag_name(value) -> str:
     if not isinstance(value, str) or not 1 <= len(value.strip()) <= 30:
         raise BadRequest("Naziv taga je obavezan (1-30 znakova).")
@@ -103,6 +110,13 @@ def create_app(store: Store, checker: Checker, allowed_hosts: list[str], interva
     def exists(cid: int) -> bool:
         return cid in store.connection_ids()
 
+    async def availability(request):
+        snapshot = store.availability()
+        running = checker.running
+        for item in snapshot["connections"]:
+            item["running"] = item["id"] in running
+        return JSONResponse(snapshot)
+
     async def list_connections(request):
         items = store.list_connections()
         for item in items:
@@ -113,9 +127,10 @@ def create_app(store: Store, checker: Checker, allowed_hosts: list[str], interva
         try:
             data = await _body(request)
             name, url, token = _name(data.get("name")), _url(data.get("url")), _token(data.get("token"))
+            network = _network(data)
         except BadRequest as e:
             return _bad(str(e))
-        return JSONResponse(store.add_connection(name, url, token), status_code=201)
+        return JSONResponse(store.add_connection(name, url, token, **network), status_code=201)
 
     async def update_connection(request):
         cid = request.path_params["id"]
@@ -124,6 +139,7 @@ def create_app(store: Store, checker: Checker, allowed_hosts: list[str], interva
             name = _name(data["name"]) if "name" in data else None
             url = _url(data["url"]) if data.get("url") not in (None, "") else None
             token = _token(data.get("token"))
+            network = _network(data)
         except BadRequest as e:
             return _bad(str(e))
         current = store.get_secret(cid)
@@ -134,7 +150,7 @@ def create_app(store: Store, checker: Checker, allowed_hosts: list[str], interva
         if url is not None and token is None and current["token"]:
             return _bad("Kod promjene URL-a upiši i API ključ.")
         token = None if token == current["token"] and url is None else token
-        if not store.update_connection(cid, name=name, url=url, token=token):
+        if not store.update_connection(cid, name=name, url=url, token=token, network=network):
             return Response(status_code=404)
         if url is not None or token is not None:
             checker.start([cid])  # the last status belongs to the old server; replace it now
@@ -216,6 +232,8 @@ def create_app(store: Store, checker: Checker, allowed_hosts: list[str], interva
         Route("/api/login", login.login, methods=["POST"]),
         Route("/api/setup", login.setup, methods=["POST"]),
         Route("/api/logout", login.logout, methods=["POST"]),
+        Route("/api/status-account", login.status_account, methods=["GET", "PUT", "DELETE"]),
+        Route("/api/availability", availability),
         Route("/", index),
         Route("/api/connections", list_connections, methods=["GET"]),
         Route("/api/connections", create_connection, methods=["POST"]),

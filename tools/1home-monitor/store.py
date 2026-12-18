@@ -11,13 +11,16 @@ from datetime import datetime, timedelta, timezone
 
 from cryptography.fernet import Fernet
 
-SCHEMA = """
+USERS_SCHEMA = """
 CREATE TABLE IF NOT EXISTS monitor_users (
     username TEXT PRIMARY KEY,
-    role TEXT NOT NULL CHECK (role IN ('admin', 'viewer')),
+    role TEXT NOT NULL CHECK (role IN ('admin', 'viewer', 'limited')),
     salt BLOB NOT NULL,
     password_hash BLOB NOT NULL
 );
+"""
+
+SCHEMA = USERS_SCHEMA + """
 CREATE TABLE IF NOT EXISTS connections (
     id INTEGER PRIMARY KEY AUTOINCREMENT,  -- ids are never reused: a late result must not land on a new connection
     name TEXT NOT NULL,
@@ -56,6 +59,15 @@ LEGACY_COLORS = {"green": "#2e7d46", "blue": "#1c5d99", "purple": "#6b3fa0",
                  "orange": "#b7790a", "red": "#c2362b", "grey": "#5a646a"}
 
 CHECK_COLUMNS = "id, started_at, finished_at, status, online, total, knx, offline_devices, error"
+NETWORK_FIELDS = ("resident_internet", "our_router")
+
+# The XLS importer stores ordinary tags without a source column. Share only exact
+# known labels (case-insensitive), never a newly added internal label by default.
+XLS_TAGS = frozenset({
+    "in work", "download issues", "ready for download, offline", "done",
+    "not contracted", "occupied", "expecting non-heat changes",
+    "fw updated (pushbuttons)", "roller screens",
+})
 
 
 def _now() -> str:
@@ -71,6 +83,19 @@ class Store:
         self._db.execute("PRAGMA foreign_keys=ON")
         self._db.executescript(SCHEMA)
         with self._db:
+            self._db.execute("BEGIN IMMEDIATE")
+            schema = self._db.execute("SELECT sql FROM sqlite_master WHERE name='monitor_users'").fetchone()[0]
+            if "'limited'" not in schema:
+                # SQLite cannot alter the old role CHECK in place.
+                self._db.execute("ALTER TABLE monitor_users RENAME TO monitor_users_old")
+                self._db.execute(USERS_SCHEMA)
+                self._db.execute("""INSERT INTO monitor_users (username, role, salt, password_hash)
+                                    SELECT username, role, salt, password_hash FROM monitor_users_old""")
+                self._db.execute("DROP TABLE monitor_users_old")
+            columns = {row["name"] for row in self._db.execute("PRAGMA table_info(connections)")}
+            for field in NETWORK_FIELDS:
+                if field not in columns:
+                    self._db.execute(f"ALTER TABLE connections ADD COLUMN {field} INTEGER CHECK ({field} IN (0, 1))")
             for name, hex_color in LEGACY_COLORS.items():
                 self._db.execute("UPDATE tags SET color = ? WHERE color = ?", (hex_color, name))
 
@@ -95,6 +120,15 @@ class Store:
             "SELECT username, role, salt, password_hash FROM monitor_users WHERE username = ?",
             (username,)).fetchone()
 
+    def set_status_account(self, credentials: tuple[bytes, bytes] | None) -> None:
+        if credentials is None:
+            self._write("DELETE FROM monitor_users WHERE username='status' AND role='limited'")
+        else:
+            self._write("""INSERT INTO monitor_users (username, role, salt, password_hash)
+                           VALUES ('status', 'limited', ?, ?)
+                           ON CONFLICT(username) DO UPDATE SET
+                           salt=excluded.salt, password_hash=excluded.password_hash""", credentials)
+
     def _encrypt(self, url: str, token: str | None) -> bytes:
         return self._fernet.encrypt(json.dumps({"url": url, "token": token}).encode())
 
@@ -102,27 +136,35 @@ class Store:
         with self._lock, self._db:
             return self._db.execute(sql, args)
 
-    def add_connection(self, name: str, url: str, token: str | None) -> dict:
+    def add_connection(self, name: str, url: str, token: str | None, *,
+                       resident_internet: bool | None = None, our_router: bool | None = None) -> dict:
         now = _now()
         cur = self._write(
-            "INSERT INTO connections (name, secret, created_at, updated_at) VALUES (?, ?, ?, ?)",
-            (name, self._encrypt(url, token), now, now),
+            """INSERT INTO connections (name, secret, created_at, updated_at, resident_internet, our_router)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (name, self._encrypt(url, token), now, now, resident_internet, our_router),
         )
         return {"id": cur.lastrowid, "name": name}
 
     def update_connection(self, id: int, name: str | None = None, url: str | None = None,
-                          token: str | None = None) -> bool:
+                          token: str | None = None, network: dict | None = None) -> bool:
         current = self.get_secret(id)
         if current is None:
             return False
+        changes = {field: network[field] for field in NETWORK_FIELDS if network and field in network}
+        if name is not None:
+            changes["name"] = name
         if url is not None or token is not None:
             secret = self._encrypt(url if url is not None else current["url"],
                                    token if token is not None else current["token"])
-            with self._lock, self._db:  # history of the old server must not show as this one's
-                self._db.execute("UPDATE connections SET secret = ?, updated_at = ? WHERE id = ?", (secret, _now(), id))
-                self._db.execute("DELETE FROM checks WHERE connection_id = ?", (id,))
-        if name is not None:
-            self._write("UPDATE connections SET name = ?, updated_at = ? WHERE id = ?", (name, _now(), id))
+            changes["secret"] = secret
+        if changes:
+            changes["updated_at"] = _now()
+            fields = ", ".join(f"{key} = ?" for key in changes)
+            with self._lock, self._db:
+                self._db.execute(f"UPDATE connections SET {fields} WHERE id = ?", (*changes.values(), id))
+                if "secret" in changes:
+                    self._db.execute("DELETE FROM checks WHERE connection_id = ?", (id,))
         return True
 
     def delete_connection(self, id: int) -> bool:
@@ -147,9 +189,31 @@ class Store:
         d["offline_devices"] = json.loads(d["offline_devices"] or "[]")
         return d
 
+    @staticmethod
+    def _flat(row):
+        return {"id": row["id"], "name": row["name"],
+                **{k: bool(row[k]) if row[k] is not None else None for k in NETWORK_FIELDS}}
+
+    def availability(self) -> dict:
+        """One restricted snapshot. Do not fetch logs, overview or individual devices."""
+        tags = [t for t in self.list_tags() if t["name"].casefold() in XLS_TAGS]
+        allowed = {t["id"] for t in tags}
+        flats = {}
+        for row in self._db.execute("""
+            SELECT id, name, resident_internet, our_router,
+              (SELECT status FROM checks WHERE connection_id = c.id ORDER BY id DESC LIMIT 1) AS state
+            FROM connections c ORDER BY name, id"""):
+            state = row["state"]
+            online = True if state in ("ok", "degraded", "empty") else False if state == "offline" else None
+            flats[row["id"]] = {**self._flat(row), "online": online, "tags": []}
+        for cid, tid in self._db.execute("SELECT connection_id, tag_id FROM connection_tags ORDER BY tag_id"):
+            if tid in allowed and cid in flats:
+                flats[cid]["tags"].append(tid)
+        return {"connections": list(flats.values()), "tags": tags}
+
     def list_connections(self) -> list[dict]:
         out = []
-        for c in self._db.execute("SELECT id, name FROM connections ORDER BY name, id").fetchall():
+        for c in self._db.execute("SELECT id, name, resident_internet, our_router FROM connections ORDER BY name, id").fetchall():
             rows = self._db.execute(
                 f"SELECT {CHECK_COLUMNS} FROM checks WHERE connection_id = ? ORDER BY id DESC LIMIT 24",
                 (c["id"],),
@@ -158,8 +222,7 @@ class Store:
                 """SELECT t.id FROM connection_tags ct JOIN tags t ON t.id = ct.tag_id
                    WHERE ct.connection_id = ? ORDER BY t.name, t.id""", (c["id"],)).fetchall()
             out.append({
-                "id": c["id"],
-                "name": c["name"],
+                **self._flat(c),
                 "tags": [t[0] for t in tags],
                 "last": self._check(rows[0]) if rows else None,
                 "recent": [r["status"] for r in rows],

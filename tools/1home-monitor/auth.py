@@ -77,6 +77,26 @@ class Login:
         return JSONResponse({"user": request.state.user, "configured": self.store.has_users(),
                              "local": local(request)})
 
+    async def status_account(self, request):
+        """Only the admin may enable, rotate or disable the shared status login."""
+        if request.method in ("GET", "HEAD"):
+            return JSONResponse({"enabled": self.store.user("status") is not None})
+        password = (await credentials(request)).get("password", "") if request.method == "PUT" else None
+        if password is not None and len(password.strip()) < 15:
+            return error("Odaberi lozinku od najmanje 15 znakova.", 400)
+        async with self.lock:
+            new_hash = None
+            if password is not None:
+                for name in ("admin", "pregled"):
+                    account = self.store.user(name)
+                    _, digest = await asyncio.to_thread(password_hash, password, account["salt"])
+                    if hmac.compare_digest(account["password_hash"], digest):
+                        return error("Upotrijebi drugu lozinku za vanjski pristup.", 400)
+                new_hash = await asyncio.to_thread(password_hash, password)
+            self.store.set_status_account(new_hash)
+            self.sessions = {k: v for k, v in self.sessions.items() if v[2]["role"] != "limited"}
+        return Response(status_code=204)
+
     async def setup(self, request):
         if not local(request) or self.store.has_users():
             return error("Početno postavljanje nije dostupno.")
@@ -156,7 +176,9 @@ class GuardMiddleware(BaseHTTPMiddleware):
                 return error("Potrebna je prijava.", 401)
             if user["role"] != "admin":
                 if read:
-                    allowed = path == "/" or path.startswith("/static/") or READ.fullmatch(path)
+                    allowed = (path == "/" or path.startswith("/static/")
+                               or (user["role"] == "viewer" and READ.fullmatch(path))
+                               or (user["role"] == "limited" and path == "/api/availability"))
                 else:
                     allowed = request.method == "POST" and (path == "/api/logout" or CHECK.fullmatch(path))
                 if not allowed:

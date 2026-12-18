@@ -15,6 +15,8 @@ let tagging = null;  // connection id whose tags dialog is open
 let editing = null;
 let timer = null;
 let viewer = false;
+let limited = false;
+const NETWORK = { resident_internet: "Internet stanara", our_router: "Naš router" };
 
 function fmtTime(iso) {
   if (!iso) return "—";
@@ -236,14 +238,39 @@ async function createTag(form) {
   return api("/api/tags", { method: "POST", body: JSON.stringify({ name: form.name.value, color: form.color.value }) });
 }
 
-function renderRow(c, li = $("#row").content.firstElementChild.cloneNode(true)) {
+function renderNetwork(c, box) {
+  box.hidden = !limited && Object.keys(NETWORK).every(key => c[key] == null);
+  if (box.hidden) return;
+  box.replaceChildren(...Object.entries(NETWORK).map(([key, label]) => {
+    const field = el("span", label + " ");
+    const value = el("strong", c[key] == null ? "—" : c[key] ? "Da" : "Ne");
+    if (c[key] == null) value.setAttribute("aria-label", "Nepoznato");
+    field.append(value);
+    return field;
+  }));
+}
+
+function rowStatus(c) {
+  if (!limited) return c.last?.status;
+  return c.online == null ? undefined : c.online ? "ok" : "offline";
+}
+
+function renderRow(c, li = $(limited ? "#availability-row" : "#row").content.firstElementChild.cloneNode(true)) {
   li.dataset.id = String(c.id);
-  const last = c.last;
-  li.className = `row ${last ? last.status : "none"}`;
+  const state = rowStatus(c);
+  li.className = `row ${state || "none"}`;
   $(".name", li).textContent = c.name;
   const byId = new Map(tags.map((t) => [t.id, t]));
   $(".tags", li).replaceChildren(...c.tags.filter((id) => byId.has(id)).map((id) => tagChip(byId.get(id))));
-  $(".state", li).textContent = c.running ? "PROVJERA…" : last ? STATE_TEXT[last.status] : "NIJE PROVJERENO";
+  $(".state", li).textContent = c.running ? "PROVJERA…" : STATE_TEXT[state] || "NIJE PROVJERENO";
+  const check = $(".check", li);
+  check.disabled = c.running;
+  check.setAttribute("aria-label", `Provjeri ${c.name}`);
+  check.onclick = () => run(() => api(`/api/connections/${c.id}/check`, { method: "POST" }));
+  renderNetwork(c, $(".network", li));
+  if (limited) return li;
+
+  const last = c.last;
   $(".devices", li).textContent = last && last.total != null ? `${last.online}/${last.total} uređaja` : "";
   $(".knx", li).textContent = last && last.knx.length ? `KNX ${last.knx.join(", ")}` : "";
   $(".time", li).textContent = last ? fmtTime(last.finished_at) : "";
@@ -269,10 +296,6 @@ function renderRow(c, li = $("#row").content.firstElementChild.cloneNode(true)) 
     show(open.has(c.id));
   };
 
-  const check = $(".check", li);
-  check.disabled = c.running;
-  check.setAttribute("aria-label", `Provjeri ${c.name}`);
-  check.onclick = () => run(() => api(`/api/connections/${c.id}/check`, { method: "POST" }));
   if (viewer) {
     for (const button of li.querySelectorAll(".tags-btn, .edit, .delete")) button.remove();
     return li;
@@ -292,7 +315,7 @@ function renderRow(c, li = $("#row").content.firstElementChild.cloneNode(true)) 
 }
 
 function matches(c) {
-  return (!statuses.size || statuses.has(c.last?.status)) && [...filters].every(([id, mode]) => c.tags.includes(id) === (mode === "has"));
+  return (!statuses.size || statuses.has(rowStatus(c))) && [...filters].every(([id, mode]) => c.tags.includes(id) === (mode === "has"));
 }
 
 function renderFilters() {
@@ -348,16 +371,24 @@ async function refresh() {
   const seq = ++refreshSeq;
   let busy = false;
   try {
-    const answer = await Promise.all([api("/api/connections"), api("/api/tags"), api("/api/status")]);
+    const answer = limited ? await api("/api/availability")
+      : await Promise.all([api("/api/connections"), api("/api/tags"), api("/api/status")]);
     if (seq !== refreshSeq) return; // a newer refresh started: its answer, and its timer, win
-    let status;
-    [items, tags, status] = answer;
+    if (limited) {
+      ({ connections: items, tags } = answer);
+      busy = items.some(c => c.running);
+      const online = items.filter(c => c.online === true).length;
+      $("#meta").textContent = busy ? "Provjera u tijeku…" : `1Home serveri online: ${online} od ${items.length}`;
+    } else {
+      let status;
+      [items, tags, status] = answer;
+      busy = status.running.length > 0;
+      const next = status.next_full ? ` · sljedeća ${fmtTime(status.next_full)}` : "";
+      $("#meta").textContent = (busy ? "Provjera u tijeku… · " : "")
+        + `zadnja puna provjera ${fmtTime(status.last_full)}${next}`;
+    }
     renderList();
-    busy = status.running.length > 0;
     $("#check-all").disabled = busy;
-    const next = status.next_full ? ` · sljedeća ${fmtTime(status.next_full)}` : "";
-    $("#meta").textContent = (busy ? "Provjera u tijeku… · " : "")
-      + `zadnja puna provjera ${fmtTime(status.last_full)}${next}`;
   } catch (e) {
     if (seq !== refreshSeq) return;
     $("#meta").textContent = `Servis nije dostupan: ${e.message}`;
@@ -382,6 +413,9 @@ function openDialog(c) {
   $("#form-error").textContent = "";
   $("#dialog-title").textContent = c ? `Uredi: ${c.name}` : "Nova konekcija";
   form.name.value = c ? c.name : "";
+  for (const key of Object.keys(NETWORK)) {
+    form.elements[key].value = c?.[key] == null ? "" : String(c[key]);
+  }
   form.url.required = !c;
   for (const f of [form.url, form.token]) f.placeholder = c ? "ostavi prazno = bez promjene" : "";
   $("#dialog").showModal();
@@ -391,6 +425,11 @@ $("#form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.target;
   const body = { name: form.name.value, url: form.url.value, token: form.token.value };
+  for (const key of Object.keys(NETWORK)) {
+    const value = form.elements[key].value;
+    const flag = value === "" ? null : value === "true";
+    if (flag !== (editing?.[key] ?? null)) body[key] = flag;
+  }
   try {
     if (editing) await api(`/api/connections/${editing.id}`, { method: "PATCH", body: JSON.stringify(body) });
     else await api("/api/connections", { method: "POST", body: JSON.stringify(body) });
@@ -555,6 +594,7 @@ $("#sort").addEventListener("click", () => {
 
 function addStatusFilters() {
   for (const [status, text] of Object.entries(STATE_TEXT)) {
+    if (limited && status !== "ok" && status !== "offline") continue;
     const b = el("button", text, "tag filter-chip status-chip");
     b.type = "button";
     b.dataset.status = status;
@@ -566,6 +606,52 @@ function addStatusFilters() {
   }
   $("#sort").hidden = false;
 }
+
+$("#access").addEventListener("click", async () => {
+  $("#access").disabled = true;
+  try {
+    const [{ enabled }, visible] = await Promise.all([api("/api/status-account"), api("/api/availability")]);
+    $("#access-state").textContent = enabled ? "je uključen." : "je isključen.";
+    $("#disable-access").hidden = !enabled;
+    $("#save-access").textContent = enabled ? "Promijeni lozinku" : "Uključi";
+    $("#shared-tags").replaceChildren(...visible.tags.map(t => tagChip(t)));
+    if (!visible.tags.length) $("#shared-tags").textContent = "Nema vidljivih tagova.";
+    $("#access-error").textContent = "";
+    $("#access-dialog").showModal();
+  } catch (e) {
+    alert(e.message);
+  } finally {
+    $("#access").disabled = false;
+  }
+});
+
+async function changeAccess(options) {
+  $("#save-access").disabled = $("#disable-access").disabled = true;
+  try {
+    await api("/api/status-account", options);
+    $("#access-dialog").close();
+    $("#meta").textContent = options.method === "DELETE" ? "Vanjski pristup je isključen." : "Lozinka za račun status je spremljena.";
+  } catch (e) {
+    $("#access-error").textContent = e.message;
+  } finally {
+    $("#save-access").disabled = $("#disable-access").disabled = false;
+  }
+}
+
+$("#access-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const { password, repeat } = event.target.elements;
+  if (password.value !== repeat.value) {
+    $("#access-error").textContent = "Lozinke se ne podudaraju.";
+    return;
+  }
+  changeAccess({ method: "PUT", body: JSON.stringify({ password: password.value }) });
+});
+$("#disable-access").addEventListener("click", () => {
+  if (confirm("Isključiti račun status i odjaviti njegove korisnike?")) changeAccess({ method: "DELETE" });
+});
+$("#cancel-access").addEventListener("click", () => $("#access-dialog").close());
+$("#access-dialog").addEventListener("close", () => $("#access-form").reset());
 
 $("#logout").addEventListener("click", async () => {
   try {
@@ -584,8 +670,10 @@ async function start() {
   const { user } = await api("/api/session");
   if (!user) return location.replace("/login");
   viewer = user.role !== "admin";
+  limited = user.role === "limited";
   $("#account").textContent = user.username;
   if (!viewer) {
+    $("#access").hidden = false;
     $("#manage-tags").hidden = false;
     $("#add").hidden = false;
   } else {

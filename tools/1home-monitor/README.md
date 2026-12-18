@@ -120,11 +120,12 @@ Za daljnje nadogradnje dovoljno je ponoviti istu Compose naredbu.
 
 | Račun | Ovlasti |
 | --- | --- |
+| `status` | Vanjski pristup dostupnosti svih stanova, odabranim tagovima i dvama podacima o mreži. Može pokrenuti provjeru jednog ili svih stanova i filtrirati popis. |
 | `pregled` | Vidi sve stanove, probleme, povijest i tagove, filtrira i pokreće provjeru jednog ili svih stanova. |
-| `admin` | Sve ovlasti pregleda te dodavanje, uređivanje i brisanje konekcija i tagova. |
+| `admin` | Vidi detalje, pokreće provjere, upravlja konekcijama, mrežnim podacima, tagovima i računom `status`. |
 
 **Provjeri sve** uključuje i stanove skrivene filtrom. Rezultati se spremaju
-u povijest. Oba računa mogu se prijaviti lokalno i preko javnog HTTPS-a.
+u povijest. Svi uključeni računi mogu se prijaviti lokalno i preko javnog HTTPS-a.
 Sesija istječe nakon 8 sati, pri odjavi ili pri restartu. Monitor u SQLite
 sprema samo sol i scrypt sažetak lozinke. Prijava je obavezna i za API s
 podacima i provjerama. Za izmjene se provjerava i zaglavlje `Origin`.
@@ -132,6 +133,34 @@ podacima i provjerama. Za izmjene se provjerava i zaglavlje `Origin`.
 Pri nadogradnji ostavi isti direktorij, Compose projekt, volumen `monitor-data`
 i ključ u `.env`. Monitor dodaje tablicu za račune u postojeću bazu.
 Nemoj pokretati `docker compose down -v` jer se time briše i baza.
+
+### Vanjski pristup za račun status
+
+Račun je u početku isključen, uključujući nadogradnju postojeće baze.
+Prijavi se kao `admin`, otvori **Vanjski pristup** i provjeri koji se tagovi
+dijele. Provjeri i nazive stanova jer su vidljivi u cijelosti. Unesi novu
+lozinku od barem 15 znakova, različitu od ostalih lozinki, i odaberi **Uključi**.
+Korisnik se prijavljuje na istoj adresi kao `status`. Promjena lozinke i
+**Isključi** poništavaju njegove sesije bez restarta. Isključivanje ne briše
+stanove, povijest ni oznake.
+
+- ONLINE znači da je 1Home server odgovorio na zadnju provjeru, uključujući
+  interne statuse `degraded` i `empty`. OFFLINE znači da provjera nije uspjela.
+  Do prve provjere piše NIJE PROVJERENO. Pojedinačni uređaji, dijagnostika,
+  povijest, verzije, automatizacije i KNX podaci ostaju dostupni internim računima.
+- **Internet stanara** i **Naš router** upisuje admin na obrascu **Uredi**
+  ili **+ Dodaj**. Vrijednosti su Da, Ne ili Nepoznato (—). Status servera
+  i prisutnost drugih tagova ne određuju vrijednosti ovih polja.
+- Uvoz iz XLS-a ne bilježi izvor taga. Monitor prepoznaje ove nazive bez
+  razlikovanja velikih i malih slova: `in work`, `download issues`,
+  `ready for download, offline`, `done`, `not contracted`, `occupied`,
+  `expecting non-heat changes`, `FW updated (pushbuttons)` i `roller screens`.
+  I ručno dodijeljeni tag istog naziva je vidljiv. Promjena naziva izvan
+  popisa skriva ga pri idućem osvježavanju. Popis je u `store.py` (`XLS_TAGS`).
+- Ograničeni račun dohvaća podatke samo preko `GET /api/availability`.
+  Može pokrenuti `POST /api/check` ili `POST /api/connections/{id}/check`.
+  Pristup izvornim podacima i izmjenama blokira poslužitelj. Samo admin
+  može upravljati računom preko `GET`, `PUT` i `DELETE /api/status-account`.
 
 ### Pokretanje bez Dockera
 

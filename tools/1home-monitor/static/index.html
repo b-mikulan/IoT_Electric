@@ -14,6 +14,7 @@
     <div class="actions">
       <button type="button" class="btn primary" id="check-all">Provjeri sve</button>
       <button type="button" class="btn" id="manage-tags" hidden>Tagovi</button>
+      <button type="button" class="btn" id="access" hidden>Vanjski pristup</button>
       <button type="button" class="btn" id="add" hidden>+ Dodaj</button>
     </div>
     <div class="theme" role="group" aria-label="Tema">
@@ -40,6 +41,30 @@
     <ul class="list" id="list" aria-live="polite"></ul>
   </main>
 
+  <dialog id="access-dialog" aria-labelledby="access-title">
+    <form method="dialog" id="access-form">
+      <h2 id="access-title">Vanjski pristup</h2>
+      <p>Račun <strong>status</strong> <span id="access-state"></span></p>
+      <p class="hint">Vidi sve nazive stanova, dostupnost 1Home servera, internet stanara i naš router.
+        Može filtrirati i pokrenuti provjeru. Ne vidi uređaje ni povijest.</p>
+      <p class="hint">Vidljivi tagovi iz XLS-a</p>
+      <div id="shared-tags" class="tags"></div>
+      <label>Nova lozinka za račun status
+        <input name="password" type="password" required minlength="15" maxlength="256" autocomplete="new-password">
+      </label>
+      <label>Ponovi lozinku
+        <input name="repeat" type="password" required minlength="15" maxlength="256" autocomplete="new-password">
+      </label>
+      <p class="hint">Upotrijebi barem 15 znakova. Promjena lozinke ili isključivanje pristupa odjavljuje sve korisnike ovog računa.</p>
+      <p class="error" id="access-error" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="btn danger" id="disable-access" hidden>Isključi</button>
+        <button type="button" class="btn" id="cancel-access">Odustani</button>
+        <button type="submit" class="btn primary" id="save-access">Uključi</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="dialog" aria-labelledby="dialog-title">
     <form method="dialog" id="form">
       <h2 id="dialog-title">Nova konekcija</h2>
@@ -53,6 +78,19 @@
         <input name="token" type="password" autocomplete="new-password">
       </label>
       <p class="hint" id="form-hint">URL i ključ se nakon spremanja više ne mogu vidjeti.</p>
+      <div class="network-fields">
+        <label>Internet stanara
+          <select name="resident_internet">
+            <option value="">Nepoznato</option><option value="true">Da</option><option value="false">Ne</option>
+          </select>
+        </label>
+        <label>Naš router
+          <select name="our_router">
+            <option value="">Nepoznato</option><option value="true">Da</option><option value="false">Ne</option>
+          </select>
+        </label>
+      </div>
+      <p class="hint">Naziv stana i ova dva podatka vidljivi su i računu status.</p>
       <p class="error" id="form-error" role="alert"></p>
       <div class="actions">
         <button type="button" class="btn" id="cancel">Odustani</button>
@@ -98,6 +136,19 @@
     </div>
   </dialog>
 
+  <template id="availability-row">
+    <li class="row">
+      <div class="availability">
+        <span class="dot" aria-hidden="true"></span>
+        <span class="name"></span>
+        <span class="state"></span>
+        <span class="tags"></span>
+        <span class="network"></span>
+        <button type="button" class="btn sm check">Provjeri</button>
+      </div>
+    </li>
+  </template>
+
   <template id="row">
     <li class="row">
       <div class="line">
@@ -116,6 +167,7 @@
         <button type="button" class="btn sm danger delete">Obriši</button>
       </div>
       <p class="sub"></p>
+      <div class="network" hidden></div>
       <div class="details" hidden>
         <div class="overview"></div>
         <button type="button" class="btn sm history-btn" aria-expanded="false" hidden>Povijest provjera</button>
