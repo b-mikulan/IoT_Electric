@@ -104,27 +104,30 @@ h2 { font-size: 17px; margin: 0 0 var(--sp-4); }
 .login-panel .error { margin: var(--sp-3) 0 0; }
 .login-page .theme { justify-content: center; margin-top: var(--sp-4); }
 
-main { padding: var(--sp-6); max-width: 1200px; margin: 0 auto; }
+main { padding: var(--sp-6); max-width: 1440px; margin: 0 auto; }
 .empty { color: var(--muted); }
 .list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
 
 .row { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--sp-2) var(--sp-3); }
-.line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
-.summary { flex: 1; display: grid; grid-template-columns: 14px minmax(80px, 1fr) 130px 120px minmax(90px, 1.2fr) 60px auto;
-  align-items: center; gap: var(--sp-3); min-height: var(--control-h); background: none; border: 0; padding: 0;
+.line { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-2) var(--sp-4); }
+.line .actions { margin-left: auto; }
+.summary { flex: 1; min-width: 0; display: grid;
+  grid-template-columns: 14px minmax(80px, 1fr) 132px 128px minmax(144px, 1.3fr) 50px minmax(108px, 238px);
+  grid-template-rows: minmax(var(--control-h-sm), auto);
+  align-items: center; gap: var(--sp-1) var(--sp-3); background: none; border: 0; padding: 0;
   font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: var(--r-md); }
 .summary:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--action); box-shadow: 0 0 0 4px var(--focus-ring); }
 .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--idle); }
-.name-cell { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); min-width: 0; overflow-wrap: anywhere; }
-.name { font-weight: 600; margin-right: var(--sp-1); }
+.name { font-weight: 600; overflow-wrap: anywhere; }
+.summary .tags { grid-column: 2 / -1; }
 .availability { display: grid; align-items: center; gap: var(--sp-3); min-height: var(--control-h);
   grid-template-columns: 12px minmax(70px, .7fr) 135px minmax(140px, 3fr) auto auto; }
-.availability .name { overflow-wrap: anywhere; }
-.availability .tags, #shared-tags { display: flex; flex-wrap: wrap; gap: var(--sp-1); min-width: 0; }
+.tags { display: flex; flex-wrap: wrap; gap: var(--sp-1); min-width: 0; }
+.tags:empty { display: none; }
 .network:not([hidden]) { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4);
   font-size: 13px; color: var(--muted); }
 .network strong { color: var(--ink); }
-.row > .network { margin-left: calc(14px + var(--sp-3)); }
+.row > .network { margin: var(--sp-1) 0 0 calc(14px + var(--sp-3)); }
 .network-fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
 #shared-tags { margin-bottom: var(--sp-4); }
 #access-dialog p:first-of-type { margin-bottom: var(--sp-2); }
@@ -133,7 +136,7 @@ main { padding: var(--sp-6); max-width: 1200px; margin: 0 auto; }
 /* tag colour is set inline (#rrggbb) with contrasting text; the name is always written */
 .tag { display: inline-flex; align-items: center; height: 20px; padding: 0 var(--sp-2); border: 1px solid;
   border-radius: 10px; font-size: 12px; font-weight: 500; white-space: nowrap; }
-.name-cell .tag, .availability .tag, #shared-tags .tag { height: auto; min-height: 20px; white-space: normal; overflow-wrap: anywhere; }
+.tags .tag { flex: none; max-width: 100%; height: auto; min-height: 20px; white-space: normal; overflow-wrap: anywhere; }
 
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2);
   padding: var(--sp-2) var(--sp-6); background: var(--surface-sunken); border-bottom: 1px solid var(--line); }
@@ -166,7 +169,7 @@ input[type=color] { width: 56px; padding: 2px; cursor: pointer; background: var(
 .state { white-space: nowrap; font-weight: 600; font-size: 13px; letter-spacing: .03em; }
 .devices, .knx, .time { color: var(--ink-2); }
 .knx { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.history { display: flex; gap: 2px; }
+.history { display: flex; gap: 2px; min-width: 0; }
 .history i { width: 8px; height: 14px; border-radius: 2px; background: var(--idle); }
 
 .ok .dot, .history i.ok { background: var(--ok); }
@@ -178,7 +181,7 @@ input[type=color] { width: 56px; padding: 2px; cursor: pointer; background: var(
 .degraded .state { color: var(--warn-ink); }
 .offline .state { color: var(--alarm-ink); }
 
-.sub { margin: 0 0 var(--sp-1) calc(14px + var(--sp-3)); color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.sub { margin: var(--sp-1) 0 0 calc(14px + var(--sp-3)); color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
 .sub:empty { display: none; }
 .offline .sub { color: var(--alarm-ink); }
 
@@ -237,19 +240,21 @@ input, select { min-width: 0; height: var(--control-h); padding: 0 var(--sp-3); 
 .error:empty { display: none; }
 dialog .actions { justify-content: flex-end; }
 
-@media (max-width: 1199px) {
-  .line:has(.edit) .summary { flex-basis: 100%; }
+@media (min-width: 801px) and (max-width: 1199px) {
+  .line .actions:has(.edit) { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--sp-1); }
+  .line .btn.sm { padding: 0 var(--sp-2); }
 }
 @media (max-width: 1000px) {
   .availability { grid-template-columns: 12px minmax(65px, 1fr) auto auto; gap: var(--sp-2); }
   .availability .check { grid-column: 4; grid-row: 1; }
   .availability .tags, .availability .network { grid-column: 2 / -1; }
-  .availability .tags:empty { display: none; }
-  .summary { grid-template-columns: 14px minmax(80px, 1fr) 130px 120px minmax(90px, 1.2fr) 60px; }
+  .summary { grid-template-columns: 14px minmax(60px, 1fr) 132px 114px minmax(100px, 1.3fr) 48px; }
   .history { display: none; }
 }
-@media (max-width: 760px) {
-  .summary { grid-template-columns: 14px 1fr auto; row-gap: var(--sp-1); }
+@media (max-width: 800px) {
+  .summary { flex-basis: 100%; grid-template-columns: 14px minmax(0, 1fr) auto; }
+  .line .actions { margin-left: calc(14px + var(--sp-3)); }
+  .line .btn.sm { padding: 0 var(--sp-2); }
   .devices { grid-column: 2 / -1; }
   .devices:empty, .knx, .time { display: none; }
 }
