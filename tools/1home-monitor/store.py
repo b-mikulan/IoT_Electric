@@ -16,7 +16,8 @@ CREATE TABLE IF NOT EXISTS monitor_users (
     username TEXT PRIMARY KEY,
     role TEXT NOT NULL CHECK (role IN ('admin', 'viewer', 'limited')),
     salt BLOB NOT NULL,
-    password_hash BLOB NOT NULL
+    password_hash BLOB NOT NULL,
+    temporary_until INTEGER
 );
 """
 
@@ -92,6 +93,9 @@ class Store:
                 self._db.execute("""INSERT INTO monitor_users (username, role, salt, password_hash)
                                     SELECT username, role, salt, password_hash FROM monitor_users_old""")
                 self._db.execute("DROP TABLE monitor_users_old")
+            user_columns = {row["name"] for row in self._db.execute("PRAGMA table_info(monitor_users)")}
+            if "temporary_until" not in user_columns:
+                self._db.execute("ALTER TABLE monitor_users ADD COLUMN temporary_until INTEGER")
             columns = {row["name"] for row in self._db.execute("PRAGMA table_info(connections)")}
             for field in NETWORK_FIELDS:
                 if field not in columns:
@@ -117,8 +121,27 @@ class Store:
 
     def user(self, username: str):
         return self._db.execute(
-            "SELECT username, role, salt, password_hash FROM monitor_users WHERE username = ?",
+            "SELECT username, role, salt, password_hash, temporary_until FROM monitor_users WHERE username = ?",
             (username,)).fetchone()
+
+    def additional_admins(self) -> list[dict]:
+        return [dict(row) for row in self._db.execute("""
+            SELECT username, temporary_until FROM monitor_users
+            WHERE role='admin' AND username!='admin' ORDER BY username""")]
+
+    def create_admin(self, username: str, credentials: tuple[bytes, bytes], until: int) -> bool:
+        return self._write("""INSERT INTO monitor_users(username, role, salt, password_hash, temporary_until)
+                              VALUES (?, 'admin', ?, ?, ?) ON CONFLICT(username) DO NOTHING""",
+                           (username, *credentials, until)).rowcount == 1
+
+    def set_admin_password(self, username: str, credentials: tuple[bytes, bytes], until: int | None = None) -> bool:
+        return self._write("""UPDATE monitor_users SET salt=?, password_hash=?, temporary_until=?
+                              WHERE username=? AND role='admin' AND (username!='admin' OR ? IS NULL)""",
+                           (*credentials, until, username, until)).rowcount == 1
+
+    def remove_admin(self, username: str) -> bool:
+        return self._write("DELETE FROM monitor_users WHERE username=? AND role='admin' AND username!='admin'",
+                           (username,)).rowcount == 1
 
     def set_status_account(self, credentials: tuple[bytes, bytes] | None) -> None:
         if credentials is None:

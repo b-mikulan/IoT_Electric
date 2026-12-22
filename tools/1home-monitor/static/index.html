@@ -24,6 +24,7 @@
     </div>
     <div class="account">
       <span id="account"></span>
+      <button type="button" class="btn sm" id="accounts" hidden>Računi</button>
       <button type="button" class="btn sm" id="logout">Odjava</button>
     </div>
   </header>
@@ -40,6 +41,49 @@
     <p class="empty" id="empty" hidden>Još nema konekcija. Dodaj prvu gumbom „+ Dodaj”.</p>
     <ul class="list" id="list" aria-live="polite"></ul>
   </main>
+
+  <dialog id="accounts-dialog" aria-labelledby="accounts-title">
+    <h2 id="accounts-title">Administratori</h2>
+    <section id="accounts-overview">
+      <p class="hint">Svi administratori mogu uređivati stanove, tagove i vanjski pristup.
+        Samo glavni admin upravlja administratorima.</p>
+      <div class="admin-row">
+        <div><strong>admin</strong><small>Glavni administrator · vi</small></div>
+        <button class="btn sm" id="my-password" type="button">Promijeni lozinku</button>
+      </div>
+      <div id="admin-list"></div>
+      <div class="actions">
+        <button class="btn" id="close-accounts" type="button">Zatvori</button>
+        <button class="btn primary" id="new-admin" type="button">Dodaj administratora</button>
+      </div>
+    </section>
+    <form method="dialog" id="admin-form" hidden>
+      <label>Korisničko ime
+        <input name="username" required minlength="3" maxlength="32" autocapitalize="off" autocomplete="off" spellcheck="false">
+      </label>
+      <p class="hint" id="admin-info"></p>
+      <input type="hidden" value="admin" autocomplete="username">
+      <label>Tvoja lozinka za račun admin
+        <input name="current" type="password" required maxlength="256" autocomplete="current-password">
+      </label>
+      <div class="actions">
+        <button class="btn" type="button" id="cancel-admin">Odustani</button>
+        <button class="btn primary" type="submit" id="save-admin">Dodaj</button>
+      </div>
+    </form>
+    <section id="admin-result" hidden>
+      <p id="admin-issued"></p>
+      <label>Privremena lozinka
+        <input id="admin-temporary" readonly autocomplete="off" spellcheck="false">
+      </label>
+      <p class="hint">Lozinka se prikazuje samo sada. Pošalji je sigurnim kanalom. Pri prvoj prijavi korisnik mora postaviti vlastitu lozinku.</p>
+      <div class="actions">
+        <button class="btn" type="button" id="admin-done">Gotovo</button>
+        <button class="btn primary" type="button" id="copy-admin">Kopiraj lozinku</button>
+      </div>
+    </section>
+    <p class="error" id="admin-error" role="alert"></p>
+  </dialog>
 
   <dialog id="access-dialog" aria-labelledby="access-title">
     <form method="dialog" id="access-form">
@@ -179,6 +223,7 @@
     </li>
   </template>
 
+  <script src="/static/accounts.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

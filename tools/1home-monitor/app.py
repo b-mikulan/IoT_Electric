@@ -103,7 +103,8 @@ def create_app(store: Store, checker: Checker, allowed_hosts: list[str], interva
     login = Login(store)
 
     async def login_page(request):
-        if request.state.user:
+        user = request.state.user
+        if request.url.path == "/login" and user and not user.get("must_change_password"):
             return RedirectResponse("/", status_code=303)
         return FileResponse(STATIC / "login.html")
 
@@ -228,10 +229,13 @@ def create_app(store: Store, checker: Checker, allowed_hosts: list[str], interva
 
     routes = [
         Route("/login", login_page),
+        Route("/password", login_page),
         Route("/api/session", login.session),
         Route("/api/login", login.login, methods=["POST"]),
         Route("/api/setup", login.setup, methods=["POST"]),
         Route("/api/logout", login.logout, methods=["POST"]),
+        Route("/api/password", login.change_password, methods=["POST"]),
+        Route("/api/admins", login.admins, methods=["GET", "POST", "PUT", "DELETE"]),
         Route("/api/status-account", login.status_account, methods=["GET", "PUT", "DELETE"]),
         Route("/api/availability", availability),
         Route("/", index),

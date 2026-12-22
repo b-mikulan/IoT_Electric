@@ -29,6 +29,20 @@
         </label>
         <button class="btn primary" type="submit">Prijavi se</button>
       </form>
+      <form method="post" id="password" hidden>
+        <input type="hidden" name="username" autocomplete="username">
+        <label id="current-label">Trenutna lozinka
+          <input name="current" type="password" required maxlength="256" autocomplete="current-password">
+        </label>
+        <label>Nova lozinka
+          <input name="password" type="password" required minlength="15" maxlength="256" autocomplete="new-password">
+        </label>
+        <label>Ponovi novu lozinku
+          <input name="repeat" type="password" required minlength="15" maxlength="256" autocomplete="new-password">
+        </label>
+        <button class="btn primary" type="submit">Spremi i nastavi</button>
+        <button class="btn" type="button" id="cancel-password">Odustani</button>
+      </form>
       <form method="post" id="setup" hidden>
         <label>Lozinka za račun admin
           <input name="admin" type="password" required minlength="15" maxlength="256" autocomplete="new-password">

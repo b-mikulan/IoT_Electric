@@ -122,7 +122,8 @@ Za daljnje nadogradnje dovoljno je ponoviti istu Compose naredbu.
 | --- | --- |
 | `status` | Vanjski pristup dostupnosti svih stanova, odabranim tagovima i dvama podacima o mreži. Može pokrenuti provjeru jednog ili svih stanova i filtrirati popis. |
 | `pregled` | Vidi sve stanove, probleme, povijest i tagove, filtrira i pokreće provjeru jednog ili svih stanova. |
-| `admin` | Vidi detalje, pokreće provjere, upravlja konekcijama, mrežnim podacima, tagovima i računom `status`. |
+| Osobni administrator | Vidi detalje, pokreće provjere, upravlja konekcijama, mrežnim podacima, tagovima i računom `status`. |
+| `admin` | Glavni administrator ima sve navedene ovlasti i jedini upravlja drugim administratorima. |
 
 **Provjeri sve** uključuje i stanove skrivene filtrom. Rezultati se spremaju
 u povijest. Svi uključeni računi mogu se prijaviti lokalno i preko javnog HTTPS-a.
@@ -134,10 +135,33 @@ Pri nadogradnji ostavi isti direktorij, Compose projekt, volumen `monitor-data`
 i ključ u `.env`. Monitor dodaje tablicu za račune u postojeću bazu.
 Nemoj pokretati `docker compose down -v` jer se time briše i baza.
 
+### Osobni administratori
+
+1. Kao `admin` otvori **Računi → Dodaj administratora**. Upiši korisničko ime
+   (3–32 znaka) i potvrdi radnju vlastitom lozinkom. Imena `admin`, `pregled`
+   i `status` su rezervirana.
+2. Kopiraj privremenu lozinku dok je prikazana i predaj je korisniku sigurnim
+   kanalom. Vrijedi 24 sata. Monitor čuva samo sol, sažetak i rok valjanosti.
+3. Korisnik se prijavljuje na istoj adresi i postavlja vlastitu lozinku od
+   najmanje 15 znakova. Do tada može samo postaviti lozinku ili se odjaviti.
+   Ako obrazac ostane otvoren dulje od 10 minuta, treba se ponovno prijaviti.
+   Nakon spremanja privremena lozinka i prethodne sesije prestaju vrijediti.
+
+Za zaboravljenu ili isteklu lozinku u **Računi** odaberi **Nova privremena
+lozinka**. Ta radnja i **Ukloni** odmah odjavljuju korisnika sa svih uređaja.
+Stanovi, tagovi i povijest ostaju spremljeni. Osobni administrator mijenja
+svoju lozinku pod **Moja lozinka**, a glavni pod **Računi → Promijeni lozinku**.
+
+Glavni račun koristi `/api/admins` za popis (GET), dodavanje (POST), izdavanje
+nove privremene lozinke (PUT) i uklanjanje (DELETE). Za izmjene pošalji
+`username` i `current` (lozinku glavnog računa). `POST /api/password` mijenja
+lozinku prijavljenog administratora. Prima `password` i, osim pri obaveznoj
+prvoj promjeni, `current`.
+
 ### Vanjski pristup za račun status
 
 Račun je u početku isključen, uključujući nadogradnju postojeće baze.
-Prijavi se kao `admin`, otvori **Vanjski pristup** i provjeri koji se tagovi
+Prijavi se kao administrator, otvori **Vanjski pristup** i provjeri koji se tagovi
 dijele. Provjeri i nazive stanova jer su vidljivi u cijelosti. Unesi novu
 lozinku od barem 15 znakova, različitu od ostalih lozinki, i odaberi **Uključi**.
 Korisnik se prijavljuje na istoj adresi kao `status`. Promjena lozinke i

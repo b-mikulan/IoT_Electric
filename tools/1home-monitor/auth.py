@@ -15,6 +15,9 @@ from starlette.responses import JSONResponse, RedirectResponse, Response
 from store import Store
 
 SESSION_SECONDS = 8 * 3600
+TEMPORARY_SECONDS = 24 * 3600
+ADMIN_NAME = re.compile(r"[a-z0-9][a-z0-9_.-]{2,31}")
+RESERVED = {"admin", "pregled", "status"}
 PUBLIC = {"/login", "/static/login.js", "/static/theme.js", "/static/style.css",
           "/api/session", "/api/login", "/api/setup"}
 READ = re.compile(r"/api/(status|connections|tags|connections/[0-9]+/checks)")
@@ -24,6 +27,12 @@ CHECK = re.compile(r"/api/(check|connections/[0-9]+/check)")
 def password_hash(password: str, salt: bytes | None = None) -> tuple[bytes, bytes]:
     salt = salt or secrets.token_bytes(16)
     return salt, hashlib.scrypt(password.encode(), salt=salt, n=32768, r=8, p=3, maxmem=64 << 20)
+
+
+async def matches(account, password):
+    salt = account["salt"] if account else secrets.token_bytes(16)
+    _, digest = await asyncio.to_thread(password_hash, password, salt)
+    return account is not None and hmac.compare_digest(account["password_hash"], digest)
 
 
 def error(message, status=403):
@@ -67,7 +76,8 @@ class Login:
         session = self.sessions.get(token)
         if session:
             expires, origin, user = session
-            if expires <= time.monotonic():
+            until = user.get("temporary_until")
+            if expires <= time.monotonic() or (until is not None and until <= time.time()):
                 self.sessions.pop(token)
             elif origin == request.state.origin:
                 return user
@@ -77,6 +87,69 @@ class Login:
         return JSONResponse({"user": request.state.user, "configured": self.store.has_users(),
                              "local": local(request)})
 
+    def revoke(self, name):
+        self.sessions = {k: v for k, v in self.sessions.items() if v[2]["username"] != name}
+
+    async def admins(self, request):
+        if request.state.user["username"] != "admin":
+            return error("Samo glavni admin može upravljati administratorima.")
+        if request.method in ("GET", "HEAD"):
+            return JSONResponse(self.store.additional_admins())
+        data = await credentials(request)
+        name = data.get("username", "").strip().lower()
+        if not ADMIN_NAME.fullmatch(name) or name in RESERVED:
+            return error("Odaberi drugo korisničko ime od 3 do 32 znaka.", 400)
+        if limited := self.rate_limit(request):
+            return limited
+        async with self.lock:
+            if not self.current(request):
+                return error("Prijavi se ponovno.", 401)
+            if not await matches(self.store.user("admin"), data.get("current", "")):
+                return error("Pogrešna lozinka glavnog administratora.")
+            if request.method == "DELETE":
+                if not self.store.remove_admin(name):
+                    return error("Administrator ne postoji.", 404)
+                self.revoke(name)
+                return Response(status_code=204)
+            temporary = secrets.token_urlsafe(18)
+            hashed = await asyncio.to_thread(password_hash, temporary)
+            until = int(time.time()) + TEMPORARY_SECONDS
+            if request.method == "POST":
+                if not self.store.create_admin(name, hashed, until):
+                    return error("Korisničko ime već postoji.", 409)
+            elif not self.store.set_admin_password(name, hashed, until):
+                return error("Administrator ne postoji.", 404)
+            self.revoke(name)
+            return JSONResponse({"username": name, "temporary_password": temporary, "temporary_until": until})
+
+    async def change_password(self, request):
+        data = await credentials(request)
+        password = data.get("password", "")
+        if len(password.strip()) < 15:
+            return error("Odaberi lozinku od najmanje 15 znakova.", 400)
+        if limited := self.rate_limit(request):
+            return limited
+        async with self.lock:
+            # A reset or another first login may have invalidated this session while waiting.
+            user = self.current(request)
+            if not user:
+                return error("Prijavi se ponovno.", 401)
+            name = user["username"]
+            account = self.store.user(name)
+            if not user.get("must_change_password") and not await matches(account, data.get("current", "")):
+                return error("Pogrešna trenutna lozinka.")
+            if await matches(account, password):
+                return error("Nova lozinka mora biti drugačija od trenutne.", 400)
+            for shared in ("pregled", "status"):
+                other = self.store.user(shared)
+                if other and await matches(other, password):
+                    return error("Odaberi lozinku različitu od lozinki za pregled i status.", 400)
+            hashed = await asyncio.to_thread(password_hash, password)
+            if not self.current(request) or not self.store.set_admin_password(name, hashed):
+                return error("Prijavi se ponovno.", 401)
+            self.revoke(name)
+            return self.issue_session(request, name, "admin")
+
     async def status_account(self, request):
         """Only the admin may enable, rotate or disable the shared status login."""
         if request.method in ("GET", "HEAD"):
@@ -84,17 +157,19 @@ class Login:
         password = (await credentials(request)).get("password", "") if request.method == "PUT" else None
         if password is not None and len(password.strip()) < 15:
             return error("Odaberi lozinku od najmanje 15 znakova.", 400)
+        if password is not None and (limited := self.rate_limit(request)):
+            return limited
         async with self.lock:
+            if not self.current(request):
+                return error("Prijavi se ponovno.", 401)
             new_hash = None
             if password is not None:
-                for name in ("admin", "pregled"):
-                    account = self.store.user(name)
-                    _, digest = await asyncio.to_thread(password_hash, password, account["salt"])
-                    if hmac.compare_digest(account["password_hash"], digest):
+                for name in ["admin", "pregled", *(a["username"] for a in self.store.additional_admins())]:
+                    if await matches(self.store.user(name), password):
                         return error("Upotrijebi drugu lozinku za vanjski pristup.", 400)
                 new_hash = await asyncio.to_thread(password_hash, password)
             self.store.set_status_account(new_hash)
-            self.sessions = {k: v for k, v in self.sessions.items() if v[2]["role"] != "limited"}
+            self.revoke("status")
         return Response(status_code=204)
 
     async def setup(self, request):
@@ -113,33 +188,45 @@ class Login:
                 return error("Računi već postoje.", 409)
         return Response(status_code=204)
 
-    async def login(self, request):
-        data = await credentials(request)
-        name = data.get("username", "").strip().lower()
-        password = data.get("password", "")
+    def rate_limit(self, request):
         ip = request.client.host if request.client else ""
         now = time.monotonic()
         while self.attempts and self.attempts[0][0] <= now - 60:
             self.attempts.popleft()
-        if len(self.attempts) >= 60 or sum(addr == ip for _, addr in self.attempts) >= 8:
+        key = (ip, request.scope["path"])
+        if len(self.attempts) >= 60 or sum(source == key for _, source in self.attempts) >= 8:
             return error("Previše pokušaja. Pokušaj ponovno za minutu.", 429)
-        self.attempts.append((now, ip))
+        self.attempts.append((now, key))
+
+    async def login(self, request):
+        data = await credentials(request)
+        name = data.get("username", "").strip().lower()
+        if limited := self.rate_limit(request):
+            return limited
         async with self.lock:
             account = self.store.user(name)
-            salt = account["salt"] if account else secrets.token_bytes(16)
-            _, digest = await asyncio.to_thread(password_hash, password, salt)
-        if not account or not hmac.compare_digest(account["password_hash"], digest):
-            return error("Pogrešno korisničko ime ili lozinka.", 401)
+            if not await matches(account, data.get("password", "")):
+                return error("Pogrešno korisničko ime ili lozinka.", 401)
+            until = account["temporary_until"]
+            if until is not None and until <= time.time():
+                return error("Privremena lozinka je istekla. Zatraži novu od administratora.", 401)
+            return self.issue_session(request, name, account["role"], until)
+
+    def issue_session(self, request, name, role, until=None):
         self.sessions.pop(request.cookies.get(cookie(request)), None)
         now = time.monotonic()
         self.sessions = {k: v for k, v in self.sessions.items() if v[0] > now}
         if len(self.sessions) >= 256:
             self.sessions.pop(next(iter(self.sessions)))
-        user = {"username": name, "role": account["role"]}
+        user = {"username": name, "role": role}
+        lifetime = SESSION_SECONDS
+        if until is not None:
+            user.update(must_change_password=True, temporary_until=until)
+            lifetime = 600
         token = secrets.token_urlsafe(32)
-        self.sessions[token] = (now + SESSION_SECONDS, request.state.origin, user)
+        self.sessions[token] = (now + lifetime, request.state.origin, user)
         response = JSONResponse(user)
-        response.set_cookie(cookie(request), token, max_age=SESSION_SECONDS, httponly=True,
+        response.set_cookie(cookie(request), token, max_age=lifetime, httponly=True,
                             secure=request.url.scheme == "https", samesite="strict")
         return response
 
@@ -174,7 +261,12 @@ class GuardMiddleware(BaseHTTPMiddleware):
                 if path == "/" and read:
                     return RedirectResponse("/login", status_code=303)
                 return error("Potrebna je prijava.", 401)
-            if user["role"] != "admin":
+            if user.get("must_change_password"):
+                if path == "/" and read:
+                    return RedirectResponse("/login", status_code=303)
+                if request.method != "POST" or path not in ("/api/password", "/api/logout"):
+                    return error("Prije nastavka postavi svoju lozinku.")
+            elif user["role"] != "admin":
                 if read:
                     allowed = (path == "/" or path.startswith("/static/")
                                or (user["role"] == "viewer" and READ.fullmatch(path))

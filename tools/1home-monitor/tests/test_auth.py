@@ -85,6 +85,93 @@ class LoginTest(unittest.TestCase):
             self.assertEqual(self.client.request(method, path, json={}).status_code, 403, path)
         self.assertEqual(self.store.connection_ids(), [cid])
 
+    def create_admin(self):
+        self.store.initialize_users(*self.hashes)
+        self.login("admin")
+        body = {"username": "New.User", "current": PASSWORDS["admin"]}
+        response = self.client.post("/api/admins", json=body)
+        self.assertEqual(response.status_code, 200)
+        result = response.json()
+        self.assertEqual(self.client.get("/api/admins").json(),
+                         [{"username": "new.user", "temporary_until": result["temporary_until"]}])
+        return {"username": "new.user", "password": result["temporary_password"]}
+
+    def test_first_login_restricted_then_full_monitor_access(self):
+        temporary = self.create_admin()
+        with TestClient(self.app, base_url=PUBLIC, headers={"Origin": PUBLIC}) as other:
+            self.assertTrue(other.post("/api/login", json=temporary).json()["must_change_password"])
+            self.client.post("/api/login", json=temporary)
+            self.assertEqual(self.client.get("/").url.path, "/login")
+            for method, path in [("GET", "/api/status"), ("GET", "/static/index.html"),
+                                 ("POST", "/api/check"), ("GET", "/api/availability"),
+                                 ("POST", "/api/tags"), ("GET", "/api/admins"), ("PUT", "/api/status-account")]:
+                self.assertEqual(self.client.request(method, path).status_code, 403, path)
+            for password in ["short", temporary["password"]]:
+                self.assertEqual(self.client.post("/api/password", json={"password": password}).status_code, 400)
+            old = self.client.cookies["__Host-onehome"]
+            new = dict(temporary, password="test-personal-password")
+            result = self.client.post("/api/password", json=dict(new, username="admin"))
+            self.assertEqual(result.json(), {"username": "new.user", "role": "admin"})
+            self.assertNotEqual(old, self.client.cookies["__Host-onehome"])
+            self.assertEqual(other.post("/api/password", json=new).status_code, 401)
+        self.assertEqual(self.client.get("/api/connections").status_code, 200)
+        tag = {"name": "Test", "color": "#fffaaa"}
+        self.assertEqual(self.client.post("/api/tags", json=tag).status_code, 201)
+        self.assertEqual(self.client.get("/api/status-account").status_code, 200)
+        for verb in ["GET", "POST", "PUT", "DELETE"]:
+            self.assertEqual(self.client.request(verb, "/api/admins", json=new).status_code, 403)
+        self.client.post("/api/logout")
+        self.assertEqual(self.client.post("/api/login", json=temporary).status_code, 401)
+        self.assertEqual(self.client.post("/api/login", json=new).status_code, 200)
+        self.assertEqual(self.store.user("admin")["password_hash"], self.hashes[0][1])
+        with open(self.db, "rb") as f:
+            raw = f.read()
+        for password in (temporary["password"], new["password"]):
+            self.assertNotIn(password.encode(), raw)
+
+    def test_reset_and_remove_revoke_sessions(self):
+        temporary = self.create_admin()
+        body = {"username": temporary["username"], "current": PASSWORDS["admin"]}
+        with TestClient(self.app, base_url=PUBLIC, headers={"Origin": PUBLIC}) as guest:
+            guest.post("/api/login", json=temporary)
+            self.assertEqual(guest.post("/api/password", json={"password": "other-admin-test"}).status_code, 200)
+            self.assertEqual(guest.get("/api/status").status_code, 200)
+            reset = self.client.put("/api/admins", json=body).json()
+            self.assertEqual(guest.get("/api/status").status_code, 401)
+            self.assertEqual(guest.post("/api/login", json=temporary).status_code, 401)
+            changed = dict(temporary, password=reset["temporary_password"])
+            self.assertTrue(guest.post("/api/login", json=changed).json()["must_change_password"])
+            self.assertEqual(self.client.request("DELETE", "/api/admins", json=body).status_code, 204)
+            self.assertEqual(guest.post("/api/password", json=changed).status_code, 401)
+        self.assertEqual(self.client.get("/api/admins").json(), [])
+
+    def test_temporary_deadline_survives_restart_and_caps_active_session(self):
+        temporary = self.create_admin()
+        reopened = Store(self.db, self.key)
+        self.addCleanup(reopened.close)
+        until = reopened.user(temporary["username"])["temporary_until"]
+        self.assertTrue(self.client.post("/api/login", json=temporary).json()["must_change_password"])
+        with patch("auth.time.time", return_value=until + 1):
+            self.assertEqual(self.client.post("/api/password", json=temporary).status_code, 401)
+            self.assertEqual(self.client.post("/api/login", json=temporary).status_code, 401)
+
+    def test_protect_builtins_and_require_owner_password(self):
+        self.assertEqual(self.client.get("/api/admins").status_code, 401)
+        temporary = self.create_admin()
+        body = dict(temporary, current=PASSWORDS["admin"], password="changed-owner-test-password")
+        for name in ["Admin", " status ", "pregled", "x", "a/b", "a" * 33]:
+            for method in ["POST", "PUT", "DELETE"]:
+                response = self.client.request(method, "/api/admins", json=dict(body, username=name))
+                self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.client.post("/api/admins", json=body).status_code, 409)
+        self.assertEqual(self.client.put("/api/admins", json=temporary).status_code, 403)
+        self.assertEqual(self.client.post("/api/password", json=temporary).status_code, 403)
+        self.assertEqual(self.client.post("/api/password", json=body).status_code, 200)
+        self.assertEqual(self.login("admin").status_code, 401)
+        self.login("pregled")
+        for path in ["/api/admins", "/api/password"]:
+            self.assertEqual(self.client.post(path, json=body).status_code, 403)
+
     def test_cookie_and_logout(self):
         self.store.initialize_users(*self.hashes)
         response = self.login("admin")
@@ -160,6 +247,25 @@ class LoginTest(unittest.TestCase):
             self.assertEqual(guest.get("/api/availability").status_code, 401)
             self.assertEqual(guest.post("/api/login", json=changed).status_code, 401)
         self.assertFalse(self.client.get(path).json()["enabled"])
+
+    def test_upgrade_from_three_account_schema(self):
+        path = self.db + ".three"
+        db = sqlite3.connect(path)
+        db.execute("""CREATE TABLE monitor_users (username TEXT PRIMARY KEY, role TEXT NOT NULL
+                   CHECK(role IN ('admin', 'viewer', 'limited')), salt BLOB NOT NULL, password_hash BLOB NOT NULL)""")
+        db.executemany("INSERT INTO monitor_users VALUES (?, ?, ?, ?)",
+                       [("admin", "admin", *self.hashes[0]), ("pregled", "viewer", *self.hashes[1]),
+                        ("status", "limited", *password_hash(EXTERNAL["password"]))])
+        db.commit()
+        db.close()
+        upgraded = Store(path, self.key)
+        self.addCleanup(upgraded.close)
+        self.assertEqual(upgraded.additional_admins(), [])
+        for name in ("admin", "pregled", "status"):
+            self.assertIsNone(upgraded.user(name)["temporary_until"])
+        self.assertEqual(upgraded.user("admin")["password_hash"], self.hashes[0][1])
+        self.assertTrue(upgraded.create_admin("test", self.hashes[0], 12345))
+        self.assertEqual(upgraded.user("test")["temporary_until"], 12345)
 
     def test_upgrade_preserves_existing_accounts_data_and_permissions(self):
         old_path = self.db + ".old"

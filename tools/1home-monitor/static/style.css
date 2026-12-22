@@ -92,7 +92,16 @@ h2 { font-size: 17px; margin: 0 0 var(--sp-4); }
 .meta { margin: 0; color: var(--muted); flex: 1; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .account, .brand { display: flex; align-items: center; gap: var(--sp-2); }
-.account { color: var(--muted); }
+.account { color: var(--muted); flex-wrap: wrap; overflow-wrap: anywhere; }
+label[hidden] { display: none; }
+#accounts-dialog { width: min(560px, 94vw); overflow-wrap: anywhere; }
+.admin-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: var(--sp-2); padding: var(--sp-3) 0; border-top: 1px solid var(--line); }
+.admin-row small { display: block; color: var(--muted); }
+.admin-row .btn { max-width: 100%; white-space: normal; height: auto; min-height: var(--control-h-sm); }
+#admin-list { border-bottom: 1px solid var(--line); margin-bottom: var(--sp-4); }
+#admin-error { margin: var(--sp-3) 0 0; }
+#admin-temporary { font-family: monospace; }
 .login-page { display: grid; min-height: 100dvh; place-items: center; }
 .login-page main { width: min(100%, var(--login-width)); padding: var(--sp-4); }
 .login-panel { padding: var(--sp-6); background: var(--surface); border: 1px solid var(--line);

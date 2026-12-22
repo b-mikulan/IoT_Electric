@@ -668,11 +668,12 @@ window.addEventListener("pageshow", (event) => {
 
 async function start() {
   const { user } = await api("/api/session");
-  if (!user) return location.replace("/login");
+  if (!user || user.must_change_password) return location.replace("/login");
   viewer = user.role !== "admin";
   limited = user.role === "limited";
   $("#account").textContent = user.username;
   if (!viewer) {
+    initAccounts(user);
     $("#access").hidden = false;
     $("#manage-tags").hidden = false;
     $("#add").hidden = false;
